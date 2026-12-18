@@ -1,6 +1,6 @@
 # Estado del proyecto — DW1 Web Port
 
-Última actualización: 2026-11-17
+Última actualización: 2026-12-18
 
 ## Modo de operación
 
@@ -551,6 +551,17 @@
   `--digest-sparse` (apagado por defecto), corre cada proceso con `cwd` en su directorio y
   `reproduce.sh` empieza con `cd`. Release: denso 252,5 VBlanks/s, disperso 441,6 (~1,75×). Digests
   sin cambios. Evidencia: spec `spec-6-14-seed-digest-sparse-y-cwd.md`.
+- Historia 6.17 (correcciones del soak CT 235, 2026-11-20, cerrada 2026-12-18): filas 5 a 16 del
+  triage, bugs del juego original corregidos detrás de `DW1_PORT` (punteros nulos en `loadTextureFile`,
+  `loadBattleData`, `BTL_handleBattleIntro`, `MURD_setOtherEntitiesVisible` y `evl.c`; índices fuera de
+  rango en `collisionGrace`, `tickLookAtEntity`, `BTL_BUFF_TRAILS` y `moves`; ventana de
+  `COLLISION_GRACE_ROTATION` leída del ejecutable del Pack). Cinco regresiones clase B nuevas
+  (`murd_battle_1021`, `collision_grace_1020`, `look_at_npc8_1023`, `toilet_look_1009`,
+  `evl_visible_1018`). `check_replay.py` sale con 77 sin `DW1_DISC_DIR` (el job `native` del CI
+  fallaba con `crash: exit 1; VBlank 0`). Clase B: release 15/15 y ASan 9/9; soak de 15 semillas:
+  30 corridas, 0 fallos, 75 horas virtuales. Fila 17 (Debug -O0 diverge en `murd_battle_1021` y
+  `evl_visible_1018`) queda para una historia aparte. Evidencia: spec
+  `spec-6-17-correcciones-del-soak-ct235.md`.
 
 ## En curso
 

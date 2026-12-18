@@ -262,3 +262,8 @@ determinar su relación con la historia. El incidente queda pendiente.
   summary: En la muestra extendida a 60.000 VBlanks, el bot deja de recibir frames durante 30 segundos virtuales en el mismo VBlank 34.200, en Debug y en el optimizado. Es candidato de triage para la Historia 6.10.
   status: closed (Historia 6.10, sin commit aún; no era un cuelgue sino una pausa legítima, `docs/port/triage.md`, fila 1)
   evidence: reproducciones e inputs en `build/port/verification-6-11/benchmark-soak/` (privado, no versionado).
+- source_spec: `docs/implementation-artifacts/spec-6-17-correcciones-del-soak-ct235.md`
+  summary: Guardas para `entityId` fuera de 0..9 en `tickLookAtEntity` (accesores de `tamer.c`).
+  evidence: Solo ocurre si el script no encuentra al NPC y `entityId` queda sin inicializar (UB del original, previo a la 6.17); no se observó en el soak. Lo zanjaría una sonda o un fallo del soak con un índice distinto de 8 y 9.
+
+- 2026-11-20 (6.17, decisión del dueño): fila 17 de `docs/port/triage.md`. El build Debug (-O0) dibuja distinto que release y ASan desde el VBlank 166.997 de `playtest_murd_battle_1021`; se reproduce con `entityCheckCollision` a -O0. Historia aparte: comparar la lista de primitivas de los dos builds en ese VBlank.

@@ -486,7 +486,9 @@ if(NOT EMSCRIPTEN)
     set_tests_properties(playtest_seed_sparse PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 3600 FIXTURES_REQUIRED disc_pack)
     # Story 6.10 triage (docs/port/triage.md): synthetic bot inputs trimmed to the failing VBlank, with the
     # digest of native-headless-release after the fix (equal in every build). name:VBlanks
-    foreach(regress pause_34200:35000 healing_div0:45120 evo_chart_oob:68880)
+    foreach(regress pause_34200:35000 healing_div0:45120 evo_chart_oob:68880 murd_battle_1021:250900
+                      collision_grace_1020:114750 look_at_npc8_1023:65260 toilet_look_1009:49200
+                      evl_visible_1018:515400)
       string(REPLACE ":" ";" regress ${regress})
       list(GET regress 0 regress_name)
       list(GET regress 1 regress_vblanks)

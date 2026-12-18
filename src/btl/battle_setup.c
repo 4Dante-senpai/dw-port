@@ -231,7 +231,11 @@ void BTL_handleBattleIntro(void)
 	count = 0;
 	for (i = 2; i < 0xa; i++) {
 		npc = (NPCEntity *)ENTITY_TABLE[i];
+#ifdef DW1_PORT
+		if (isInvisible((Entity *)npc) == 0) {
+#else
 		if (isInvisible(&npc->digimonEntity.entity) == 0) {
+#endif
 			for (j = 1; j <= ENEMY_COUNT; j++) {
 				if (COMBAT_DATA_PTR->player.entityIds[j] == i) {
 					break;

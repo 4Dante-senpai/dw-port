@@ -1934,6 +1934,10 @@ int32_t VS_startEFE(int32_t i)
 
 	UNUSED_EFE_ARRAY[i] = -1;
 	VS_runEFESlotScript(i);
+#ifdef DW1_PORT
+	/* The PS1 tail-calls VS_runEFEScript, so $v0 is its return value (EFE_ACTIVE_SECTION). */
+	return EFE_ACTIVE_SECTION;
+#endif
 }
 
 void VS_stopEFESubEffect(int32_t a, int32_t b)

@@ -19,6 +19,9 @@
 #include <dw/params.h>
 #include <dw/partner.h>
 #include <dw/script.h>
+#ifdef DW1_PORT
+#include "../../port/psyq/sound_tables.h"
+#endif
 #include <dw/tamer.h>
 #include <dw/types.h>
 #include <dw/utils.h>
@@ -3493,7 +3496,11 @@ void collisionGrace(Entity *target, Entity *entity, int32_t dx, int32_t dy)
 	startRot = *rotY;
 	dir = *rotY / 512;
 	for (i = 0; i < 4; i++) {
+#ifdef DW1_PORT
+		*rotY = (dir >= 0 && dir < 8) ? COLLISION_GRACE_ROTATION[dir][i] : sound_collision_grace(dir, i);
+#else
 		*rotY = COLLISION_GRACE_ROTATION[dir][i];
+#endif
 		if (entityCheckCollision(target, entity, dx, dy) == -1) {
 			clockwise = startRot - *rotY;
 			if (clockwise < 0) {

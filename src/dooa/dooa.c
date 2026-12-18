@@ -724,7 +724,12 @@ void DOOA_setOtherEntitiesVisible(int32_t restore)
 
 	if (restore == 0) {
 		for (i = 0; i < ENTITY_MAX; i++) {
+#ifdef DW1_PORT
+			/* Empty slots: the PS1 reads and writes low kernel RAM through NULL; skip them. */
+			if ((ENTITY_TABLE[i] != NULL) && (ENTITY_TABLE[i] != (Entity *)&PARTNER_ENTITY) && (ENTITY_TABLE[i]->isOnMap != 0)) {
+#else
 			if ((ENTITY_TABLE[i] != (Entity *)&PARTNER_ENTITY) && (ENTITY_TABLE[i]->isOnMap != 0)) {
+#endif
 				ENTITY_TABLE[i]->isOnMap = 0;
 				DOOA_SAVED_ENTITY_VISIBILITY[i] = 1;
 			} else {
@@ -733,7 +738,11 @@ void DOOA_setOtherEntitiesVisible(int32_t restore)
 		}
 	} else {
 		for (i = 0; i < ENTITY_MAX; i++) {
+#ifdef DW1_PORT
+			if ((ENTITY_TABLE[i] != NULL) && (ENTITY_TABLE[i] != (Entity *)&PARTNER_ENTITY)) {
+#else
 			if (ENTITY_TABLE[i] != (Entity *)&PARTNER_ENTITY) {
+#endif
 				ENTITY_TABLE[i]->isOnMap = DOOA_SAVED_ENTITY_VISIBILITY[i];
 			}
 		}
