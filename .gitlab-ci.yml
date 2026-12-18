@@ -5,8 +5,11 @@
 #
 # Jobs pin the toolchain images by digest (AD-16); the images job publishes new ones.
 
-# Wall-clock tests (native_wall_10min, web pacing) allow 0 resynchronizations, so class B jobs
-# never share the runner: stages run in order and dw1-disc admits one job at a time.
+# Wall-clock tests (native_wall_10min, sdl_pacing, web pacing) allow 0 resynchronizations, so the two
+# class B jobs that run them (native-disc, web-disc) share resource_group dw1-disc and never overlap.
+# native-asan-disc and matching have no wall-clock tests and run beside them (runner-231 has 24
+# dedicated threads since 2026-12-18). Inside a job, clock tests are RUN_SERIAL and browser suites
+# share RESOURCE_LOCK browser (CMakeLists.txt), so class A can run ctest in parallel.
 stages: [test, disc, testing]
 
 variables:
@@ -22,7 +25,6 @@ default:
 
 .class_b:
   stage: disc
-  resource_group: dw1-disc
   tags: [dw1-data]
   rules:
     - if: $CI_PIPELINE_SOURCE == "push" || $CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "schedule"
@@ -54,10 +56,10 @@ native:
   script:
     - cmake --preset native-headless
     - cmake --build --preset native-headless
-    - ctest --preset native-headless --output-on-failure
+    - ctest --preset native-headless --output-on-failure --parallel "$(nproc)"
     - cmake --preset native
     - cmake --build --preset native
-    - ctest --preset native --output-on-failure
+    - ctest --preset native --output-on-failure --parallel "$(nproc)"
     - cmake --preset native-release
     - cmake --build --preset native-release
     - ctest --preset native-release --output-on-failure -R "^(sdl_pacing|native_wall_10min)$"
@@ -67,11 +69,12 @@ web-objects:
   script:
     - cmake --preset web
     - cmake --build --preset web
-    - ctest --preset web --output-on-failure
+    - ctest --preset web --output-on-failure --parallel "$(nproc)"
     - tools/port/ci/repro_check.sh build/port/web
 
 web-disc:
   extends: .class_b
+  resource_group: dw1-disc
   artifacts:
     when: always
     paths: [build/port/web/long-*.json, build/port/web/playtest-native/summary.json, build/port/web-release/playtest-native/summary.json]
@@ -79,7 +82,10 @@ web-disc:
   # timeouts below are estimates x1.5 from the pipeline 164 logs; re-measure on the first green run.
   timeout: 9h
   variables:
+    GIT_DEPTH: 50                      # no preproc_check here: no merge-base with upstream needed
     DW1_DISC_DIR: /private/disc
+  before_script:
+    - git config --global --add safe.directory "$CI_PROJECT_DIR"
   script:
     - cmake --preset native-headless
     - cmake --build --preset native-headless
@@ -96,15 +102,17 @@ web-disc:
 
 native-disc:
   extends: .class_b
+  resource_group: dw1-disc
   artifacts:
     when: always
     paths: [build/port/native-headless/playtest/smoke/summary.json, build/port/native-headless-release/playtest/smoke/summary.json]
   timeout: 10h                         # pipeline 164 was still at test 22/34 after 4 h; a full recapture took 2 h 52 min on a fast runner
   cache:
-    key:
-      files: [.gitlab-ci.yml]
+    # Fixed key: capture.py and audio.py validate every cached capture (state and BIOS fingerprints,
+    # expected run-1.ppm hash, timing) and recapture stale ones. Bump to force a full recapture.
+    key: dw1-reference-v1
     paths: [build/reference/]
-    when: always
+    when: always                       # a job cut by its timeout still keeps the captures it finished
   variables:
     DW1_DISC_DIR: /private/disc
     DW1_AUDIO_DIR: /tmp/dw1-audio-port
@@ -133,10 +141,11 @@ native-asan-disc:
   # A full reference recapture took 3 h 58 min in pipeline 138.
   timeout: 12h
   cache:
-    key:
-      files: [.gitlab-ci.yml]
+    # Fixed key: capture.py and audio.py validate every cached capture (state and BIOS fingerprints,
+    # expected run-1.ppm hash, timing) and recapture stale ones. Bump to force a full recapture.
+    key: dw1-reference-v1
     paths: [build/reference/]
-    when: always
+    when: always                       # a job cut by its timeout still keeps the captures it finished
   variables:
     DW1_DISC_DIR: /private/disc
     DW1_AUDIO_DIR: /tmp/dw1-audio-port
@@ -149,6 +158,10 @@ matching:
   extends: .class_b
   # dw-port lacks gcc-mipsel-linux-gnu (docs/port/setup.md)
   image: $CI_REGISTRY_IMAGE/dw-build@sha256:a23607cda8f33500b22ec9bab00deefba4efecbfcf40f120d21d556702a9cd16
+  variables:
+    GIT_DEPTH: 50                      # no preproc_check here: no merge-base with upstream needed
+  before_script:
+    - git config --global --add safe.directory "$CI_PROJECT_DIR"
   script:
     - tools/dl_deps.sh > /dev/null
     - mkdir -p bin/cc_mips && cp /private/mwcc/cc_mips_40.dll bin/cc_mips/
