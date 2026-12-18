@@ -30,7 +30,7 @@ default:
 # Builds both images on the runner's Docker daemon and publishes them to the project registry.
 # Runs when a Dockerfile changes, or by hand; then pin the printed digests below.
 images:
-  image: docker:27.3.1-cli
+  image: docker:29.10.2-cli
   timeout: 3h                          # a cold PCSX-Redux build (story 3.1) exceeds the 1 h default
   variables:
     GIT_SUBMODULE_STRATEGY: none
