@@ -338,10 +338,13 @@ add_test(NAME status_table_repo COMMAND python3 -I -B tools/port/metrics/status_
   WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 # A PsyQ function defined without a source comment does not change the exit status.
 set_tests_properties(status_table_repo PROPERTIES FAIL_REGULAR_EXPRESSION "without a source comment")
-add_test(NAME preproc_check COMMAND sh tools/port/ci/preproc_check.sh
-  WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-add_test(NAME test_preproc_check COMMAND sh tools/port/ci/test_preproc_check.sh
-  WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+# Preset-independent (they read the source tree only): registered once, in the headless presets.
+if(DW1_HOST STREQUAL "headless" AND NOT EMSCRIPTEN)
+  add_test(NAME preproc_check COMMAND sh tools/port/ci/preproc_check.sh
+    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+  add_test(NAME test_preproc_check COMMAND sh tools/port/ci/test_preproc_check.sh
+    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+endif()
 
 # PS1_RAM_ADDR must refuse an address outside KSEG0 RAM at compile time.
 add_test(NAME ps1_ram_addr_range COMMAND ${CMAKE_C_COMPILER} ${DW1_ABI_CHECK_FLAGS} -fsyntax-only
@@ -940,4 +943,12 @@ if(NOT EMSCRIPTEN)
     ${CMAKE_SOURCE_DIR}/tools/port/reference/capture.py title)
   set_tests_properties(reference_title PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 14500
     FIXTURES_SETUP title_reference RESOURCE_LOCK newgame_capture)
+endif()
+
+# CI runs ctest in parallel. Browser suites (web_*) assert wall-clock pacing, so they never overlap
+# each other; clock tests that must run alone are RUN_SERIAL.
+get_property(dw1_web_tests DIRECTORY PROPERTY TESTS)
+list(FILTER dw1_web_tests INCLUDE REGEX "^web_")
+if(dw1_web_tests)
+  set_tests_properties(${dw1_web_tests} PROPERTIES RESOURCE_LOCK browser)
 endif()
