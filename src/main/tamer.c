@@ -1067,6 +1067,31 @@ int32_t tickEntityWalkTo(scriptId, targetId, x, z, useCamera)
 	return 0;
 }
 
+#ifdef DW1_PORT
+/* PS1 US layout: ids 8 and 9 (NPC slots 6 and 7) read past the arrays into the next symbols. */
+static int8_t HAS_ROTATION_PAD;
+static int8_t *hasRotationData(int32_t id)
+{
+	return id < 8 ? &HAS_ROTATION_DATA[id] : id == 8 ? &PREVIOUS_CAMERA_POS_INITIALIZED : &HAS_ROTATION_PAD;
+}
+static void getRotationData(int32_t id, VECTOR *out)
+{
+	if (id < 9) {
+		*out = id < 8 ? ROTATION_DATA[id] : STORED_TAMER_POS;
+	} else {
+		memcpy((uint8_t *)out, (uint8_t *)&MAP_WARPS, sizeof(VECTOR));
+	}
+}
+static void setRotationData(int32_t id, const VECTOR *in)
+{
+	if (id < 9) {
+		*(id < 8 ? &ROTATION_DATA[id] : &STORED_TAMER_POS) = *in;
+	} else {
+		memcpy((uint8_t *)&MAP_WARPS, (uint8_t *)in, sizeof(VECTOR));
+	}
+}
+#endif
+
 int32_t tickLookAtEntity(uint8_t scriptId1, uint8_t scriptId2)
 {
 	Entity *target;
@@ -1077,6 +1102,9 @@ int32_t tickLookAtEntity(uint8_t scriptId1, uint8_t scriptId2)
 	int16_t rotX;
 	int16_t rotZ;
 	int16_t rotY;
+#ifdef DW1_PORT
+	VECTOR rotData;
+#endif
 
 	if (scriptId1 == 0xfd) {
 		entityId = 0;
@@ -1092,21 +1120,41 @@ int32_t tickLookAtEntity(uint8_t scriptId1, uint8_t scriptId2)
 	}
 
 	result = 0;
+#ifdef DW1_PORT
+	switch (*hasRotationData(entityId)) {
+#else
 	switch (HAS_ROTATION_DATA[entityId]) {
+#endif
 	case 0:
 		target = getEntityFromScriptId(&scriptId2);
+#ifdef DW1_PORT
+		setRotationData(entityId, &target->posData->location);
+		*hasRotationData(entityId) = 1;
+#else
 		ROTATION_DATA[entityId] = target->posData->location;
 		HAS_ROTATION_DATA[entityId] = 1;
+#endif
 		break;
 	case 1:
 		entity = getEntityFromScriptId(&scriptId1);
+#ifdef DW1_PORT
+		getRotationData(entityId, &rotData);
+#endif
 		getRotationDifference(entity->posData,
+#ifdef DW1_PORT
+		                      &rotData,
+#else
 		                      &ROTATION_DATA[entityId],
+#endif
 		                      &rotX, &rotY, &rotZ);
 		result = rotateEntity(&entity->posData->rotation, &rotX,
 				      &rotY, &rotZ, 0x200);
 		if (result == 1) {
+#ifdef DW1_PORT
+			*hasRotationData(entityId) = 0;
+#else
 			HAS_ROTATION_DATA[entityId] = 0;
+#endif
 		}
 		break;
 	}

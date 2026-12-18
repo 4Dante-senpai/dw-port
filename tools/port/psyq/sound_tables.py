@@ -7,6 +7,9 @@ import sys
 import yaml
 
 TABLES = ("_spu_rev_startaddr", "_spu_rev_param", "_svm_ptable")
+# collisionGrace reads COLLISION_GRACE_ROTATION[-8..15][4] (int16): 24 rows of 8 bytes around the table.
+GRACE = "COLLISION_GRACE_ROTATION"
+GRACE_BEFORE, GRACE_SIZE = 8 * 8, 24 * 8
 
 
 def values(config):
@@ -23,6 +26,10 @@ def values(config):
         if offset < main["start"] or (following - addr) % 2:
             raise ValueError(f"invalid table region: {name}")
         result[name] = offset, following - addr
+    offset = symbols[GRACE] - GRACE_BEFORE - main["vram"] + main["start"]
+    if offset < main["start"]:
+        raise ValueError("invalid table region: " + GRACE)
+    result[GRACE] = offset, GRACE_SIZE
     return result
 
 

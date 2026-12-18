@@ -10,6 +10,7 @@
 static uint8_t _spu_rev_startaddr[DW1_SOUND__SPU_REV_STARTADDR_SIZE];
 static uint8_t _spu_rev_param[DW1_SOUND__SPU_REV_PARAM_SIZE];
 static uint8_t _svm_ptable[DW1_SOUND__SVM_PTABLE_SIZE];
+static uint8_t collision_grace[DW1_SOUND_COLLISION_GRACE_ROTATION_SIZE];
 static const struct Table {
     const char *name;
     uint8_t *data;
@@ -18,6 +19,7 @@ static const struct Table {
     {"_spu_rev_startaddr", _spu_rev_startaddr, DW1_SOUND__SPU_REV_STARTADDR_OFFSET, sizeof(_spu_rev_startaddr)},
     {"_spu_rev_param", _spu_rev_param, DW1_SOUND__SPU_REV_PARAM_OFFSET, sizeof(_spu_rev_param)},
     {"_svm_ptable", _svm_ptable, DW1_SOUND__SVM_PTABLE_OFFSET, sizeof(_svm_ptable)},
+    {"collision_grace", collision_grace, DW1_SOUND_COLLISION_GRACE_ROTATION_OFFSET, sizeof(collision_grace)},
 };
 const void *sound_table(const char *name, size_t *size)
 {
@@ -71,3 +73,12 @@ uint16_t sound_reverb_param(unsigned mode, unsigned index)
     return half(_spu_rev_param, mode * 68 + 4 + index * 2);
 }
 uint16_t sound_pitch(unsigned index) { return half(_svm_ptable, index * 2); }
+
+_Static_assert(DW1_SOUND_COLLISION_GRACE_ROTATION_SIZE == 192, "collisionGrace window: rows -8..15");
+/* PS1 reads COLLISION_GRACE_ROTATION[dir][i] past the 8-row table for dir in -8..15 (the EXE neighbours). */
+int16_t sound_collision_grace(int dir, unsigned col)
+{
+    int ok = dir >= -8 && dir <= 15 && col < 4;
+    PORT_ASSERT(ok);
+    return ok ? (int16_t)half(collision_grace, (unsigned)(dir + 8) * 8 + col * 2) : 0;
+}

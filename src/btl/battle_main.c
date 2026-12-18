@@ -998,7 +998,11 @@ void BTL_tickAttackState(Entity *entity, DigimonEntity *target, int32_t id)
 			for (i = 0; i <= ENEMY_COUNT; ++i) {
 				if (i != id) {
 					other = ENTITY_TABLE[COMBAT_DATA_PTR->player.entityIds[i]];
+#ifdef DW1_PORT
+					if (((uint8_t *)&DIGIMON_DATA[other->type])[__builtin_offsetof(DigimonPara, moves) + (int32_t)(other->anim.animId - 0x2e)] == 0x2d) {
+#else
 					if (DIGIMON_DATA[other->type].moves[(uint32_t)(other->anim.animId - 0x2e)] == 0x2d) {
+#endif
 						if (id == COMBAT_DATA_PTR->fighter[i].targetId) {
 							return;
 						}
@@ -2138,7 +2142,12 @@ void BTL_tickAttackHits(void)
 		}
 		entity = ENTITY_TABLE[COMBAT_DATA_PTR->player.entityIds[i]];
 		tech = BTL_getAttackTech(&attack);
+#ifdef DW1_PORT
+		/* animId < 0x2e reads bytes before `moves` (same entry or the previous one), as on the PS1. */
+		if (((uint8_t *)&DIGIMON_DATA[entity->type])[__builtin_offsetof(DigimonPara, moves) + (int32_t)(entity->anim.animId - 0x2e)] == 0x2d) {
+#else
 		if (DIGIMON_DATA[entity->type].moves[(uint32_t)(entity->anim.animId - 0x2e)] == 0x2d) {
+#endif
 			if (COMBAT_DATA_PTR->player.entityIds[fighter->targetId] == attack.casterId) {
 				((DigimonEntity *)entity)->stats.current.isHit = 0;
 				continue;
@@ -2185,7 +2194,11 @@ void BTL_tickAttackHits(void)
 			continue;
 		}
 		handled = 0;
+#ifdef DW1_PORT
+		if (!(fighter->flags & FIGHTER_FLAG_BLOCKING) && (MOVE_DATA[tech].range == 1) && (((uint8_t *)&DIGIMON_DATA[entity->type])[__builtin_offsetof(DigimonPara, moves) + (int32_t)(entity->anim.animId - 0x2e)] != 0x2d)) {
+#else
 		if (!(fighter->flags & FIGHTER_FLAG_BLOCKING) && (MOVE_DATA[tech].range == 1) && (DIGIMON_DATA[entity->type].moves[(uint32_t)(entity->anim.animId - 0x2e)] != 0x2d)) {
+#endif
 			moves = ((DigimonEntity *)entity)->stats.base.moves;
 			for (j = 0; j < 4; j++) {
 				if (((DigimonEntity *)entity)->stats.current.currentMP < 0xa5) {

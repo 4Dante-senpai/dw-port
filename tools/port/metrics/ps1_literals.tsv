@@ -1,7 +1,7 @@
 file	kind	text	ordinal	line	status
-src/btl/battle_effect.c	0x80000000	if ((EFE_PROJ_SCRATCH->flag & 0x80000000) == 0) {	1	2661	no aplica: constante
-src/btl/battle_effect.c	0x80000000	if ((EFE_SPRITE_SCRATCH->flag & 0x80000000) == 0) {	1	4117	no aplica: constante
-src/btl/battle_effect.c	0x80000000	if ((EFE_RIBBON_SCRATCH->proj.flag & 0x80000000) == 0) {	1	5288	no aplica: constante
+src/btl/battle_effect.c	0x80000000	if ((EFE_PROJ_SCRATCH->flag & 0x80000000) == 0) {	1	2665	no aplica: constante
+src/btl/battle_effect.c	0x80000000	if ((EFE_SPRITE_SCRATCH->flag & 0x80000000) == 0) {	1	4121	no aplica: constante
+src/btl/battle_effect.c	0x80000000	if ((EFE_RIBBON_SCRATCH->proj.flag & 0x80000000) == 0) {	1	5292	no aplica: constante
 src/doo2/doo2_bss_us.c	0x8000b600	0x8000b600, 0x24000000, 0x0d000000, 0x15001200,	1	143	no aplica: residuo del REL
 src/doo2/doo2_bss_us.c	0x80001200	0x80001200, 0x38000042, 0x54706700, 0x426b6c61,	1	454	no aplica: residuo del REL
 src/doo2/doo2_bss_us.c	0x80010600	0x21000000, 0x00005001, 0x80010600, 0x24000042,	1	1629	no aplica: residuo del REL
@@ -47,9 +47,9 @@ src/mov/mov_bss_us.c	0x80020000	0x75da0000, 0x01020000, 0x75f20000, 0x80020000,	
 src/mov/mov_bss_us.c	0x80020000	0x75f80000, 0x80020000, 0x75fe0000, 0x02020000,	1	24699	no aplica: residuo del REL
 src/murd/murd.c	0x8008c000	#define MURD_ORDERING_TABLE_0 ((GsOT_TAG *)PS1_RAM_ADDR(0x8008c000))	1	29	traducido
 src/murd/murd.c	0x8008c000	#define MURD_ORDERING_TABLE_0 ((GsOT_TAG *)0x8008c000)	1	31	traducido: rama PS1
-src/std/std_effect.c	0x80000000	if ((EFE_PROJ_SCRATCH->flag & 0x80000000) == 0) {	1	2819	no aplica: constante
-src/std/std_effect.c	0x80000000	if ((EFE_SPRITE_SCRATCH->flag & 0x80000000) == 0) {	1	4299	no aplica: constante
-src/std/std_effect.c	0x80000000	if ((EFE_RIBBON_SCRATCH->proj.flag & 0x80000000) == 0) {	1	5482	no aplica: constante
+src/std/std_effect.c	0x80000000	if ((EFE_PROJ_SCRATCH->flag & 0x80000000) == 0) {	1	2823	no aplica: constante
+src/std/std_effect.c	0x80000000	if ((EFE_SPRITE_SCRATCH->flag & 0x80000000) == 0) {	1	4303	no aplica: constante
+src/std/std_effect.c	0x80000000	if ((EFE_RIBBON_SCRATCH->proj.flag & 0x80000000) == 0) {	1	5486	no aplica: constante
 src/std/std_hud.c	0x80038000	#define STD_TMD_BUFFER ((uint8_t *)PS1_RAM_ADDR(0x80038000))	1	30	traducido
 src/std/std_hud.c	0x80038000	#define STD_TMD_BUFFER ((uint8_t *)0x80038000)	1	32	traducido: rama PS1
 src/std/std_hud.c	0x80000000	STD_VERSUS_MODEL_OBJECTS[i].data.obj.attribute = 0x80000000;	1	1311	no aplica: constante
@@ -63,9 +63,9 @@ src/std/std_setup.c	0x80053800	#define STD_FINISHER_MODEL ((char *)0x80053800)	1
 src/std/std_setup.c	0x80054838	#define STD_CONFUSION_MODEL ((char *)0x80054838)	1	36	traducido: rama PS1
 src/std/std_setup.c	0x80054d00	#define STD_STUN_MODEL ((char *)0x80054d00)	1	37	traducido: rama PS1
 src/std/std_setup.c	0x80055328	#define STD_BUFF_MODEL ((TMDModel *)0x80055328)	1	38	traducido: rama PS1
-src/vs/vs_effect.c	0x80000000	if ((EFE_PROJ_SCRATCH->flag & 0x80000000) == 0) {	1	2402	no aplica: constante
-src/vs/vs_effect.c	0x80000000	if ((EFE_SPRITE_SCRATCH->flag & 0x80000000) == 0) {	1	3882	no aplica: constante
-src/vs/vs_effect.c	0x80000000	if ((EFE_RIBBON_SCRATCH->proj.flag & 0x80000000) == 0) {	1	5067	no aplica: constante
+src/vs/vs_effect.c	0x80000000	if ((EFE_PROJ_SCRATCH->flag & 0x80000000) == 0) {	1	2406	no aplica: constante
+src/vs/vs_effect.c	0x80000000	if ((EFE_SPRITE_SCRATCH->flag & 0x80000000) == 0) {	1	3886	no aplica: constante
+src/vs/vs_effect.c	0x80000000	if ((EFE_RIBBON_SCRATCH->proj.flag & 0x80000000) == 0) {	1	5071	no aplica: constante
 src/vs/vs_hud.c	0x80038000	#define VS_TMD_BUFFER ((uint8_t *)PS1_RAM_ADDR(0x80038000))	1	21	traducido
 src/vs/vs_hud.c	0x80038000	#define VS_TMD_BUFFER ((uint8_t *)0x80038000)	1	23	traducido: rama PS1
 include/dw/main.h	0x80010000	#define GENERAL_BUFFER ((uint8_t *)PS1_RAM_ADDR(0x80010000))	1	9	traducido

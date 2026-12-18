@@ -402,7 +402,11 @@ void loadBattleData(int32_t entityId, int32_t count)
 	startAnimation(&TAMER_ENTITY.entity, 1);
 	for (i = 2; i < 10; i++) {
 		e = (DigimonEntity *)ENTITY_TABLE[i];
+#ifdef DW1_PORT
+		if (isInvisible((Entity *)e) == 0) {
+#else
 		if (isInvisible(&e->entity) == 0) {
+#endif
 			startAnimation(&e->entity, 0x21);
 		}
 	}

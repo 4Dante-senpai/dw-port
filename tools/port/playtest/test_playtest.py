@@ -645,6 +645,13 @@ class PlaytestTests(unittest.TestCase):
         result = subprocess.run([sys.executable, '-I', '-B', HERE / 'run.py', '--smoke'], env=env, capture_output=True)
         self.assertEqual(result.returncode, 77)
 
+    def test_replay_no_disc(self):
+        env = dict(os.environ)
+        env.pop('DW1_DISC_DIR', None)
+        result = subprocess.run([sys.executable, '-I', '-B', HERE / 'check_replay.py', 'x', 'x', '1', 'x', self.root / 'r'],
+                                env=env, capture_output=True)
+        self.assertEqual(result.returncode, 77, result.stderr)
+
 
 if __name__ == '__main__':
     unittest.main()

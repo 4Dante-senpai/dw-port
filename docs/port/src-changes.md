@@ -264,3 +264,34 @@ bloques nuevos están bajo DW1_PORT. `resume69-matching.log` confirma
 | `src/main/sound.c` | `initializeMusic` (antes de la lectura VHB de `SOUND\SS`) | Cobrar el trabajo propio de `initializeMusic` antes de la lectura VHB de `SOUND\SS` | L0a; `make compare`; `tick-mode-probe`, `intro-music-spans` |
 | `src/main/sound.c` | `initializeMusic` (antes de la lectura VHB de `SOUND\SL`) | Cobrar el trabajo propio de `initializeMusic` antes de la lectura VHB de `SOUND\SL` | L0a; `make compare`; `tick-mode-probe`, `intro-music-spans` |
 | `src/main/sound.c` | `initializeMusic` (antes de `SsStart`) | Cobrar el trabajo propio de `initializeMusic` antes de `SsStart` | L0a; `make compare`; `tick-mode-probe`, `intro-music-spans` |
+| `src/main/file.c` | `loadTextureFile` (`*outTPage`) | Guarda NULL: MURD y BOULDER pasan NULL (la PS1 escribía en 0x0, hipótesis) | `playtest_murd_battle_1021` |
+| `src/main/file.c` | `loadTextureFile` (`*outClut`) | Guarda NULL: MURD y BOULDER pasan NULL (la PS1 escribía en 0x0, hipótesis) | `playtest_murd_battle_1021` |
+| `src/main/btl.c` | `loadBattleData` | `isInvisible((Entity *)e)` en lugar de `&e->entity`: sin UB con slots vacíos (offset 0) | `playtest_murd_battle_1021` (ASan) |
+| `src/main/map.c` | `#include` de `sound_tables.h` | Declarar el lector de la ventana de `COLLISION_GRACE_ROTATION` del ejecutable del Pack | `playtest_collision_grace_1020`; `sound_tables` (L1) |
+| `src/main/map.c` | `collisionGrace` | Con `rotY / 512` fuera de 0..7 lee la ventana PS1 (filas -8..15) alrededor de `COLLISION_GRACE_ROTATION` | `playtest_collision_grace_1020`; `sound_tables` (L1) |
+| `src/main/tamer.c` | `hasRotationData`, `getRotationData`, `setRotationData` | Accesores con el alias PS1 US para ids 8 y 9 (`PREVIOUS_CAMERA_POS_INITIALIZED`/relleno; `STORED_TAMER_POS`/16 bytes de `MAP_WARPS`) | `playtest_look_at_npc8_1023` |
+| `src/main/tamer.c` | `tickLookAtEntity` (`rotData`) | Variable local para el VECTOR leído con el alias | `playtest_look_at_npc8_1023` |
+| `src/main/tamer.c` | `tickLookAtEntity` (`switch`) | `HAS_ROTATION_DATA` por el accesor | `playtest_look_at_npc8_1023` |
+| `src/main/tamer.c` | `tickLookAtEntity` (caso 0) | Guarda destino con el accesor | `playtest_look_at_npc8_1023` |
+| `src/main/tamer.c` | `tickLookAtEntity` (`getRotationData`) | Lee el destino con el accesor | `playtest_look_at_npc8_1023` |
+| `src/main/tamer.c` | `tickLookAtEntity` (`getRotationDifference`) | Pasa la copia local | `playtest_look_at_npc8_1023` |
+| `src/main/tamer.c` | `tickLookAtEntity` (fin de giro) | Limpia el flag con el accesor | `playtest_look_at_npc8_1023` |
+| `src/main/partner.c` | `tickPartnerToilet` caso 4 | DIVERGENCIA: pasa `location` en lugar de `(VECTOR*)&location` (la PS1 hace que el tamer mire la pila; ahora mira al compañero) | `playtest_toilet_look_1009` |
+| `src/btl/battle_effect.c` | `BTL_initializeBuffTrails` | Escribe solo los elementos que existen de `BTL_BUFF_TRAILS[1]` (la PS1 escribía 8, sin efecto observable) | `playtest_murd_battle_1021` (ASan) |
+| `src/btl/battle_effect.c` | `BTL_initializeBuffTrails` (bucle de `pool`) | No lee `pool[8]` (el valor copiado a `pool[7]` nunca se usa) | `playtest_murd_battle_1021` (ASan) |
+| `src/btl/battle_setup.c` | `BTL_handleBattleIntro` (`isInvisible`) | `isInvisible((Entity *)npc)` en lugar de `&npc->digimonEntity.entity`: sin UB con slots vacíos | `playtest_murd_battle_1021` (ASan) |
+| `src/btl/battle_main.c` | `BTL_tickAttackHits` (`moves[animId - 0x2e]`) | Lee el mismo byte que la PS1 (offset negativo antes de `moves`) por un `uint8_t *` a la entrada, sin salir del arreglo declarado | `playtest_murd_battle_1021` (ASan) |
+| `src/btl/battle_main.c` | `BTL_tickAttackState` (`moves[animId - 0x2e]`) | Lee el mismo byte que la PS1 (offset negativo antes de `moves`) por un `uint8_t *` a la entrada | `playtest_murd_battle_1021` (ASan) |
+| `src/btl/battle_main.c` | `BTL_tickAttackHits` (segundo bloque) (`moves[animId - 0x2e]`) | Lee el mismo byte que la PS1 (offset negativo antes de `moves`) por un `uint8_t *` a la entrada | `playtest_murd_battle_1021` (ASan) |
+| `src/std/std_main.c` | `STD_tickAttackState` (`moves[animId - 0x2e]`) | Lee el mismo byte que la PS1 (offset negativo antes de `moves`) por un `uint8_t *` a la entrada | `playtest_murd_battle_1021` (ASan) |
+| `src/std/std_main.c` | `STD_tickAttackHits` (primer bloque) (`moves[animId - 0x2e]`) | Lee el mismo byte que la PS1 (offset negativo antes de `moves`) por un `uint8_t *` a la entrada | `playtest_murd_battle_1021` (ASan) |
+| `src/std/std_main.c` | `STD_tickAttackHits` (segundo bloque) (`moves[animId - 0x2e]`) | Lee el mismo byte que la PS1 (offset negativo antes de `moves`) por un `uint8_t *` a la entrada | `playtest_murd_battle_1021` (ASan) |
+| `src/murd/murd.c` | `MURD_setOtherEntitiesVisible` (ocultar) | Salta slots nulos de `ENTITY_TABLE` (la PS1 leía la RAM del kernel por NULL; el valor solo vuelve al mismo slot) | `playtest_murd_battle_1021` |
+| `src/murd/murd.c` | `MURD_setOtherEntitiesVisible` (restaurar) | Salta slots nulos (la PS1 escribía en la RAM del kernel por NULL) | `playtest_murd_battle_1021` |
+| `src/evl/evl.c` | `EVL_setOtherEntitiesVisible` (ocultar) | Salta slots nulos de `ENTITY_TABLE`, como en `MURD_setOtherEntitiesVisible` (fila 15 de triage) | soak de verificación de la 6.17 |
+| `src/evl/evl.c` | `EVL_setOtherEntitiesVisible` (restaurar) | Salta slots nulos de `ENTITY_TABLE`, como en `MURD_setOtherEntitiesVisible` (fila 15 de triage) | soak de verificación de la 6.17 |
+| `src/dooa/dooa.c` | `DOOA_setOtherEntitiesVisible` (ocultar) | Salta slots nulos de `ENTITY_TABLE`, como en `MURD_setOtherEntitiesVisible` (fila 15 de triage) | soak de verificación de la 6.17 |
+| `src/dooa/dooa.c` | `DOOA_setOtherEntitiesVisible` (restaurar) | Salta slots nulos de `ENTITY_TABLE`, como en `MURD_setOtherEntitiesVisible` (fila 15 de triage) | soak de verificación de la 6.17 |
+| `src/btl/battle_effect.c` | `BTL_startEFE` | Devuelve `EFE_ACTIVE_SECTION` (la PS1 hace tail-call a `BTL_runEFEScript`, que lo devuelve; el decomp no tenía `return`: UB, el valor dependía del -O) | `playtest_murd_battle_1021` (Debug) |
+| `src/std/std_effect.c` | `STD_startEFE` | Devuelve `EFE_ACTIVE_SECTION` (la PS1 hace tail-call a `STD_runEFEScript`, que lo devuelve; el decomp no tenía `return`: UB, el valor dependía del -O) | `playtest_murd_battle_1021` (Debug) |
+| `src/vs/vs_effect.c` | `VS_startEFE` | Devuelve `EFE_ACTIVE_SECTION` (la PS1 hace tail-call a `VS_runEFEScript`, que lo devuelve; el decomp no tenía `return`: UB, el valor dependía del -O) | `playtest_murd_battle_1021` (Debug) |

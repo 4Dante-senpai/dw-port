@@ -2190,6 +2190,10 @@ int32_t BTL_startEFE(int32_t i)
 
 	UNUSED_EFE_ARRAY[i] = -1;
 	BTL_runEFESlotScript(i);
+#ifdef DW1_PORT
+	/* The PS1 tail-calls BTL_runEFEScript, so $v0 is its return value (EFE_ACTIVE_SECTION). */
+	return EFE_ACTIVE_SECTION;
+#endif
 }
 
 void BTL_stopEFESubEffect(int32_t a, int32_t b)
@@ -6357,7 +6361,11 @@ void BTL_initializeBuffTrails(void)
 	 * past the overlay image where nothing is allocated, so there is no
 	 * observable effect.
 	 */
+#ifdef DW1_PORT
+	for (i = 0; i < (int32_t)(sizeof(BTL_BUFF_TRAILS) / sizeof(BTL_BUFF_TRAILS[0])); i++) {
+#else
 	for (i = 0; i < 8; i++) {
+#endif
 		BTL_BUFF_TRAILS[i].frame = -1;
 	}
 
@@ -6368,7 +6376,11 @@ void BTL_initializeBuffTrails(void)
 	for (i = 0; i < 8; i++) {
 		r = rand() % (8 - i);
 		k = pool[r];
+#ifdef DW1_PORT
+		for (j = r; j < (8 - i) && j < 7; j++) {
+#else
 		for (j = r; j < (8 - i); j++) {
+#endif
 			pool[j] = pool[j + 1];
 		}
 		s = ((rand() % 0x14) + 0x50) * 200 / 100;

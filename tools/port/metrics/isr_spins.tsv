@@ -2,9 +2,9 @@ file	kind	text	ordinal	line	status
 src/btl/battle_effect.c	while@BTL_tickEFEEngine	(COMBAT_EFFECT_ITR < 0x10)	1	1471	no aplica: el loop modifica su propia condición
 src/btl/battle_effect.c	while@BTL_setupLoadedEFEFile	(1)	1	1768	no aplica: avanza su propio índice y sale con break/return
 src/btl/battle_effect.c	while@BTL_tickParticleEmitters	(1)	1	1920	no aplica: avanza su propio índice y sale con break/return
-src/btl/battle_effect.c	while@BTL_renderRingTube	(1)	1	2824	no aplica: avanza su propio índice y sale con break/return
-src/btl/battle_effect.c	while@BTL_renderRingTube	(EFE_TARGET_ENTITY_INDEX < 10)	1	2825	no aplica: el loop modifica su propia condición
-src/btl/battle_effect.c	while@BTL_renderRingTube	(entry->type != type)	1	4667	no aplica: el loop modifica su propia condición
+src/btl/battle_effect.c	while@BTL_renderRingTube	(1)	1	2828	no aplica: avanza su propio índice y sale con break/return
+src/btl/battle_effect.c	while@BTL_renderRingTube	(EFE_TARGET_ENTITY_INDEX < 10)	1	2829	no aplica: el loop modifica su propia condición
+src/btl/battle_effect.c	while@BTL_renderRingTube	(entry->type != type)	1	4671	no aplica: el loop modifica su propia condición
 src/dget/dget.c	while@tournamentCheckFair	((type = *typePtr++) < 0xfe)	1	349	no aplica: el loop modifica su propia condición
 src/dget/dget.c	while@tournamentCheckEligible	((type = *typePtr++) < 0xfe)	1	447	no aplica: el loop modifica su propia condición
 src/fish/fish.c	do@FISH_allocMarker	(p != pool->next)	1	1763	no aplica: el loop modifica su propia condición
@@ -20,10 +20,10 @@ src/main/entity_text.c	while@addEntityText	(i < 8)	1	111	no aplica: el loop modi
 src/main/entity_text.c	while@removeEntityText	(i < 8)	1	254	no aplica: el loop modifica su propia condición
 src/main/main_menu.c	while@VERSION_IS	(i < n)	1	4967	no aplica: el loop modifica su propia condición
 src/main/main_menu.c	while@VERSION_IS	(i < 0x28)	1	5143	no aplica: el loop modifica su propia condición
-src/main/map.c	while@buildMapPath	(*prefix != '\0')	1	4126	no aplica: el loop modifica su propia condición
-src/main/map.c	while@buildMapPath	(*separator != '\0')	1	4137	no aplica: el loop modifica su propia condición
-src/main/map.c	while@buildMapPath	(*name != '\0')	1	4141	no aplica: el loop modifica su propia condición
-src/main/map.c	while@buildMapPath	(*suffix != '\0')	1	4145	no aplica: el loop modifica su propia condición
+src/main/map.c	while@buildMapPath	(*prefix != '\0')	1	4133	no aplica: el loop modifica su propia condición
+src/main/map.c	while@buildMapPath	(*separator != '\0')	1	4144	no aplica: el loop modifica su propia condición
+src/main/map.c	while@buildMapPath	(*name != '\0')	1	4148	no aplica: el loop modifica su propia condición
+src/main/map.c	while@buildMapPath	(*suffix != '\0')	1	4152	no aplica: el loop modifica su propia condición
 src/main/map_object.c	while@loadDoors	(*pathSrc != '\0')	1	346	no aplica: el loop modifica su propia condición
 src/main/map_object.c	while@loadDoors	(*extensionSrc != '\0')	1	351	no aplica: el loop modifica su propia condición
 src/main/model.c	while@concatStrings	(*src1 != '\0')	1	3309	no aplica: el loop modifica su propia condición
@@ -52,9 +52,9 @@ src/shop/script_menu.c	while@terminateNamingBuffer	(pos != 0)	1	3073	no aplica: 
 src/std/std_effect.c	while@STD_tickEFEEngine	(COMBAT_EFFECT_ITR < 0x10)	1	1624	no aplica: el loop modifica su propia condición
 src/std/std_effect.c	while@STD_setupLoadedEFEFile	(1)	1	1873	no aplica: avanza su propio índice y sale con break/return
 src/std/std_effect.c	while@STD_tickParticleEmitters	(1)	1	2025	no aplica: avanza su propio índice y sale con break/return
-src/std/std_effect.c	while@STD_selectRandomTargetEntity	(1)	1	2982	no aplica: avanza su propio índice y sale con break/return
-src/std/std_effect.c	while@STD_selectRandomTargetEntity	(EFE_TARGET_ENTITY_INDEX < 10)	1	2983	no aplica: el loop modifica su propia condición
-src/std/std_effect.c	while@STD_checkTechCompatibility	(entry->type != type)	1	4856	no aplica: el loop modifica su propia condición
+src/std/std_effect.c	while@STD_selectRandomTargetEntity	(1)	1	2986	no aplica: avanza su propio índice y sale con break/return
+src/std/std_effect.c	while@STD_selectRandomTargetEntity	(EFE_TARGET_ENTITY_INDEX < 10)	1	2987	no aplica: el loop modifica su propia condición
+src/std/std_effect.c	while@STD_checkTechCompatibility	(entry->type != type)	1	4860	no aplica: el loop modifica su propia condición
 src/trn/trn_hud.c	for@TRN_getTrainingSpotScreenPos	(;;)	1	385	no aplica: avanza su propio índice y sale con break/return
 src/trn/trn_hud.c	for@TRN_getTrainingSpotScreenPos	(;;)	2	397	no aplica: avanza su propio índice y sale con break/return
 src/trn2/trn2_hud.c	for@TRN2_getTrainingSpotScreenPos	(;;)	1	588	no aplica: avanza su propio índice y sale con break/return
@@ -62,6 +62,6 @@ src/trn2/trn2_hud.c	for@TRN2_getTrainingSpotScreenPos	(;;)	2	600	no aplica: avan
 src/vs/vs_effect.c	while@VS_tickEFEEngine	(COMBAT_EFFECT_ITR < 0x10)	1	1207	no aplica: el loop modifica su propia condición
 src/vs/vs_effect.c	while@VS_setupLoadedEFEFile	(1)	1	1504	no aplica: avanza su propio índice y sale con break/return
 src/vs/vs_effect.c	while@VS_tickParticleEmitters	(1)	1	1656	no aplica: avanza su propio índice y sale con break/return
-src/vs/vs_effect.c	while@VS_selectRandomTargetEntity	(1)	1	2565	no aplica: avanza su propio índice y sale con break/return
-src/vs/vs_effect.c	while@VS_selectRandomTargetEntity	(EFE_TARGET_ENTITY_INDEX < 10)	1	2566	no aplica: el loop modifica su propia condición
-src/vs/vs_effect.c	while@VS_checkTechCompatibility	(entry->type != type)	1	4441	no aplica: el loop modifica su propia condición
+src/vs/vs_effect.c	while@VS_selectRandomTargetEntity	(1)	1	2569	no aplica: avanza su propio índice y sale con break/return
+src/vs/vs_effect.c	while@VS_selectRandomTargetEntity	(EFE_TARGET_ENTITY_INDEX < 10)	1	2570	no aplica: el loop modifica su propia condición
+src/vs/vs_effect.c	while@VS_checkTechCompatibility	(entry->type != type)	1	4445	no aplica: el loop modifica su propia condición
