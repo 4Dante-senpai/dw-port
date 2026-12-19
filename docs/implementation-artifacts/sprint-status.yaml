@@ -94,6 +94,8 @@ development_status:
   6-17-correcciones-del-soak-ct235: done
   # Owner 2026-12-19: triage rows 17 (Debug -O0) and 18 (web) leave 6-10 for their own story.
   6-18-dibujo-del-compañero-en-combate-debug-y-web: backlog
+  # Owner 2026-12-19: testing uploads the owner's session and errors by itself (before the 6.10 session).
+  6-19-subida-automática-de-sesiones-de-testing: in-progress
   6-15-arranques-lejos-del-boot: backlog
   6-16-bot-con-objetivos: backlog
   6-1-definición-de-la-suite-de-escenas: backlog
