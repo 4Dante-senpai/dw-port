@@ -7,9 +7,9 @@
 
 # Wall-clock tests (native_wall_10min, sdl_pacing, web pacing) allow 0 resynchronizations, so the two
 # class B jobs that run them (native-disc, web-disc) share resource_group dw1-disc and never overlap.
-# native-asan-disc and matching have no wall-clock tests and run beside them (runner-231 has 24
-# dedicated threads since 2026-12-18), but native-asan-disc has resource_group dw1-asan: two of them
-# from overlapping pipelines (222 and 226) pushed ASan captures past their wall-clock timeouts. Inside a job, clock tests are RUN_SERIAL and browser suites
+# native-asan-disc shares dw1-disc too: runner-231 and docker-server appear to share physical CPUs, and
+# with ASan beside them web_long and the pacing tests saw ~70 ms stalls (pipelines 222 and 229; the
+# story 4.10 commit failed the same way on a loaded docker-server). matching has no wall-clock tests. Inside a job, clock tests are RUN_SERIAL and browser suites
 # share RESOURCE_LOCK browser (CMakeLists.txt), so class A can run ctest in parallel.
 stages: [test, disc, testing]
 
@@ -135,7 +135,7 @@ native-disc:
 # Class B: the whole suite under ASan/UBSan, including the title scene (story 2.15).
 native-asan-disc:
   extends: .class_b
-  resource_group: dw1-asan
+  resource_group: dw1-disc
   artifacts:
     when: always
     paths: [build/port/native-asan/playtest/smoke/summary.json]
