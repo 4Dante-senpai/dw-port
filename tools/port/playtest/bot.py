@@ -66,7 +66,7 @@ def resolve_prefix(path, binary, pack, work, card=None, launch=None):
     if launch:
         launch(cmd, work, inputs)
         return read_inputs(record), int(digest.read_text().splitlines()[-1].split()[0])
-    result = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=600)
+    result = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=3600)
     (work / 'stdout.txt').write_bytes(result.stdout)
     (work / 'stderr.txt').write_bytes(result.stderr)
     if result.returncode:

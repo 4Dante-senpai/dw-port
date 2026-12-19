@@ -473,20 +473,29 @@ if(NOT EMSCRIPTEN)
     $<TARGET_FILE:dw1> $<TARGET_FILE:test_playtest_runtime>)
   set_tests_properties(playtest_unit PROPERTIES TIMEOUT 90)
   if(DW1_HOST STREQUAL "headless")
+    # Real-game runs under ASan on runner-231: murd_battle_1021 took 3016 s on docker-server (~3x faster), so
+    # ASan timeouts are the runner estimate x1.5 (owner preference: raise timeouts, never shorten tests).
+    if(CMAKE_C_FLAGS MATCHES "sanitize")
+      set(DW1_PLAYTEST_TIMEOUT 14400)
+      set(DW1_REGRESS_TIMEOUT 28800)
+    else()
+      set(DW1_PLAYTEST_TIMEOUT 3600)
+      set(DW1_REGRESS_TIMEOUT 7200)
+    endif()
     add_test(NAME playtest_smoke COMMAND python3 -I -B ${CMAKE_SOURCE_DIR}/tools/port/playtest/run.py
       --smoke --build $<TARGET_FILE:dw1> --output ${CMAKE_BINARY_DIR}/playtest/smoke)
-    set_tests_properties(playtest_smoke PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 3600 FIXTURES_REQUIRED disc_pack)
+    set_tests_properties(playtest_smoke PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT ${DW1_PLAYTEST_TIMEOUT} FIXTURES_REQUIRED disc_pack)
     add_test(NAME playtest_channel COMMAND python3 -I -B ${CMAKE_SOURCE_DIR}/tools/port/playtest/test_channel.py
       $<TARGET_FILE:dw1> ${CMAKE_BINARY_DIR}/playtest/channel)
-    set_tests_properties(playtest_channel PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 3600 FIXTURES_REQUIRED disc_pack)
+    set_tests_properties(playtest_channel PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT ${DW1_PLAYTEST_TIMEOUT} FIXTURES_REQUIRED disc_pack)
     # Story 6.13: SIGQUIT on the real game after the newgame prefix yields a symbolized death dump.
     add_test(NAME playtest_death COMMAND python3 -I -B ${CMAKE_SOURCE_DIR}/tools/port/playtest/test_death.py
       $<TARGET_FILE:dw1> ${CMAKE_BINARY_DIR}/playtest/death)
-    set_tests_properties(playtest_death PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 3600 FIXTURES_REQUIRED disc_pack)
+    set_tests_properties(playtest_death PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT ${DW1_PLAYTEST_TIMEOUT} FIXTURES_REQUIRED disc_pack)
     # Story 6.14: --seed and --digest-sparse on the real game.
     add_test(NAME playtest_seed_sparse COMMAND python3 -I -B ${CMAKE_SOURCE_DIR}/tools/port/playtest/test_seed_sparse.py
       $<TARGET_FILE:dw1> ${CMAKE_BINARY_DIR}/playtest/seed_sparse)
-    set_tests_properties(playtest_seed_sparse PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 3600 FIXTURES_REQUIRED disc_pack)
+    set_tests_properties(playtest_seed_sparse PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT ${DW1_PLAYTEST_TIMEOUT} FIXTURES_REQUIRED disc_pack)
     # Story 6.10 triage (docs/port/triage.md): synthetic bot inputs trimmed to the failing VBlank, with the
     # digest of native-headless-release after the fix (equal in every build). name:VBlanks
     foreach(regress pause_34200:35000 healing_div0:45120 evo_chart_oob:68880 murd_battle_1021:250900
@@ -501,7 +510,7 @@ if(NOT EMSCRIPTEN)
       add_test(NAME playtest_${regress_name} COMMAND python3 -I -B ${CMAKE_SOURCE_DIR}/tools/port/playtest/check_replay.py
         $<TARGET_FILE:dw1> ${CMAKE_SOURCE_DIR}/tools/port/playtest/regress/${regress_name}.inputs.txt ${regress_vblanks}
         ${regress_digest} ${CMAKE_BINARY_DIR}/playtest/${regress_name})
-      set_tests_properties(playtest_${regress_name} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 7200 FIXTURES_REQUIRED disc_pack)
+      set_tests_properties(playtest_${regress_name} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT ${DW1_REGRESS_TIMEOUT} FIXTURES_REQUIRED disc_pack)
     endforeach()
   endif()
 endif()
