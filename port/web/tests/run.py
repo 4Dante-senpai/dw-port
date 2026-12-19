@@ -19,7 +19,7 @@ if len(sys.argv) == 2 and sys.argv[1] == 'playtest':
     sys.argv[1:] = [str(root / 'build/port/web'), 'playtest']
 build = Path(sys.argv[1]).resolve()
 suite = sys.argv[2] if len(sys.argv) > 2 else 'boot'
-if suite in ('title', 'title_audio', 'disc_real', 'cards_real', 'cards_redux', 'offline_real', 'long', 'playtest', 'battle') and not (os.environ.get('DW1_DISC_DIR') or (suite == 'title' and os.environ.get('DW1_WEB_URL'))):
+if suite in ('title', 'title_audio', 'disc_real', 'cards_real', 'cards_redux', 'offline_real', 'long', 'playtest', 'battle', 'session') and not (os.environ.get('DW1_DISC_DIR') or (suite == 'title' and os.environ.get('DW1_WEB_URL'))):
     print(f'web_{"scene_title" if suite == "title" else suite}: DW1_DISC_DIR not set; skipped')
     sys.exit(77)
 if suite in ('io', 'launcher', 'shell', 'cards'):
@@ -65,12 +65,14 @@ if suite == 'battle':
 if suite == 'cards_redux':
     prepared = subprocess.run([sys.executable, '-I', '-B', str(root / 'tools/port/scenes/cards_redux.py'), 'prepare'])
     if prepared.returncode: sys.exit(prepared.returncode)
+if suite == 'session':
+    os.environ['DW1_SESSION_DIR'] = tempfile.mkdtemp(prefix='dw1-sessions-', dir=build)  # read by serve.py in this process
 env = dict(os.environ, DW1_WEB_SUITE=suite, DW1_WEB_BUILD=str(build))
 server = None
 if suite == 'long' and not (build / 'us.pack').is_file():
     print('web_long: us.pack missing; skipped')
     sys.exit(77)
-if suite in ('title', 'title_audio', 'disc_real', 'cards_real', 'cards_redux', 'offline_real', 'long', 'playtest', 'battle') and not env.get('DW1_WEB_URL'):
+if suite in ('title', 'title_audio', 'disc_real', 'cards_real', 'cards_redux', 'offline_real', 'long', 'playtest', 'battle', 'session') and not env.get('DW1_WEB_URL'):
     with (build / 'us.pack').open('rb') as pack_file:
         (build / 'us.pack.sha256').write_text(hashlib.file_digest(pack_file, 'sha256').hexdigest() + '\n')
 if suite.startswith('offline'):

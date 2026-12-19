@@ -40,6 +40,10 @@ La página expone `Module.playtestDigest` al terminar y `Module.playtestSnapshot
 (`vblank`, `digest`, `inputs`) durante la corrida. La grabación vive en el hilo
 del juego; el navegador solo descarga la instantánea publicada.
 
+En testing la Shell además sube la sesión sola al servidor (Historia 6.19); `tools/port/playtest/session.py`
+la descarga (`collect`) y la reproduce en nativo (`replay`, `triage.json`). Ver `docs/port/testing-env.md`.
+Prueba: `web_session` (clase B, Chromium y Firefox; `DW1_SESSION_DIR` activa `PUT /sessions/` en `serve.py`).
+
 ## Bot y comparación entre builds
 
 ```sh

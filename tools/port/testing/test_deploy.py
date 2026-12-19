@@ -107,7 +107,10 @@ class DeployTest(unittest.TestCase):
             self.assertEqual(restored['images']['dw1-testing:current'], first_id)
             run(str(build))
             second = json.loads(state.read_text())
-            self.assertIn('dw1-testing-pack:/pack:ro', next(c for c in second['calls'] if c[0:2] == ['run', '-d']))
+            started = next(c for c in second['calls'] if c[0:2] == ['run', '-d'])
+            self.assertIn('dw1-testing-pack:/pack:ro', started)
+            self.assertIn('dw1-testing-sessions:/data', started)
+            self.assertIn(['volume', 'create', 'dw1-testing-sessions'], second['calls'])
             second['fail_new'] = True
             state.write_text(json.dumps(second))
             env['CI_COMMIT_SHA'] = 'a'*40

@@ -925,6 +925,9 @@ if(EMSCRIPTEN)
   add_test(NAME web_playtest COMMAND python3 -I -B
     ${CMAKE_SOURCE_DIR}/port/web/tests/run.py ${CMAKE_BINARY_DIR} playtest)
   set_tests_properties(web_playtest PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 14400 FIXTURES_REQUIRED disc_pack)
+  add_test(NAME web_session COMMAND python3 -I -B
+    ${CMAKE_SOURCE_DIR}/port/web/tests/run.py ${CMAKE_BINARY_DIR} session)
+  set_tests_properties(web_session PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 3600 FIXTURES_REQUIRED disc_pack)
   add_test(NAME web_battle COMMAND python3 -I -B
     ${CMAKE_SOURCE_DIR}/port/web/tests/run.py ${CMAKE_BINARY_DIR} battle)
   set_tests_properties(web_battle PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 14400 FIXTURES_REQUIRED disc_pack)

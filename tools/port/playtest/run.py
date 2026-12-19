@@ -163,7 +163,7 @@ def signature(code, stderr, death, hung):
 
 
 def execute(binary, pack, inputs, work, vblanks, card=None, hang_seconds=60, frozen_vblanks=600, seed=None,
-            rand_seed=None, digest_sparse=False):
+            rand_seed=None, digest_sparse=False, card2=None):
     work = Path(work).resolve()
     work.mkdir(parents=True, exist_ok=True)
     inputs = Path(inputs).resolve()
@@ -181,6 +181,10 @@ def execute(binary, pack, inputs, work, vblanks, card=None, hang_seconds=60, fro
         shutil.copyfile(card, work / 'input.mcd')
         shutil.copyfile(work / 'input.mcd', work / 'working.mcd')
         cmd += ['--card1', str(work / 'working.mcd')]
+    if card2:
+        shutil.copyfile(card2, work / 'input2.mcd')
+        shutil.copyfile(work / 'input2.mcd', work / 'working2.mcd')
+        cmd += ['--card2', str(work / 'working2.mcd')]
     return observe(cmd, work, vblanks, hang_seconds, frozen_vblanks, seed, replay)
 
 
@@ -194,6 +198,8 @@ def observe(cmd, work, vblanks, hang_seconds, frozen_vblanks, seed, replay):
     script = '#!/bin/sh\nset -eu\ncd ' + shlex.quote(str(work)) + '\n'
     if card:
         script += 'cp ' + shlex.quote(str(work / 'input.mcd')) + ' ' + shlex.quote(str(work / 'working.mcd')) + '\n'
+    if '--card2' in cmd:
+        script += 'cp ' + shlex.quote(str(work / 'input2.mcd')) + ' ' + shlex.quote(str(work / 'working2.mcd')) + '\n'
     script += 'export ASAN_OPTIONS=' + shlex.quote(os.environ.get('ASAN_OPTIONS', '') + ':detect_stack_use_after_return=0') + '\n'
     script += 'export UBSAN_OPTIONS=' + shlex.quote(ubsan) + '\n'
     script += 'export DW1_TRACE=' + shlex.quote(str(work / 'host.trace')) + '\n'
@@ -356,6 +362,7 @@ def main(argv=None):
     p.add_argument('--session', type=Path, action='append', default=[])
     p.add_argument('--prefix', type=Path, action='append', default=[])
     p.add_argument('--card', type=Path, action='append', default=[])
+    p.add_argument('--card2', type=Path, help='slot 2 card for every case (copied, never written)')
     p.add_argument('--seed', type=int, action='append', default=[])
     p.add_argument('--rand-seed', type=rand_seed_arg, default=None, help='initial BIOS rand() state (dw1 --seed)')
     p.add_argument('--digest-sparse', action='store_true', help='hash the screen only every 60 VBlanks (all builds)')
@@ -418,7 +425,7 @@ def main(argv=None):
         results = []
         for n, binary in enumerate(binaries):
             result = execute(binary, pack, inputs, work / f'build-{n}', limit, pristine,
-                             a.hang_seconds, a.frozen_vblanks, seed, a.rand_seed, a.digest_sparse)
+                             a.hang_seconds, a.frozen_vblanks, seed, a.rand_seed, a.digest_sparse, a.card2)
             result['build'] = builds[n]
             results.append(result)
         matches = compare(results)
