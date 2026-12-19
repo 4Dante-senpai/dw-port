@@ -56,9 +56,13 @@ onmessage = async ({data}) => {
         if (!Number.isSafeInteger(offset) || offset > size || length > size - offset ||
             dest > memory.length || length > memory.length - dest) throw Error('range');
         const count = handle.read(memory.subarray(dest, dest + length), {at: offset});
-        if (count !== length) throw Error('short read');
+        if (count !== length) throw Error('short read', {cause: `${count} of ${length} bytes at ${offset}, file size now ${handle.getSize()}`});
         Atomics.store(words, 5, 0);
-      } catch (_) { Atomics.store(words, 5, 1); }
+      } catch (e) {
+        // io_read reports the code; the page status gets the details.
+        Atomics.store(words, 5, e.message === 'range' ? 1 : e.message === 'short read' ? 2 : 3);
+        postMessage({log: `io_worker: read failed: ${e.message}${e.cause ? ' (' + e.cause + ')' : ''}`});
+      }
       Atomics.store(words, 0, 2);
       Atomics.notify(words, 0);
       // Sleep through the response state; the next request also notifies this address.

@@ -97,6 +97,9 @@ context:
 
 ## Spec Change Log
 
+- 2026-12-18 (decisión del dueño): la Escena de combate usa los inputs del bot en lugar de inputs a mano según la sesión del dueño. Tras la 6.17 el bot llega a `BTL` en 10 de las 15 semillas del soak; la más temprana es la 1004 (overlay 1 desde el VBlank 117.206). Se recortan sus inputs hasta el VBlank 119.000 como regresión clase B `playtest_battle_first_1004` (release y ASan) y se reproducen en el navegador con `web_battle`.
+- 2026-12-19: en web (Chromium y Firefox, `web` y `web-release`) el dibujo del compañero diverge de nativo desde el VBlank 117.574 (`triage.md`, fila 18, abierta; mismo síntoma que la fila 17). `web_battle` compara entonces hasta el VBlank 117.540 (335 VBlanks ya en combate, digest de nativo `d59ff7d3…7413`) y corre en `web-release` en CI (`web-disc`). Chromium pierde `dw1/us.pack` de OPFS a mitad de partida si la página no toca OPFS (fila 19, abierta); el poll del spec lo lista cada 10 s. La tarea de la Escena de combate queda abierta hasta que el dueño decida si la fila 18 la bloquea o pasa a una historia aparte junto con la 17.
+
 ## Review Triage Log
 
 Pasada 1 (Sonnet `sonnet-merged`, 2026-11-16). Hallazgos repetidos entre capas en una sola fila.

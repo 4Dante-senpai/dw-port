@@ -4,9 +4,11 @@
 #include <emscripten/threading.h>
 #include <pthread.h>
 #include <stdatomic.h>
+#include <stdio.h>
 
 /* u32 words: state, offset lo/hi, length, destination, error, size lo/hi, waits, requests.
- * state 0=idle, 1=request, 2=response. Release/acquire publishes fields and bytes. */
+ * state 0=idle, 1=request, 2=response. Release/acquire publishes fields and bytes.
+ * error 0=ok, 1=range, 2=short read, 3=exception (io_worker.js). */
 static _Atomic uint32_t box[10];
 static pthread_mutex_t readers = PTHREAD_MUTEX_INITIALIZER;
 EMSCRIPTEN_KEEPALIVE void *io_mailbox_address(void) { return box; }
@@ -23,6 +25,9 @@ int io_read(uint64_t offset, void *out, uint32_t length)
         emscripten_futex_wait((void *)&box[0], 1, __builtin_inf());
     }
     int result = box[5] ? -1 : 0;
+    if (result)
+        fprintf(stderr, "io: read of %u bytes at %llu into %#x failed (error %u)\n",
+                length, (unsigned long long)offset, (unsigned)(uintptr_t)out, (unsigned)box[5]);
     box[9]++;
     atomic_store(&box[0], 0);
     pthread_mutex_unlock(&readers);

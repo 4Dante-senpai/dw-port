@@ -491,7 +491,7 @@ if(NOT EMSCRIPTEN)
     # digest of native-headless-release after the fix (equal in every build). name:VBlanks
     foreach(regress pause_34200:35000 healing_div0:45120 evo_chart_oob:68880 murd_battle_1021:250900
                       collision_grace_1020:114750 look_at_npc8_1023:65260 toilet_look_1009:49200
-                      evl_visible_1018:515400)
+                      evl_visible_1018:515400 battle_first_1004:119000)
       string(REPLACE ":" ";" regress ${regress})
       list(GET regress 0 regress_name)
       list(GET regress 1 regress_vblanks)
@@ -925,6 +925,9 @@ if(EMSCRIPTEN)
   add_test(NAME web_playtest COMMAND python3 -I -B
     ${CMAKE_SOURCE_DIR}/port/web/tests/run.py ${CMAKE_BINARY_DIR} playtest)
   set_tests_properties(web_playtest PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 14400 FIXTURES_REQUIRED disc_pack)
+  add_test(NAME web_battle COMMAND python3 -I -B
+    ${CMAKE_SOURCE_DIR}/port/web/tests/run.py ${CMAKE_BINARY_DIR} battle)
+  set_tests_properties(web_battle PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 14400 FIXTURES_REQUIRED disc_pack)
   add_test(NAME web_scene_title COMMAND python3 -I -B
     ${CMAKE_SOURCE_DIR}/port/web/tests/run.py ${CMAKE_BINARY_DIR} title)
   set_tests_properties(web_scene_title PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1200
