@@ -99,7 +99,7 @@ web-disc:
     - cmake --build --preset native-asan
     - cmake --preset web-release
     - cmake --build --preset web-release
-    - tools/port/ci/ctest_no_skip.sh --preset web-release --output-on-failure -R "^(web_playtest|web_battle)$"
+    - tools/port/ci/ctest_no_skip.sh --preset web-release --output-on-failure -R "^(web_playtest|web_battle|web_session)$"
 
 native-disc:
   extends: .class_b
@@ -204,7 +204,7 @@ testing:
       export DW1_WEB_EXPECTED_COMMIT="$CI_COMMIT_SHA"
       tools/port/testing/deploy.sh build/port/web-release
       echo "Testing URL: $DW1_WEB_URL"
-      if ! python3 port/web/tests/run.py build/port/web-release title --project chromium; then
+      if ! python3 -I -B tools/port/playtest/session.py check "$DW1_WEB_URL" || ! python3 port/web/tests/run.py build/port/web-release title --project chromium; then
         tools/port/testing/deploy.sh --rollback || true
         exit 1
       fi

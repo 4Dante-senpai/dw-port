@@ -4,6 +4,7 @@ import argparse
 import functools
 import http.server
 import os
+import re
 import time
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -22,6 +23,28 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             while gate and (directory / gate).exists():
                 time.sleep(0.02)
         super().do_GET()
+
+    # Same names and 16 MiB cap as the testing nginx (port/web/testing/nginx.conf); without
+    # DW1_SESSION_DIR the server stays read-only.
+    SESSION_PATH = re.compile(r'^/sessions/([0-9A-Za-z-]{1,64})/(meta\.json|inputs\.txt|log\.txt|card[01]\.mcd)$')
+
+    def do_PUT(self):
+        match = self.SESSION_PATH.match(urlsplit(self.path).path)
+        directory = os.environ.get('DW1_SESSION_DIR')
+        size = int(self.headers.get('Content-Length') or 0)
+        if not directory or not match:
+            self.send_error(405 if not directory else 403)
+        elif size > 16 << 20:
+            self.send_error(413)
+        else:
+            target = Path(directory) / match[1] / match[2]
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(self.rfile.read(size))
+            self.send_response(201)
+            self.send_header('Content-Length', '0')
+            self.end_headers()
+            return
+        self.close_connection = True
 
     def end_headers(self):
         if not self.path.startswith('/isolated-off/'):

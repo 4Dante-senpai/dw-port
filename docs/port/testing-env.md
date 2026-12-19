@@ -54,6 +54,30 @@ Falla si no hay imagen anterior. El volumen es compartido: el rollback restaura
 la imagen, conserva el Pack sincronizado y no restaura versiones del volumen.
 No exponer este servicio fuera de la LAN.
 
+## Sesiones de testing (Historia 6.19)
+
+La Shell sin query (o con `upload=1`) sube sola a `/sessions/<id>/` (id: fecha UTC + 6 hex)
+`meta.json` (commit, user agent, inicio, ranuras `{writable, data}`, `finished`, `vblank`, `digest`,
+errores), `inputs.txt`, `log.txt` y las cards con que arrancó (`card0.mcd`, `card1.mcd`).
+Sube cada 30 s y de inmediato al terminar o ante `error`, `unhandledrejection`, aborto de WASM o
+error del worker. No frena el juego; un fallo de red muestra un aviso en la página y se reintenta
+en el ciclo siguiente. Nunca se sube el Pack ni el disco.
+
+nginx solo acepta `PUT` en `/sessions/<id>/{meta.json,inputs.txt,log.txt,card0.mcd,card1.mcd}`
+(tope 16 MiB; otro nombre da 403/405, otro tamaño 413) y lista con `autoindex_format json`. Las
+sesiones viven en el volumen `dw1-testing-sessions` (`/data`), que el deploy y el rollback conservan.
+`session.py check <url>` (corre en el job `testing`) hace PUT, listado y GET de una sesión `ci-*`.
+
+```sh
+python3 -I -B tools/port/playtest/session.py collect http://<deploy-host>:<port>   # -> build/port/sessions/<id>/
+python3 -I -B tools/port/playtest/session.py replay build/port/sessions/<id> --pack build/port/native-headless-release/us.pack
+```
+
+`replay` reproduce en `native-headless-release` con los mismos inputs desde el frame 0, el mismo
+VBlank final y las cards iniciales de las dos ranuras (`run.py --card` y `--card2`; una card nueva
+si la ranura era escribible y estaba vacía), escribe `triage.json` e imprime una línea por sesión con
+el código web, los errores y si el digest coincide. `build/port/sessions/` queda fuera de Git.
+
 ## Comprobación local
 
 ```sh

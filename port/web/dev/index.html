@@ -13,6 +13,7 @@
 <p id="audio-warning" role="status"></p>
 <p id="update-status" role="status"></p>
 <p id="card-warning" role="status"></p>
+<p id="upload-warning" role="status"></p>
 <pre id="status"></pre>
 <section id="launcher" hidden>
   <section id="welcome">
@@ -235,11 +236,13 @@ function boot(args, audioContext) {
       if (!location.search || query.get('cards') === '1') await attachCards();
       await setupAudio(audioContext);
       pauseControls();
+      if (!location.search || query.get('upload') === '1') sessionUpload();
       showFrames();
       inputControls();
       if (args.includes('--pack') || query.has('io-test')) {
         Module.ioShutdown = new Int32Array(new SharedArrayBuffer(4));
         Module.ioWorker = new Worker('/io_worker.js');
+        Module.ioWorker.addEventListener('error', e => Module.sessionUpload?.fail('worker: ' + e.message));
         await new Promise((resolve, reject) => {
           Module.ioWorker.onmessage = ({data}) => data.log ? Module.printErr(data.log) : data.closed ? Module.ioWorker.terminate() :
             data.ready ? resolve() : reject(Error(data.error));
@@ -273,6 +276,51 @@ function boot(args, audioContext) {
   script.src = '/dw1.js' + (query.has('poison') ? '?poison=1' : '');
   script.onerror = () => { status.textContent = 'No se pudo descargar el juego. Recargá la página para reintentar.'; };
   document.head.append(script);
+}
+// Story 6.19: the testing Shell sends the recording, starting cards, log and errors to /sessions/<id>/
+// every 30 s and at the end or on a crash. It never blocks the game: it runs on the main thread, async.
+function sessionUpload() {
+  const id = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z-' +
+    [...crypto.getRandomValues(new Uint8Array(3))].map(b => b.toString(16).padStart(2, '0')).join('');
+  const started = new Date().toISOString(), errors = [], sent = {};
+  const warning = document.querySelector('#upload-warning');
+  let commit = '';
+  // Capped and deduplicated: an error raised every frame must not turn into an upload storm.
+  const fail = message => { message = String(message || 'unknown error'); if (errors.length < 50 && !errors.includes(message)) { errors.push(message); flush(); } };
+  addEventListener('error', e => fail(e.message));
+  addEventListener('unhandledrejection', e => fail(String(e.reason?.stack || e.reason)));
+  Module.onAbort = what => fail('abort: ' + what);
+  const put = async (name, body) => {
+    if (sent[name] === body) return;
+    const response = await fetch(`/sessions/${id}/${name}`, {method: 'PUT', body});
+    if (!response.ok) throw Error(name + ' HTTP ' + response.status);
+    sent[name] = body;
+  };
+  const files = () => {
+    const snapshot = Module.playtestSnapshot, cards = Module.initialCards || [];
+    const list = {'meta.json': JSON.stringify({id, commit, userAgent: navigator.userAgent, started,
+      slots: cards.map(slot => ({writable: slot.writable, data: !!slot.data})),
+      finished: Module.finished ?? null, vblank: snapshot?.vblank ?? null, digest: snapshot?.digest ?? null, errors}, null, 1),
+      'log.txt': status.textContent};
+    // meta.json goes last, so the server never holds a meta newer than the inputs it describes.
+    const first = {};
+    if (snapshot) first['inputs.txt'] = snapshot.inputs;
+    cards.forEach((slot, port) => { if (slot.data) first[`card${port}.mcd`] = slot.data; });
+    return {...first, 'log.txt': list['log.txt'], 'meta.json': list['meta.json']};
+  };
+  let chain = Promise.resolve();
+  // Serialized: an immediate upload queues behind the one in flight and sends the latest state.
+  const flush = () => chain = chain.then(async () => {
+    try {
+      for (const [name, body] of Object.entries(files())) await put(name, body);
+      warning.textContent = '';
+    } catch (error) { warning.textContent = 'No se pudo subir la sesión de testing (' + error.message + '); se reintenta en 30 s.'; }
+  });
+  fetch('/version.txt').then(r => r.text()).then(t => { commit = t.trim(); }, () => {}).then(flush);
+  setInterval(flush, 30000);
+  const previous = Module.onFinished;
+  Module.onFinished = () => { previous?.(); flush(); };
+  Module.sessionUpload = {id, flush, fail};
 }
 // The game thread leaves each frame in shared memory (port/host/web/present_gl.c).
 function showFrames() {
@@ -471,6 +519,7 @@ async function attachCards() {
   // Finish imports started in the Shell before the game takes ownership of the cards.
   await Promise.all([...cardImports]);
   const slots = await readCards();
+  Module.initialCards = slots.map(slot => ({writable: slot.writable, data: slot.data}));
   const jobs = new Set();
   const states = slots.map((slot, port) => {
     const address = Module._web_card_address(port);

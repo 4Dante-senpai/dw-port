@@ -34,7 +34,7 @@ wait_healthy() {
 start() {
     if d container inspect dw1-testing >/dev/null 2>&1; then d rm -f dw1-testing >/dev/null || return 1; fi
     d run -d --name dw1-testing --restart unless-stopped -p "$port:80" \
-        -v dw1-testing-pack:/pack:ro "$1" >/dev/null || return 1
+        -v dw1-testing-pack:/pack:ro -v dw1-testing-sessions:/data "$1" >/dev/null || return 1
     wait_healthy
 }
 rollback() {
@@ -60,6 +60,7 @@ d build --quiet --tag "dw1-testing:$sha" "$work/context" >/dev/null
 pack_sha=$(sha256sum < "$build/us.pack"); pack_sha=${pack_sha%% *}
 printf '%s\n' "$pack_sha" > "$build/us.pack.sha256"
 d volume create dw1-testing-pack >/dev/null
+d volume create dw1-testing-sessions >/dev/null
 d pull --quiet alpine:3.21.3 >/dev/null
 helper=$(d create -v dw1-testing-pack:/pack alpine:3.21.3 sh -c \
     'mv /pack/us.pack.tmp /pack/us.pack && mv /pack/us.pack.sha256.tmp /pack/us.pack.sha256')
