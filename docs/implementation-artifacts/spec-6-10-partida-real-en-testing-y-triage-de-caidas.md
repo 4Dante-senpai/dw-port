@@ -94,6 +94,7 @@ context:
 - Tests de regresión verificados contra el código sin corregir: `pause_34200` falla con salida 3 en el VBlank 34.200 y `healing_div0` con señal 8 en el 45.000; `evo_chart_oob` falla solo bajo ASan.
 - Clase A `native-headless` (61 tests, `remote_run.sh`): verde. Web en serie: `web_shell`, `web_playtest`, `web_scene_title_audio`, `web_cards_real` (Chromium y Firefox) verdes.
 - Pendiente para cerrar: pipeline verde y deploy de testing (se verifica tras el push), sesión del dueño, Escena de combate según su ruta y `docs/STATUS.md`.
+- Pipelines 222 y 226 (2026-12-18/19), rojos: en 222 falló `web_long` en Firefox (1 underrun, resincronizaciones de ritmo) y en 226 `native-asan-disc` llegó a su tope de 12 h (prefijos de `playtest_death` y `playtest_seed_sparse` de más de 600 s, timeouts de 7200 s en `playtest_murd_battle_1021` y `playtest_evl_visible_1018`, `reference_newgame_state` con salida 255). Los dos jobs ASan de 222 y 226 corrieron a la vez en `runner-231` junto con los demás jobs con disco. Ambos se cancelaron; el 227 (`5c4edd8`) corre solo. `native-asan-disc` pasa a tener `resource_group: dw1-asan` (`f47d8c2`).
 
 ## Spec Change Log
 
