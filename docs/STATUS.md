@@ -25,7 +25,9 @@
   (`docs/port/triage.md`) y soak limpio; Escena de combate cumplida (`playtest_battle_first_1004`
   y `web_battle` hasta el VBlank 117.540). Falta el pipeline verde con los timeouts nuevos y la
   sesión del dueño en testing. Las filas 17 y 18 del triage (dibujo del compañero en combate en
-  Debug y web) pasan a la Historia 6.18 (backlog).
+  Debug y web) pasan a la Historia 6.18 (backlog). Historia 6.19 hecha (2026-12-19): la Shell de
+  testing sube sola la sesión (inputs, cards iniciales, log y errores) a `/sessions/` del mismo
+  nginx; `tools/port/playtest/session.py collect|replay|check` la descarga y reproduce en nativo.
 
 ## Hecho
 
