@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 10-11-2026 12:35
-last_updated: 2026-12-18
+last_updated: 2026-12-19
 project: dw-port
 project_key: NOKEY
 tracking_system: file-system
@@ -92,6 +92,8 @@ development_status:
   6-14-seed-digest-sparse-y-cwd-por-corrida: done
   # Owner 2026-11-18: 6-17 (CT 235 soak fixes) runs before 6-15.
   6-17-correcciones-del-soak-ct235: done
+  # Owner 2026-12-19: triage rows 17 (Debug -O0) and 18 (web) leave 6-10 for their own story.
+  6-18-dibujo-del-compañero-en-combate-debug-y-web: backlog
   6-15-arranques-lejos-del-boot: backlog
   6-16-bot-con-objetivos: backlog
   6-1-definición-de-la-suite-de-escenas: backlog

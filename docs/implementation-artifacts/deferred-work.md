@@ -267,3 +267,4 @@ determinar su relación con la historia. El incidente queda pendiente.
   evidence: Solo ocurre si el script no encuentra al NPC y `entityId` queda sin inicializar (UB del original, previo a la 6.17); no se observó en el soak. Lo zanjaría una sonda o un fallo del soak con un índice distinto de 8 y 9.
 
 - 2026-11-20 (6.17, decisión del dueño): fila 17 de `docs/port/triage.md`. El build Debug (-O0) dibuja distinto que release y ASan desde el VBlank 166.997 de `playtest_murd_battle_1021`; se reproduce con `entityCheckCollision` a -O0. Historia aparte: comparar la lista de primitivas de los dos builds en ese VBlank.
+- 2026-12-19 (6.10, decisión del dueño): fila 18 de `docs/port/triage.md`. En web (Chromium y Firefox) el dibujo del compañero diverge de nativo desde el VBlank 117.574 de `playtest_battle_first_1004`; `web_battle` compara hasta el 117.540. Va a la Historia 6.18 junto con la fila 17 (mismo síntoma: cambia lo dibujado en combate, no la lógica).

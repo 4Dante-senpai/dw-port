@@ -74,7 +74,7 @@ context:
 - [ ] `.gitlab-ci.yml` -- medir la duración de cada job con disco en `runner-231` (o estimarla desde los logs de los pipelines 161-164) y subir los timeouts a ×1,5; subir el timeout de reproducción de `playtest.spec.cjs` con el mismo criterio -- `main` verde y testing desplegado con el build actual.
 - [x] Cuelgue del VBlank 34.200 -- encontrar qué espera el juego y corregir la causa; agregar como test de regresión clase B los inputs del bot recortados (sintéticos) con su digest esperado.
 - [x] `web_scene_title_audio` -- encontrar la causa de la divergencia del PCM web y corregirla; el test pasa en Chromium y Firefox.
-- [ ] `tools/port/scenes/<combate>.toml`, `CMakeLists.txt` -- Escena de combate en `native-headless`, `native-asan` y web con el criterio de jugabilidad (sin caída, dos corridas iguales, mismo estado en nativo y web, captura revisada).
+- [x] `tools/port/scenes/<combate>.toml`, `CMakeLists.txt` -- Escena de combate en `native-headless`, `native-asan` y web con el criterio de jugabilidad (sin caída, dos corridas iguales, mismo estado en nativo y web, captura revisada).
 - [x] Soak -- correr `soak.sh` en `docker-server`; triar cada fallo según la matriz y repetir hasta un soak completo sin fallos.
 - [x] `docs/port/triage.md` -- registro de fallos (formato de «Always»).
 - [ ] Sesión del dueño -- con lo anterior verde, detenerse y pedirle al dueño que juegue en testing; reproducir su archivo en `native-headless` (mismo digest final que la Shell), triar sus fallos y sumar a la tabla de `triage.md`.
@@ -96,6 +96,10 @@ context:
 - Pendiente para cerrar: pipeline verde y deploy de testing (se verifica tras el push), sesión del dueño, Escena de combate según su ruta y `docs/STATUS.md`.
 
 ## Spec Change Log
+
+- 2026-12-18 (decisión del dueño): la Escena de combate usa los inputs del bot en lugar de inputs a mano según la sesión del dueño. Tras la 6.17 el bot llega a `BTL` en 10 de las 15 semillas del soak; la más temprana es la 1004 (overlay 1 desde el VBlank 117.206). Se recortan sus inputs hasta el VBlank 119.000 como regresión clase B `playtest_battle_first_1004` (release y ASan) y se reproducen en el navegador con `web_battle`.
+- 2026-12-19: en web (Chromium y Firefox, `web` y `web-release`) el dibujo del compañero diverge de nativo desde el VBlank 117.574 (`triage.md`, fila 18, abierta; mismo síntoma que la fila 17). `web_battle` compara entonces hasta el VBlank 117.540 (335 VBlanks ya en combate, digest de nativo `d59ff7d3…7413`) y corre en `web-release` en CI (`web-disc`). Chromium pierde `dw1/us.pack` de OPFS a mitad de partida si la página no toca OPFS (fila 19, abierta); el poll del spec lo lista cada 10 s. La tarea de la Escena de combate queda abierta hasta que el dueño decida si la fila 18 la bloquea o pasa a una historia aparte junto con la 17.
+- 2026-12-19 (decisión del dueño): la fila 18 no bloquea la Escena de combate. Las filas 17 y 18 pasan a la Historia 6.18 (dibujo del compañero en combate: Debug y web). La Escena queda cumplida con `playtest_battle_first_1004` (release y ASan, hasta 119.000) y `web_battle` (hasta el VBlank 117.540).
 
 ## Review Triage Log
 

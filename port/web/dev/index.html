@@ -117,7 +117,7 @@ async function start() {
       '--capture-vblank', query.get('capture-vblank'));
   if (query.has('card-test')) args.push('--card-test', query.get('card-test'));
   if (query.has('replay')) args.push('--replay', 'replay.txt');
-  if (query.has('replay') && query.get('replay') !== 'playtest') args.push('--replay-absolute'); // Scene inputs count from boot; only playtest recordings count from frame 0
+  if (query.has('replay') && !query.get('replay').startsWith('playtest')) args.push('--replay-absolute'); // Scene inputs count from boot; only playtest recordings count from frame 0
   if (query.has('vblanks')) args.push('--vblanks', query.get('vblanks'));
   if (query.has('digest') || query.has('record-inputs')) args.push('--digest', 'digest.txt', '--digest-every', query.get('digest-every') || '60');
   if (query.has('record-inputs')) args.push('--record-inputs', 'record.txt');
@@ -241,7 +241,7 @@ function boot(args, audioContext) {
         Module.ioShutdown = new Int32Array(new SharedArrayBuffer(4));
         Module.ioWorker = new Worker('/io_worker.js');
         await new Promise((resolve, reject) => {
-          Module.ioWorker.onmessage = ({data}) => data.closed ? Module.ioWorker.terminate() :
+          Module.ioWorker.onmessage = ({data}) => data.log ? Module.printErr(data.log) : data.closed ? Module.ioWorker.terminate() :
             data.ready ? resolve() : reject(Error(data.error));
           Module.ioWorker.onerror = e => reject(Error(e.message));
           Module.ioWorker.postMessage({memory: HEAPU8.buffer, shutdown: Module.ioShutdown.buffer, address: Module._io_mailbox_address(),

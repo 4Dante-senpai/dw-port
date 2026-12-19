@@ -1,6 +1,6 @@
 # Estado del proyecto — DW1 Web Port
 
-Última actualización: 2026-12-18
+Última actualización: 2026-12-19
 
 ## Modo de operación
 
@@ -22,8 +22,10 @@
   el speed-up (FR-18), los save states con autosave (FR-19) y la escala entera de pantalla
   (FR-20). Detalle: `docs/planning-artifacts/sprint-change-proposal-2026-11-11.md`.
 - Siguiente: **Historia 6.10** en curso. Corregidos los cuatro fallos del triage
-  (`docs/port/triage.md`) y soak limpio; falta el pipeline verde con los timeouts nuevos, la
-  sesión del dueño en testing y la Escena de combate armada sobre su ruta.
+  (`docs/port/triage.md`) y soak limpio; Escena de combate cumplida (`playtest_battle_first_1004`
+  y `web_battle` hasta el VBlank 117.540). Falta el pipeline verde con los timeouts nuevos y la
+  sesión del dueño en testing. Las filas 17 y 18 del triage (dibujo del compañero en combate en
+  Debug y web) pasan a la Historia 6.18 (backlog).
 
 ## Hecho
 

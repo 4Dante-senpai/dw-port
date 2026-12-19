@@ -19,7 +19,7 @@ if len(sys.argv) == 2 and sys.argv[1] == 'playtest':
     sys.argv[1:] = [str(root / 'build/port/web'), 'playtest']
 build = Path(sys.argv[1]).resolve()
 suite = sys.argv[2] if len(sys.argv) > 2 else 'boot'
-if suite in ('title', 'title_audio', 'disc_real', 'cards_real', 'cards_redux', 'offline_real', 'long', 'playtest') and not (os.environ.get('DW1_DISC_DIR') or (suite == 'title' and os.environ.get('DW1_WEB_URL'))):
+if suite in ('title', 'title_audio', 'disc_real', 'cards_real', 'cards_redux', 'offline_real', 'long', 'playtest', 'battle') and not (os.environ.get('DW1_DISC_DIR') or (suite == 'title' and os.environ.get('DW1_WEB_URL'))):
     print(f'web_{"scene_title" if suite == "title" else suite}: DW1_DISC_DIR not set; skipped')
     sys.exit(77)
 if suite in ('io', 'launcher', 'shell', 'cards'):
@@ -53,6 +53,15 @@ if suite == 'playtest':
     os.environ['DW1_PLAYTEST_VBLANKS'] = str(report['trials'][0]['runs'][0]['vblanks'])
     os.environ['DW1_PLAYTEST_DIGEST'] = report['trials'][0]['runs'][0]['digest']
 
+if suite == 'battle':
+    # Story 6.10 combat Scene: the class B regression playtest_battle_first_1004, replayed in the browser.
+    regress = root / 'tools/port/playtest/regress/battle_first_1004'
+    (build / 'playtest_battle.replay.txt').write_bytes(regress.with_suffix('.inputs.txt').read_bytes())
+    # Native digest at VBlank 117540, 335 VBlanks into the battle. Both browsers draw the partner
+    # differently from native from VBlank 117574 on (docs/port/triage.md), so the web check stops before.
+    os.environ['DW1_PLAYTEST_VBLANKS'] = '117540'
+    os.environ['DW1_PLAYTEST_DIGEST'] = 'd59ff7d37e2fa67276c7ebc6e4a0019c88764ae92e7b673cf97e29b43bde7413'
+
 if suite == 'cards_redux':
     prepared = subprocess.run([sys.executable, '-I', '-B', str(root / 'tools/port/scenes/cards_redux.py'), 'prepare'])
     if prepared.returncode: sys.exit(prepared.returncode)
@@ -61,7 +70,7 @@ server = None
 if suite == 'long' and not (build / 'us.pack').is_file():
     print('web_long: us.pack missing; skipped')
     sys.exit(77)
-if suite in ('title', 'title_audio', 'disc_real', 'cards_real', 'cards_redux', 'offline_real', 'long', 'playtest') and not env.get('DW1_WEB_URL'):
+if suite in ('title', 'title_audio', 'disc_real', 'cards_real', 'cards_redux', 'offline_real', 'long', 'playtest', 'battle') and not env.get('DW1_WEB_URL'):
     with (build / 'us.pack').open('rb') as pack_file:
         (build / 'us.pack.sha256').write_text(hashlib.file_digest(pack_file, 'sha256').hexdigest() + '\n')
 if suite.startswith('offline'):
