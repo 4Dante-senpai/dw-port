@@ -164,7 +164,11 @@ void BTL_initializeCommandMenu(void);
 void BTL_drawCommandShout(uint32_t command);
 void BTL_addDeathCountdown(Entity *entity);
 void entityLookAtLocation(Entity *entity, VECTOR *pos);
+#ifdef DW1_PORT
+int16_t entityCheckCollision(Entity *a, Entity *entity, int32_t c, int32_t d);
+#else
 int32_t entityCheckCollision(Entity *a, Entity *entity, int32_t c, int32_t d);
+#endif
 int32_t entityIsOffScreen(Entity *entity, int32_t width, int32_t height);
 void BTL_battleTickFrame(void);
 void BTL_initializeBattleStartText(void);

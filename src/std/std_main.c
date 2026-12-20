@@ -95,7 +95,11 @@ char *STD_initializeEFEEngine(char *base);
 void STD_loadMoveEFE(int16_t *moves, int16_t *effectIds, int8_t *isLoaded);
 void tickFileReadQueue(int32_t instanceId);
 void entityLookAtLocation(Entity *entity, VECTOR *pos);
+#ifdef DW1_PORT
+int16_t entityCheckCollision(Entity *a, Entity *entity, int32_t c, int32_t d);
+#else
 int32_t entityCheckCollision(Entity *a, Entity *entity, int32_t c, int32_t d);
+#endif
 void handleBattleIdle(DigimonEntity *entity, Stats *stats, int32_t flags);
 void createParticleFX();
 void collisionGrace(Entity *a, Entity *entity, int32_t c, int32_t d);

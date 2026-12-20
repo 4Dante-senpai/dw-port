@@ -3807,7 +3807,11 @@ void newGameScene(void)
 }
 
 extern VECTOR STORED_TAMER_POS;
+#ifdef DW1_PORT
+int16_t entityCheckCollision(Entity *source, Entity *entity, int32_t arg2, int32_t arg3);
+#else
 int32_t entityCheckCollision(Entity *source, Entity *entity, int32_t arg2, int32_t arg3);
+#endif
 extern uint8_t PREVIOUS_SCREEN;
 extern uint8_t PREVIOUS_EXIT;
 extern int8_t TAMER_PREVIOUS_TILE_X;
