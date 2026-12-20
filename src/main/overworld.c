@@ -130,7 +130,11 @@ void NPCEntityTickTrackingTamer2(MapDigimonEntity *mapDigimon, Entity *entity,
                                  TamerEntity *tamer, int32_t instanceId, int32_t animId);
 void NPCEntityTickTrackingTamer4(MapDigimonEntity *mapDigimon, Entity *entity,
                                  TamerEntity *tamer, int16_t instanceId);
+#ifdef DW1_PORT
+int16_t entityCheckCollision(Entity *a, Entity *entity, int32_t c, int32_t d);
+#else
 int32_t entityCheckCollision(Entity *a, Entity *entity, int32_t c, int32_t d);
+#endif
 void removeTriangleMenu(void);
 void closeInventoryBoxes(void);
 void removeUIBox1(void);

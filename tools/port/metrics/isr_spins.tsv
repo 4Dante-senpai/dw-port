@@ -30,7 +30,7 @@ src/main/model.c	while@concatStrings	(*src1 != '\0')	1	3309	no aplica: el loop m
 src/main/model.c	while@concatStrings	(*src2 != '\0')	1	3313	no aplica: el loop modifica su propia condición
 src/main/model.c	while@loadMMD	(NPC_MODEL_TAKEN[k] != 0 && k < 5)	1	3393	no aplica: el loop modifica su propia condición
 src/main/model.c	while@applyMMD	(NPC_MODEL_TAKEN[k] != 0 && k < 5)	1	3666	no aplica: el loop modifica su propia condición
-src/main/overworld.c	while@renderNinjamonEffect	(i < 0x29)	1	840	no aplica: el loop modifica su propia condición
+src/main/overworld.c	while@renderNinjamonEffect	(i < 0x29)	1	844	no aplica: el loop modifica su propia condición
 src/main/script_common.c	while@handleItemLoss	(k < size)	1	1342	no aplica: el loop modifica su propia condición
 src/main/script_common.c	while@handleItemLoss	(k < size)	2	1360	no aplica: el loop modifica su propia condición
 src/main/script_common.c	while@itemMenuCursorUp	(k != 0)	1	2114	no aplica: el loop modifica su propia condición

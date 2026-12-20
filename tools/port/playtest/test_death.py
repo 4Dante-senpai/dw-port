@@ -13,7 +13,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 AFTER_PREFIX = 120  # VBlanks past the prefix before the SIGQUIT
-TIMEOUT = 1800
+TIMEOUT = 7200  # wall seconds; 1800 ran out under ASan with 8 replays beside it on runner-231 (pipeline 229)
 
 
 def load(name):

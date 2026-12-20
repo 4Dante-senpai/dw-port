@@ -93,7 +93,7 @@ development_status:
   # Owner 2026-11-18: 6-17 (CT 235 soak fixes) runs before 6-15.
   6-17-correcciones-del-soak-ct235: done
   # Owner 2026-12-19: triage rows 17 (Debug -O0) and 18 (web) leave 6-10 for their own story.
-  6-18-dibujo-del-compañero-en-combate-debug-y-web: backlog
+  6-18-dibujo-del-compañero-en-combate-debug-y-web: done
   # Owner 2026-12-19: testing uploads the owner's session and errors by itself (before the 6.10 session).
   6-19-subida-automática-de-sesiones-de-testing: done
   6-15-arranques-lejos-del-boot: backlog

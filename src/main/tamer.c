@@ -194,7 +194,11 @@ void playSound(int32_t vabId, uint32_t note);
 #endif
 void setCameraFollowPlayer(void);
 void unsetCameraFollowPlayer(void);
+#ifdef DW1_PORT
+int16_t entityCheckCollision(Entity *a, Entity *b, int32_t c, int32_t d);
+#else
 int32_t entityCheckCollision(Entity *a, Entity *b, int32_t c, int32_t d);
+#endif
 void collisionGrace(Entity *a, Entity *b, int32_t c, int32_t d);
 int32_t tickEntityWalkTo(/* uint8_t scriptId, uint8_t targetId, int16_t x, int16_t z, int8_t useCamera */);
 void setTrigger(uint16_t trigger);

@@ -57,10 +57,9 @@ if suite == 'battle':
     # Story 6.10 combat Scene: the class B regression playtest_battle_first_1004, replayed in the browser.
     regress = root / 'tools/port/playtest/regress/battle_first_1004'
     (build / 'playtest_battle.replay.txt').write_bytes(regress.with_suffix('.inputs.txt').read_bytes())
-    # Native digest at VBlank 117540, 335 VBlanks into the battle. Both browsers draw the partner
-    # differently from native from VBlank 117574 on (docs/port/triage.md), so the web check stops before.
-    os.environ['DW1_PLAYTEST_VBLANKS'] = '117540'
-    os.environ['DW1_PLAYTEST_DIGEST'] = 'd59ff7d37e2fa67276c7ebc6e4a0019c88764ae92e7b673cf97e29b43bde7413'
+    # Final native digest of the regression (VBlank 119000), same in every build since triage rows 17 and 18.
+    os.environ['DW1_PLAYTEST_VBLANKS'] = '119000'
+    os.environ['DW1_PLAYTEST_DIGEST'] = regress.with_suffix('.digest').read_text().strip()
 
 if suite == 'cards_redux':
     prepared = subprocess.run([sys.executable, '-I', '-B', str(root / 'tools/port/scenes/cards_redux.py'), 'prepare'])
