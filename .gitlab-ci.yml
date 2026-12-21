@@ -10,7 +10,9 @@
 # native-asan-disc shares dw1-disc too: runner-231 and docker-server appear to share physical CPUs, and
 # with ASan beside them web_long and the pacing tests saw ~70 ms stalls (pipelines 222 and 229; the
 # story 4.10 commit failed the same way on a loaded docker-server). matching has no wall-clock tests. Inside a job, clock tests are RUN_SERIAL and browser suites
-# share RESOURCE_LOCK browser (CMakeLists.txt), so class A can run ctest in parallel.
+# share RESOURCE_LOCK browser (CMakeLists.txt), so class A can run ctest in parallel. RUN_SERIAL does not reach
+# across jobs: native and web-objects (both with wall-clock tests, both ctest --parallel $(nproc) on runner-231's
+# 24 threads) share resource_group dw1-clock so they never overlap (pipelines 231 and 232).
 stages: [test, disc, testing]
 
 variables:
@@ -54,6 +56,7 @@ images:
     - docker image inspect --format '{{index .RepoDigests 0}}' "$build" "$port"
 
 native:
+  resource_group: dw1-clock
   script:
     - cmake --preset native-headless
     - cmake --build --preset native-headless
@@ -67,6 +70,7 @@ native:
 
 # Class A: WASM build plus the disc-free L1 suite under Node.
 web-objects:
+  resource_group: dw1-clock
   script:
     - cmake --preset web
     - cmake --build --preset web
