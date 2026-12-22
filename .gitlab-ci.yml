@@ -82,7 +82,7 @@ web-disc:
   resource_group: dw1-disc
   artifacts:
     when: always
-    paths: [build/port/web/long-*.json, build/port/web/playtest-native/summary.json, build/port/web-release/playtest-native/summary.json]
+    paths: [build/port/web/long-*.json, build/port/web/env-samples.log, build/port/web/playtest-native/summary.json, build/port/web-release/playtest-native/summary.json]
   # runner-231 is ~8x slower than the dev hosts (pipeline 164: 29,435 Debug VBlanks in ~2150 s). The
   # timeouts below are estimates x1.5 from the pipeline 164 logs; re-measure on the first green run.
   timeout: 9h
@@ -91,11 +91,16 @@ web-disc:
     DW1_DISC_DIR: /private/disc
   before_script:
     - git config --global --add safe.directory "$CI_PROJECT_DIR"
+  after_script:
+    - '"$CI_PROJECT_DIR/tools/port/ci/env_report.sh" after || true'
   script:
     - cmake --preset native-headless
     - cmake --build --preset native-headless
     - cmake --preset web
     - cmake --build --preset web
+    - tools/port/ci/env_report.sh before || true
+    # Triage row 21: a 10 s time series, so a transient paint drop can be matched to throttling or pressure.
+    - (while :; do tools/port/ci/env_report.sh sample; sleep 10; done) > build/port/web/env-samples.log 2>&1 &
     - tools/port/ci/ctest_no_skip.sh --preset web --output-on-failure -R "^(pack_disc|web_data_leak|web_data_leak_contaminated|web_long|web_playtest)$"
     - cmake --preset native-headless-release
     - cmake --build --preset native-headless-release

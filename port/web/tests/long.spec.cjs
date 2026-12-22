@@ -13,11 +13,23 @@ test('a long run paints every frame without growing', async ({page}, info) => {
     if (message.text().includes('pacing resynchronization')) console.log(message.text());
   });
   await seed(page, 'us.pack');
+  const env = {browser: info.project.name};
+  Object.assign(env, await page.evaluate(() => {
+    let renderer = 'unknown';
+    try {
+      const gl = document.createElement('canvas').getContext('webgl2') || document.createElement('canvas').getContext('webgl');
+      const ext = gl.getExtension('WEBGL_debug_renderer_info');
+      if (ext) renderer = gl.getParameter(ext.UNMASKED_RENDERER_WEBGL);
+    } catch {}
+    return {user_agent: navigator.userAgent, hardware_concurrency: navigator.hardwareConcurrency, webgl_renderer: renderer};
+  }));
+  env.browser_version = page.context().browser()?.version() ?? 'unknown';
+  console.log(JSON.stringify({env}));
   await page.goto('/?pack=1&frames=0&audio=1');
   await page.locator('#play').click();
   await expect.poll(() => page.evaluate(() => window.Module?.audioContext?.state)).toBe('running');
   await expect.poll(() => page.evaluate(() => window.Module?.control?.().vblanks ?? 0), {timeout: 60000}).toBeGreaterThan(120);
-  const sample = () => page.evaluate(() => ({t: performance.now(), ...Module.control(), ...Module.frames, ...Module.audioStats()}));
+  const sample = () => page.evaluate(() => ({t: performance.now(), utc: new Date().toISOString(), ...Module.control(), ...Module.frames, ...Module.audioStats()}));
   const first = await sample(), samples = [];
   while (samples.length < MINUTES * 6) {
     await page.waitForTimeout(10000);
@@ -35,8 +47,16 @@ test('a long run paints every frame without growing', async ({page}, info) => {
   const after = await sample();
   const last = samples.at(-1), minute = Math.ceil(samples.length / MINUTES);
   const mean = list => list.reduce((sum, s) => sum + s.rss, 0) / list.length;
+  // Worst 10 s window: most frames presented but not shown, with the UTC span of its samples.
+  const points = [first, ...samples];
+  let worst = {unpainted: 0, start_utc: points[0].utc, end_utc: points[0].utc};
+  for (let i = 1; i < points.length; i++) {
+    const unpainted = (points[i].presented - points[i - 1].presented) - (points[i].shown - points[i - 1].shown);
+    if (unpainted > worst.unpainted) worst = {unpainted, start_utc: points[i - 1].utc, end_utc: points[i].utc, span_ms: points[i].t - points[i - 1].t};
+  }
+  console.log(JSON.stringify({worst_window: worst}));
   const result = {
-    project: info.project.name, foreign_requests: requests, seconds: (last.t - first.t) / 1000,
+    env, worst_window: worst, project: info.project.name, foreign_requests: requests, seconds: (last.t - first.t) / 1000,
     vblanks: last.vblanks - first.vblanks,
     expected_vblanks: (last.t - first.t) / 1000 * RATE,
     written: last.written - first.written,
