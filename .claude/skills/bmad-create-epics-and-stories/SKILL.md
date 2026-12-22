@@ -39,13 +39,9 @@ This uses **step-file architecture** for disciplined execution:
 
 ### Critical Rules (NO EXCEPTIONS)
 
-- 🛑 **NEVER** load multiple step files simultaneously
-- 📖 **ALWAYS** read entire step file before execution
-- 🚫 **NEVER** skip steps or optimize the sequence
-- 💾 **ALWAYS** update frontmatter of output files when writing the final output for a specific step
-- 🎯 **ALWAYS** follow the exact instructions in the step file
-- ⏸️ **ALWAYS** halt at menus and wait for user input
-- 📋 **NEVER** create mental todo lists from future steps
+- Load one step file at a time and read it fully before acting; run the steps in order, without skipping or merging them, because each step depends on the previous one's output.
+- Update the output file's frontmatter when a step writes its final output.
+- Stop at each menu and wait for the user's choice.
 
 ## On Activation
 

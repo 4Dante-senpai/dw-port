@@ -70,7 +70,6 @@ port/
   backend/   # GPU (rasterizador software fiel a PSX + renderer WebGL2), SPU, XA, MDEC
   host/      # capa de plataforma SDL3: ventana, input, audio, memcard, pack de datos
   web/       # shell HTML/JS, selector de disco, IndexedDB/OPFS, AudioWorklet, headers COOP/COEP
-  recomp/    # (si se adopta) funciones aún no descompiladas, traducidas mecánicamente MIPS -> C
 tools/port/  # constructor del pack, manifest de hashes, comparación de frames, métricas
 reference/   # submódulos de solo lectura (DW2-PC)
 docs/        # artefactos BMAD + docs/port/ + docs/research/
@@ -102,11 +101,10 @@ contra el emulador de referencia; esa comparación queda para diagnosticar bugs 
 - **M7 Deploy:** contenedor nginx con `Cross-Origin-Opener-Policy: same-origin` y
   `Cross-Origin-Embedder-Policy: require-corp`, en el servidor propio.
 
-## Riesgos conocidos (tratar como ADRs en la arquitectura)
+## Riesgos conocidos (decididos en los ADR de `docs/planning-artifacts/architecture/`)
 
-- **Funciones sin descompilar:** el port necesita el 100% del código en C. Evaluar estrategia
-  híbrida: traducción mecánica MIPS→C de las funciones pendientes en `port/recomp/`, reemplazadas
-  a medida que se descompilan.
+- **Código del juego en C:** el port compila solo el C de upstream (100 % del juego USA) y no
+  linkea `asm/` (AD-1); no hay `port/recomp/`.
 - **Overlays:** en PS1 se cargan en la misma región de memoria; en el port se linkean juntos y el
   cambio de escena debe reinicializar sus datos como lo hacía la recarga original.
 - **Modelo de memoria:** WASM32 usa punteros de 32 bits y little-endian, igual que PS1, así que los
@@ -114,9 +112,9 @@ contra el emulador de referencia; esa comparación queda para diagnosticar bugs 
   datos y código.
 - **Diferencias de compilador:** signedness de `char`, padding/alineación, comportamiento
   indefinido y overflows que CodeWarrior resolvía distinto que Clang.
-- **Bloqueos en el loop:** el juego espera VSync y lecturas de CD de forma bloqueante; en el
-  navegador el hilo principal no puede bloquear. Evaluar `-sPROXY_TO_PTHREAD` (requiere
-  SharedArrayBuffer + COOP/COEP) frente a ASYNCIFY/JSPI.
+- **Bloqueos en el loop:** el juego espera VSync y lecturas de CD de forma bloqueante y el hilo
+  principal del navegador no puede bloquear, así que el juego corre en un pthread propio
+  (`-pthread`, SharedArrayBuffer, COOP/COEP; AD-7).
 - **Renderer:** SDL_GPU no tiene backend WebGL; en web usar rasterizador software primero y luego
   un renderer WebGL2 propio.
 
@@ -124,8 +122,7 @@ contra el emulador de referencia; esa comparación queda para diagnosticar bugs 
 
 Los subagentes Sonnet de BMAD (implementación y capas de revisión, generados por
 `tools/port/bmad_layers.py`) ignoran esta sección: no leen `docs/STATUS.md` ni el sprint, y no
-commitean ni pushean. Reemplazan a Codex (`tools/port/codex-run.sh`) desde que terminó su licencia
-el 2026-11-12.
+commitean ni pushean.
 
 1. Leer este archivo, `docs/STATUS.md` y el sprint activo de BMAD.
 2. Trabajar sobre la historia en curso siguiendo el workflow de desarrollo de BMAD.

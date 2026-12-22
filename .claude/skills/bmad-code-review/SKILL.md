@@ -48,7 +48,7 @@ Run `uv run {project-root}/_bmad/scripts/resolve_config.py --project-root {proje
 - `date` as system-generated current datetime
 - `sprint_status` = `{implementation_artifacts}/sprint-status.yaml`
 - `project_context` = `**/project-context.md` (load if exists)
-- YOU MUST ALWAYS SPEAK OUTPUT in your Agent communication style with the config `{communication_language}`
+- Speak in your agent communication style, in `{communication_language}`.
 
 ### Step 5: Greet the User
 
@@ -79,11 +79,8 @@ This uses **step-file architecture** for disciplined execution:
 
 ### Critical Rules (NO EXCEPTIONS)
 
-- **NEVER** load multiple step files simultaneously
-- **ALWAYS** read entire step file before execution
-- **NEVER** skip steps or optimize the sequence
-- **ALWAYS** follow the exact instructions in the step file
-- **ALWAYS** halt at checkpoints and wait for human input
+- Load one step file at a time, read it fully, and follow it; run the steps in order without skipping, because each depends on the previous one.
+- Stop at each checkpoint and wait for the user.
 
 ## FIRST STEP
 
