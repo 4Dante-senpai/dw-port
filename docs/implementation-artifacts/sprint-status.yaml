@@ -97,7 +97,7 @@ development_status:
   # Owner 2026-12-19: testing uploads the owner's session and errors by itself (before the 6.10 session).
   6-19-subida-automática-de-sesiones-de-testing: done
   # Owner 2026-12-22: triage row 21 (Chromium paint rate in web_long on runner-231) blocks testing deploy.
-  6-20-pintado-de-chromium-en-el-runner: in-progress
+  6-20-pintado-de-chromium-en-el-runner: done
   6-15-arranques-lejos-del-boot: backlog
   6-16-bot-con-objetivos: backlog
   6-1-definición-de-la-suite-de-escenas: backlog

@@ -1,6 +1,6 @@
 # Estado del proyecto — DW1 Web Port
 
-Última actualización: 2026-12-20
+Última actualización: 2026-12-23
 
 ## Modo de operación
 
@@ -30,7 +30,7 @@
   correcto, por el asm de la PS1, era el de Debug); release, Debug, ASan y web dan el mismo
   digest (filas 17 y 18 cerradas). Historia 6.19 hecha (2026-12-19): la Shell de
   testing sube sola la sesión (inputs, cards iniciales, log y errores) a `/sessions/` del mismo
-  nginx; `tools/port/playtest/session.py collect|replay|check` la descarga y reproduce en nativo.
+  nginx; `tools/port/playtest/session.py collect|replay|check` la descarga y reproduce en nativo. Historia 6.20 hecha (2026-12-23): `web-disc` registra el entorno del job y la peor ventana de pintado de `web_long`; en el pipeline 234 Chromium pintó 0,9994 en el runner, así que la caída del 233 fue transitoria y la fila 21 queda abierta con la evidencia. El 234 no desplegó testing: `scene_naming_compare` con ASan llegó a su timeout de 1200 s (fila 22, propuesta de subirlo a 3600 s pendiente del OK del dueño).
 
 ## Hecho
 

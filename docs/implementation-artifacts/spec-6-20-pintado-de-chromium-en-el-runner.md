@@ -2,7 +2,7 @@
 title: 'Historia 6.20: Chromium pinta todos los frames de web_long en el runner'
 type: 'bugfix'
 created: '2026-12-22'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 baseline_commit: '20b18c3d2167d3d6f127a6be2ae51f6d8a7bca82'
@@ -57,9 +57,9 @@ context:
 - [x] `tools/port/ci/env_report.sh` -- nuevo. Imprime fecha UTC, `nproc`, `cpu.max`, `cpu.stat` y `cpu.pressure`/`memory.pressure`/`io.pressure` del cgroup (v2; v1 o ausente: `unknown`), tamaño de `/dev/shm`, si existe `/dev/dri`, modelo de CPU y MHz (`/proc/cpuinfo`), load average y la versión de `chromium_headless_shell` en `$PLAYWRIGHT_BROWSERS_PATH`. Toma una etiqueta como argumento. Cada dato que falte se imprime como `unknown` y siempre sale con 0 -- para comparar los entornos con los mismos datos.
 - [x] `.gitlab-ci.yml` `web-disc` -- llamar a `env_report.sh before` antes del `ctest` web y a `env_report.sh after` con `after_script` o `|| true` para que corra aunque falle `ctest`. El `nr_throttled` y el `throttled_usec` de antes y después muestran si la cuota frenó el job.
 - [x] `port/web/tests/long.spec.cjs` -- guardar en `result` la versión del navegador, `hardwareConcurrency` y el renderer WebGL, más la peor ventana de 10 s (`presented - shown` máximo entre muestras) con su hora UTC de inicio y fin (`Date` de la muestra, no `performance.now`). Imprimir lo mismo en consola al empezar. No cambia ninguna aserción.
-- [ ] Evidencia -- correr `env_report.sh` y `web_long` en `docker-server` con `remote_run.sh` y, en CI, un pipeline sobre `main` (merge de esta rama con solo la instrumentación). Comparar las dos salidas.
-- [ ] Arreglo -- según la evidencia (si la caída no se repite, la fila 21 queda abierta con la evidencia: decisión del dueño en Intent). (a) Si la causa está en el repo (args de Chromium, variables del job, imagen), corregirla ahí. (b) Si está en el runner o el Proxmox, escribir en `triage.md` la causa y el cambio exacto para el dueño, y detenerse hasta su OK. Después, volver a correr el pipeline.
-- [ ] `docs/port/triage.md` fila 21 -- causa, evidencia de los dos entornos y commit. `docs/STATUS.md` al cerrar.
+- [x] Evidencia -- correr `env_report.sh` y `web_long` en `docker-server` con `remote_run.sh` y, en CI, un pipeline sobre `main` (merge de esta rama con solo la instrumentación). Comparar las dos salidas.
+- [x] Arreglo -- según la evidencia (si la caída no se repite, la fila 21 queda abierta con la evidencia: decisión del dueño en Intent). (a) Si la causa está en el repo (args de Chromium, variables del job, imagen), corregirla ahí. (b) Si está en el runner o el Proxmox, escribir en `triage.md` la causa y el cambio exacto para el dueño, y detenerse hasta su OK. Después, volver a correr el pipeline.
+- [x] `docs/port/triage.md` fila 21 -- causa, evidencia de los dos entornos y commit. `docs/STATUS.md` al cerrar.
 
 **Acceptance Criteria:**
 - Given un pipeline de `main` con el arreglo, when corre `web-disc`, then `web_long` pasa en Chromium y Firefox, y la peor ventana de 10 s del JSON de Chromium tiene como máximo 10 frames sin pintar.
@@ -70,7 +70,8 @@ context:
 
 - Instrumentación (subagente + revisión): `tools/port/ci/env_report.sh` (también imprime `CI_JOB_IMAGE`), `web-disc` con reporte `before`, `after` (`after_script`) y una serie cada 10 s en `build/port/web/env-samples.log` (artefacto) mientras corre el resto del job; `long.spec.cjs` guarda `env` y `worst_window` (con `span_ms`) en `long-<browser>.json`.
 - Evidencia `docker-server` (2026-12-22, 10 min, `remote_run.sh`): `web_long` pasa en los dos. Chromium 18878/18881, peor ventana 1 frame (12:14:01-12:14:11 UTC), renderer `ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)))`, `hardwareConcurrency` 24, Chromium 156.0.8078.4. Firefox 18815/18884, peor ventana 16 (`llvmpipe`, 88 hilos). Cgroup: `cpu.max` 2200000/100000, `nr_throttled` 0 antes y después, PSI de memoria 0, `/dev/shm` 64 MiB, sin `/dev/dri`, Xeon E5-2696 v4, `chromium_headless_shell-1248`.
-- Falta la evidencia del runner: pipeline de `main` con esta instrumentación.
+- Evidencia del runner (pipeline 234, `main` 0e72194, job 1068): la caída no se repitió. Chromium 18873/18884 (0,9994), peor ventana 7 frames (13:09:46-13:09:56 UTC); Firefox 0,9967, peor ventana 15. Mismo Chromium y renderer que `docker-server`. Serie del cgroup sin throttling ni presión (PSI 0) alrededor de la peor ventana. `web-disc` verde completo, incluido `web_battle`.
+- Cierre (dueño, 2026-12-23): sin causa que corregir, la fila 21 queda abierta con la evidencia y el test sin cambios, como dice Intent. Los criterios de aceptación de `testing` no se cumplieron en el 234 porque `native-asan-disc` cortó por el timeout de `scene_naming_compare` (fila 22, ajena a esta historia). La aserción de peor ventana ≤ 10 (triage de revisión, fila 4) no se agrega: con 7 en el runner y 15-16 en Firefox, se decide si la fila 21 vuelve.
 
 ## Spec Change Log
 
