@@ -101,7 +101,8 @@ tools/port/playtest/soak.sh --seed 10 --seed 11
 ```
 
 `--inputs` reproduce una sesión exacta. `--session` la usa como prefijo antes del
-bot. Repetir `--seed`, `--prefix`, `--session` y `--card` crea su producto cartesiano;
+bot. Repetir `--seed`, `--prefix`, `--session` y `--card` crea su producto cartesiano
+(con `--soak`, las fuentes se reparten en ronda entre las semillas en lugar de multiplicarse);
 los builds de cada caso corren sobre los mismos inputs y su propia copia de la
 card. Omitir `--card` arranca sin tarjeta. Nunca se necesita una card externa y
 ninguna original se abre para escritura, tampoco al resolver prefijos.
@@ -117,9 +118,9 @@ Las reproducciones están en `build/port/verification-6-11/benchmark-soak/`.
 
 `soak.sh` construye `native-headless-release` (`-O2 -g`, con aserciones e
 instrumentación) y `native-asan` mediante `remote_run.sh` y deja informes en
-`build/port/playtest/soak/<fecha UTC>/`. Usa cuatro casos en paralelo, cuatro
-semillas por defecto y 540.079 VBlanks (2,5 horas virtuales) por caso/build:
-10 horas por build, 20 entre ambos. La ejecución remota y su fallback son los de
+`build/port/playtest/soak/<fecha UTC>/`. Usa cuatro casos en paralelo, una semilla
+por fuente por defecto (mínimo cuatro) y 540.079 VBlanks al azar (2,5 horas
+virtuales) después del prefijo, por caso y build. La ejecución remota y su fallback son los de
 `remote_run.sh`. No hay job de soak en CI ni cron instalado por esta historia.
 Las sesiones reales, cards y capturas permanecen fuera de Git, en `build/` o
 almacenamiento privado. La cobertura de los 16 overlays corresponde a 6.10.
@@ -337,9 +338,10 @@ falsos para firma, filtro, SIGQUIT ignorado y agregación) y clase B `playtest_d
 
 Lo extienden las historias 6.13 a 6.16 (6.14: semilla, digest disperso y `cwd`).
 
-- Invocación vigente, sin cambios:
+- Invocación vigente (6.15 suma los prefijos de `regress/`):
   `run.py --soak --build native-headless-release --build native-asan --prefix tools/port/scenes/newgame.toml
-  --vblanks 540079 --jobs 14 --seed N... --output DIR` (o `tools/port/playtest/soak.sh`).
+  --prefix tools/port/playtest/regress/X.inputs.txt... --vblanks 540079 --jobs 14 --seed N... --output DIR`
+  (o `tools/port/playtest/soak.sh`).
 - Flags nuevos, todos opcionales: `dw1 --death-file FILE` (el runner ya lo usa; no hay flag nuevo en `run.py`).
 - Claves nuevas de JSON: `report.json` por corrida fallida, `death` (si hay volcado) y `signature`;
   `summary.json`, `signatures: [{signature, count, seeds}]`. Las claves existentes no cambian.
@@ -355,5 +357,23 @@ Lo extienden las historias 6.13 a 6.16 (6.14: semilla, digest disperso y `cwd`).
   superior de `report.json` y `summary.json`.
 - 6.14, cambio de comportamiento: cada proceso del runner corre con `cwd` en su directorio de trabajo (los cores
   relativos caen ahí) y `reproduce.sh` empieza con `cd` a ese directorio. Sin flags nuevos, los digests no cambian.
+- 6.15, arranques lejos del boot: `soak.sh` pasa `--prefix` por `newgame.toml` y por cada
+  `tools/port/playtest/regress/*.inputs.txt` (glob ordenado; una regresión nueva pasa a ser punto de arranque sin
+  editar el script). Con `--soak` las semillas se reparten en ronda entre las fuentes (la tarea `i` usa la semilla
+  `i` y la fuente `i mod M`; por card), en lugar del producto semillas × fuentes: el costo no crece con las
+  fuentes y una sola fuente da las mismas tareas que antes. Sin `--soak` sigue el producto.
+- 6.15, cambio de comportamiento: en `--soak` la corrida llega a `end + --vblanks` (`end` = fin del prefijo), así
+  la fase al azar dura `--vblanks` donde termine el prefijo; `--inputs` verbatim no cambia. `--rand-seed` con un
+  prefijo `.txt` es error de uso (exit 2): las regresiones se grabaron con el `rand()` por defecto; para variar
+  el azar usar `--seed`. Como `soak.sh` siempre pasa prefijos grabados, no admite `--rand-seed`. Con menos
+  semillas que fuentes, las últimas no corren y `run.py` lo avisa por stderr. Los digests de las regresiones y de `playtest_*` no cambian.
+- 6.15, evidencia (`docs/implementation-artifacts/evidence/story-6-15.log`): soak corto con las 10 fuentes, semillas 1 a 15,
+  `--vblanks 3600 --jobs 10 --digest-sparse`, release y ASan en `docker-server`: 30 corridas, 0 fallos, 20,3 horas
+  virtuales. Overlays visitados: `BTL` (1), `MOV` (7), `SHOP` (11) y `MURD` (14). `EVL` (4) y `TRN` (10) no se
+  visitaron: `evl_visible_1018` termina en `SHOP` tras pasar por `MURD`, no entra al overlay 4 (el criterio de la
+  historia pedía `EVL`; queda abierto). Reproducción del prefijo: ~230 VBlanks/s en release y ~100 en ASan con 10
+  jobs; el prefijo más largo (`evl_visible`, 515.278) tardó 2.269 s en release y 3.940 s en ASan. Estimación de un
+  soak completo (15 semillas, `--vblanks 540079`, `--jobs 14`): la tarea más larga (`evl_visible` + 540.079)
+  ronda 1,3 h en release más 2,9 h en ASan, así que la tanda tarda unas 5 a 7 h en total.
 - Prueba clase B `playtest_seed_sparse` (`test_seed_sparse.py`): misma semilla por defecto = mismo digest,
   `--seed 1` otro; denso y disperso escriben las mismas líneas y columna de pantalla; imprime VBlanks/s.

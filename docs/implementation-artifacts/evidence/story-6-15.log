@@ -1,0 +1,24 @@
+story 6.15 evidence: soak with 10 sources (newgame + 9 regress), seeds 1..15, --vblanks 3600 --jobs 10 --digest-sparse, release + ASan, docker-server
+runs=30 failures=0 virtual_hours=20.265
+overlays visited (ids): [1, 7, 11, 14] = ['BTL', 'MOV', 'SHOP', 'MURD']
+NOTE: EVL (4) was NOT visited by any run: evl_visible_1018 ends in SHOP (11) after MURD (14)
+seed source_index vblanks release_s release_vb/s asan_s asan_vb/s overlays
+1 newgame 32435 120 270 323 100 [7, 11]
+2 battle_first 122479 538 228 1273 96 [1, 7, 11]
+3 collision_grace 118316 522 227 1200 99 [7, 11]
+4 evl_visible 518879 2269 229 4030 129 [1, 7, 11, 14]
+5 evo_chart 72474 305 238 735 99 [7, 11]
+6 healing 48680 212 230 535 91 [7, 11]
+7 look_at_npc8 68860 305 226 747 92 [7, 11]
+8 murd_battle 254455 1273 200 2475 103 [1, 7, 11, 14]
+9 pause 35029 130 269 340 103 [7, 11]
+10 toilet 52787 204 259 512 103 [7, 11]
+11 newgame 32435 125 259 340 95 [7, 11]
+12 battle_first 122479 560 219 1196 102 [1, 7, 11]
+13 collision_grace 118316 548 216 1125 105 [7, 11]
+14 evl_visible 518879 2153 241 3940 132 [1, 7, 11, 14]
+15 evo_chart 72474 315 230 695 104 [7, 11]
+
+longest prefix (evl_visible, 515278 VBlanks) replay+3600: release 2269 s (229 vb/s), ASan 3940 s (132 vb/s alone at the end, ~11-100 vb/s under 10 jobs)
+typical rates with 10 jobs: release ~230 vb/s, ASan ~100 vb/s
+estimate, full soak (15 seeds, --vblanks 540079, --jobs 14): per task (end+540079)/rate; evl task ~1.05M VBlanks = ~1.3 h release + ~2.9 h ASan (at 100 vb/s: ~2.9 h) => ~4-4.5 h for the longest; 15 tasks on 14 jobs => about 5-7 h wall total (assumes rates hold with 14 jobs)

@@ -274,3 +274,7 @@ determinar su relación con la historia. El incidente queda pendiente.
 - source_spec: `docs/implementation-artifacts/spec-6-18-dibujo-del-companero-en-combate.md`
   summary: Verificar contra PCSX-Redux que la secuencia de combate de `playtest_murd_battle_1021` (o una Escena equivalente) coincide con los digests regenerados en la Historia 6.18 (comportamiento de Debug, `entityCheckCollision` con retorno `int16_t` con signo).
   evidence: Los digests se regeneraron con el asm de la PS1 como única evidencia (`asm/us/main/map.s`, 0x800D4814, `sll/sra 16`); la revisión de la 6.18 marcó la hipótesis sin cotejar con el emulador (CLAUDE.md regla 8). Severidad medium, sin verificar.
+
+- source_spec: `docs/implementation-artifacts/spec-6-15-arranques-lejos-del-boot.md`
+  summary: El soak no visita el overlay EVL (tampoco TRN en la tanda corta); falta una grabación que llegue ahí.
+  evidence: `evidence/story-6-15.log`, 30 corridas: solo BTL, MOV, SHOP y MURD.
