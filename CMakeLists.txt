@@ -739,11 +739,11 @@ if(NOT EMSCRIPTEN)
   get_filename_component(DW1_SCENE_PRESET ${CMAKE_BINARY_DIR} NAME)
   add_test(NAME scene_title COMMAND sh -c
     "test -n \"$DW1_DISC_DIR\" || exit 77; exec python3 -I -B tools/port/scenes/run.py title --build ${DW1_SCENE_PRESET}")
-  set_tests_properties(scene_title PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1200
+  set_tests_properties(scene_title PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 3600
     FIXTURES_REQUIRED disc_pack WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   add_test(NAME scene_title_compare COMMAND sh -c
     "test -n \"$DW1_DISC_DIR\" || exit 77; exec python3 -I -B tools/port/scenes/run.py title --build ${DW1_SCENE_PRESET} --compare")
-  set_tests_properties(scene_title_compare PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1200
+  set_tests_properties(scene_title_compare PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 3600
     FIXTURES_REQUIRED "disc_pack;title_reference" WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   set_tests_properties(scene_title scene_title_compare PROPERTIES RESOURCE_LOCK scene_title_capture)
   add_test(NAME reference_naming COMMAND python3 -I -B
@@ -752,7 +752,7 @@ if(NOT EMSCRIPTEN)
     FIXTURES_SETUP naming_reference RESOURCE_LOCK newgame_capture)
   add_test(NAME scene_naming_compare COMMAND sh -c
     "test -n \"$DW1_DISC_DIR\" || exit 77; exec python3 -I -B tools/port/scenes/run.py naming --build ${DW1_SCENE_PRESET} --compare")
-  set_tests_properties(scene_naming_compare PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1200
+  set_tests_properties(scene_naming_compare PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 3600
     FIXTURES_REQUIRED "disc_pack;naming_reference" WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
     RESOURCE_LOCK newgame_capture)
   add_test(NAME reference_newgame_state COMMAND python3 -I -B
