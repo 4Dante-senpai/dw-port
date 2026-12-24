@@ -1268,9 +1268,17 @@ void EVL_renderSparkStreak(int32_t id)
 	lenSq = ((b.vx * b.vx) + (b.vy * b.vy)) + (b.vz * b.vz);
 	scale = customRandom(0x190, 0x1f4);
 	scale = scale * scale;
+#ifdef DW1_PORT
+	/* The bone can sit on the root during an evolution (lenSq == 0, so b is all zero). The PS1
+	 * `div` does not trap and leaves -1 for a zero dividend; here it would abort the game. */
+	b.vx = a.vx + (lenSq ? (b.vx * scale) / lenSq : -1);
+	b.vy = a.vy + (lenSq ? (b.vy * scale) / lenSq : -1);
+	b.vz = a.vz + (lenSq ? (b.vz * scale) / lenSq : -1);
+#else
 	b.vx = a.vx + ((b.vx * scale) / lenSq);
 	b.vy = a.vy + ((b.vy * scale) / lenSq);
 	b.vz = a.vz + ((b.vz * scale) / lenSq);
+#endif
 	c.vx = b.vx + customRandom(-0x50, 0x50);
 	c.vy = b.vy + customRandom(-0x50, 0x50);
 	c.vz = b.vz + customRandom(-0x50, 0x50);
