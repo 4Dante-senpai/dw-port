@@ -73,7 +73,7 @@
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "RelWithDebInfo",
         "CMAKE_C_FLAGS_RELWITHDEBINFO": "-O2 -g",
-        "CMAKE_EXE_LINKER_FLAGS_RELWITHDEBINFO": "-O2 -g"
+        "CMAKE_EXE_LINKER_FLAGS_RELWITHDEBINFO": "-O0 -g"
       }
     }
   ],

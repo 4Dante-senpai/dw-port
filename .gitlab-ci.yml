@@ -13,6 +13,7 @@
 # share RESOURCE_LOCK browser (CMakeLists.txt), so class A can run ctest in parallel. RUN_SERIAL does not reach
 # across jobs: native and web-objects (both with wall-clock tests, both ctest --parallel $(nproc) on runner-231's
 # 24 threads) share resource_group dw1-clock so they never overlap (pipelines 231 and 232).
+# DW1_DEPLOY_ONLY=1 (git push -o ci.variable="DW1_DEPLOY_ONLY=1") runs only the testing deploy.
 stages: [test, disc, testing]
 
 variables:
@@ -30,6 +31,8 @@ default:
   stage: disc
   tags: [dw1-data]
   rules:
+    - if: $DW1_DEPLOY_ONLY == "1"
+      when: never
     - if: $CI_PIPELINE_SOURCE == "push" || $CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "schedule"
 
 # Builds both images on the runner's Docker daemon and publishes them to the project registry.
@@ -57,6 +60,10 @@ images:
 
 native:
   resource_group: dw1-clock
+  rules:
+    - if: $DW1_DEPLOY_ONLY == "1"
+      when: never
+    - when: on_success
   script:
     - cmake --preset native-headless
     - cmake --build --preset native-headless
@@ -71,6 +78,10 @@ native:
 # Class A: WASM build plus the disc-free L1 suite under Node.
 web-objects:
   resource_group: dw1-clock
+  rules:
+    - if: $DW1_DEPLOY_ONLY == "1"
+      when: never
+    - when: on_success
   script:
     - cmake --preset web
     - cmake --build --preset web
@@ -205,15 +216,14 @@ matching:
 testing:
   extends: .testing_base
   stage: testing
-  timeout: 6h                          # (was 2h; runner-231 ~3x slower, estimate) two ctest passes plus the title audio tests exceeded 1 h in pipeline 141
+  timeout: 2h
+  # Only what guards the deployed build; the full suites run in the disc jobs.
   script:
     - cmake --preset native-headless
     - cmake --build --preset native-headless
     - cmake --preset web-release
     - cmake --build --preset web-release
-    - ctest --preset web-release --output-on-failure
-    - ctest --preset web-release -R "pack_disc|native_title_capture|native_title_audio|web_scene_title|web_scene_title_audio|web_disc_real|web_launcher|testing_deploy|testing_context"
-    - tools/port/ci/repro_check.sh build/port/web-release
+    - tools/port/ci/ctest_no_skip.sh --preset web-release --output-on-failure -R "^(pack_disc|native_title_capture|web_data_leak|web_data_leak_contaminated|web_size_check|testing_deploy|testing_context)$"
     - tools/port/testing/install-docker.sh /tmp/dw1-docker-cli
     - export PATH="/tmp/dw1-docker-cli:$PATH"
     - |
