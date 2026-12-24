@@ -4719,7 +4719,14 @@ void BTL_spawnEFESubEffect(void)
 			break;
 		}
 		EFE_SCRIPT_CONTEXT++;
+#ifdef DW1_PORT
+		/* Effects without a TMD have modelPtr == NULL. The PS1 compares 0x80xxxxxx pointers as
+		 * negative numbers, so this bound never applies to them; port pointers are positive. */
+		if (EFE_DATA_ITERATOR->model->modelPtr != NULL &&
+		    (int32_t)EFE_SCRIPT_CONTEXT >= (int32_t)EFE_DATA_ITERATOR->model->modelPtr) {
+#else
 		if ((int32_t)EFE_SCRIPT_CONTEXT >= (int32_t)EFE_DATA_ITERATOR->model->modelPtr) {
+#endif
 			BTL_returnFromEFESubroutine();
 			return;
 		}
