@@ -215,10 +215,14 @@ class PlaytestTests(unittest.TestCase):
         bindir.mkdir()
         for name, body in [('cmake', ':'), ('ctest', 'test -n "$DW1_DISC_DIR"\necho pack >> order\n'
                             'if [ "$CREATE_PACK" = 1 ]; then mkdir -p build/port/native-headless-release; touch build/port/native-headless-release/us.pack; fi'),
-                           ('python3', 'test -f build/port/native-headless-release/us.pack\necho run >> order')]:
+                           ('python3', 'test -f build/port/native-headless-release/us.pack\necho run >> order\necho "$@" > args')]:
             path = bindir / name
             path.write_text('#!/bin/sh\nset -eu\n' + body + '\n')
             path.chmod(0o700)
+        regress = self.root / 'tools/port/playtest/regress'
+        regress.mkdir(parents=True)
+        for name in ('b.inputs.txt', 'a.inputs.txt'):
+            (regress / name).write_text('0 0000\n')
         env = dict(os.environ, PATH=str(bindir) + ':' + os.environ['PATH'], CREATE_PACK='0')
         result = subprocess.run(['sh', '-c', inner, 'sh', 'output'], cwd=self.root, env=env, capture_output=True)
         self.assertNotEqual(result.returncode, 0)
@@ -228,6 +232,8 @@ class PlaytestTests(unittest.TestCase):
                                 env=dict(env, CREATE_PACK='1'), capture_output=True)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual((self.root / 'order').read_text(), 'pack\nrun\n')
+        self.assertIn('--prefix tools/port/scenes/newgame.toml --prefix tools/port/playtest/regress/a.inputs.txt '
+                      '--prefix tools/port/playtest/regress/b.inputs.txt ', (self.root / 'args').read_text())
 
     def test_soak_jobs_reports_and_build_mismatch(self):
         import json
@@ -294,6 +300,54 @@ class PlaytestTests(unittest.TestCase):
         public = json.loads((out2 / 'summary.json').read_text())
         self.assertEqual((public['rand_seed'], public['digest_sparse']), (None, False))
         self.assertFalse((Path.cwd() / 'relative.core').exists())
+
+    def soak_tasks(self, extra, ends):
+        """Run main() with a fake binary and prefixes resolved to `ends`; return [(prefix, seed, limit)]."""
+        binary = self.fake(f'digest.write_text("120 2 {H} {H}\\n")\n')
+        calls = []
+        def resolve(prefix, *args, **kw):
+            return [], ends[Path(prefix).name]
+        def execute(binary, pack, inputs, work, limit, *args, **kw):
+            calls.append((Path(work).parent.name, limit))
+            return real(binary, pack, inputs, work, limit, *args, **kw)
+        real = runner.execute
+        with mock.patch.object(runner.bot, 'resolve_prefix', resolve), mock.patch.object(runner, 'execute', execute), \
+                mock.patch.object(runner.bot, 'generate', lambda seed, limit, events, end: calls.append((seed, end)) or []):
+            code = runner.main(['--build', str(binary), '--vblanks', '100', '--output', str(self.root / 'o'),
+                                *[x for name in ends for x in ('--prefix', str(self.root / name))], *extra])
+        return code, calls
+
+    def test_soak_deals_seeds_round_robin_and_ends_at_prefix_plus_vblanks(self):
+        ends = {'a.inputs.txt': 10, 'b.inputs.txt': 1000, 'c.toml': 0}
+        code, calls = self.soak_tasks(['--soak', *[x for n in range(1, 6) for x in ('--seed', str(n))]], ends)
+        self.assertEqual([c for c in calls if len(c) == 2 and c[0] in range(1, 6)],
+                         [(1, 10), (2, 1000), (3, 0), (4, 10), (5, 1000)])
+        self.assertEqual(sorted(l for t, l in calls if isinstance(t, str)), [100, 110, 110, 1100, 1100])
+
+    def test_soak_single_source_and_non_soak_product(self):
+        code, calls = self.soak_tasks(['--soak', '--seed', '1', '--seed', '2', '--seed', '3'], {'a.inputs.txt': 10})
+        self.assertEqual([c for c in calls if not isinstance(c[0], str)], [(1, 10), (2, 10), (3, 10)])
+        code, calls = self.soak_tasks(['--seed', '1', '--seed', '2'], {'a.inputs.txt': 10, 'b.inputs.txt': 20})
+        self.assertEqual([c for c in calls if not isinstance(c[0], str)], [(1, 10), (1, 20), (2, 10), (2, 20)])
+        self.assertEqual({l for t, l in calls if isinstance(t, str)}, {100})
+
+    def test_soak_default_seeds_cover_every_source_and_cards_multiply(self):
+        ends = {f'{n}.inputs.txt': n for n in range(1, 7)}
+        code, calls = self.soak_tasks(['--soak'], ends)
+        self.assertEqual([c for c in calls if not isinstance(c[0], str)], [(n, n) for n in range(1, 7)])
+        for name in ('x.mcd', 'y.mcd'):
+            (self.root / name).write_bytes(b'card')
+        code, calls = self.soak_tasks(['--soak', '--seed', '1', '--seed', '2', '--card', str(self.root / 'x.mcd'),
+                                       '--card', str(self.root / 'y.mcd')], {'a.inputs.txt': 10, 'b.inputs.txt': 20})
+        self.assertEqual([c for c in calls if not isinstance(c[0], str)], [(1, 10), (1, 10), (2, 20), (2, 20)])
+
+    def test_rand_seed_rejected_with_txt_prefix(self):
+        recording = self.root / 'r.inputs.txt'
+        recording.write_text('0 0000\n')
+        result = subprocess.run([sys.executable, '-I', '-B', HERE / 'run.py', '--prefix', recording,
+                                 '--rand-seed', '3', '--output', self.root / 'o'], capture_output=True)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn(b'--rand-seed', result.stderr)
 
     def test_rand_seed_goes_to_prefix(self):
         seen = []

@@ -20,6 +20,6 @@ exec tools/port/remote_run.sh sh -c '
     fi
     exec python3 -I -B tools/port/playtest/run.py --soak \
         --build native-headless-release --build native-asan \
-        --prefix tools/port/scenes/newgame.toml \
+        --prefix tools/port/scenes/newgame.toml $(printf -- "--prefix %s " tools/port/playtest/regress/*.inputs.txt) \
         --vblanks 540079 --jobs 4 --output "$output" "$@"
 ' sh "$output" "$@"

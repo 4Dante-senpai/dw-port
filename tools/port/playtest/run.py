@@ -391,8 +391,19 @@ def main(argv=None):
     sources = ([(a.inputs, True)] if a.inputs else []) + [(path, False) for path in a.session + a.prefix]
     if not sources:
         sources = [(ROOT / 'tools/port/scenes/newgame.toml' if a.smoke else None, False)]
-    seeds = a.seed or ([1, 2, 3, 4] if a.soak else [1])
-    tasks = list(itertools.product(seeds, sources, a.card or [None]))
+    # round-robin soak: by default one seed per source, so no start point is left out
+    seeds = a.seed or (list(range(1, max(4, len(sources)) + 1)) if a.soak else [1])
+    if a.soak and len(seeds) < len(sources):
+        print(f'playtest: {len(seeds)} seeds for {len(sources)} sources; the last {len(sources) - len(seeds)} will not run',
+              file=sys.stderr)
+    if a.rand_seed is not None and any(path.suffix != '.toml' for path in a.prefix):
+        p.error('--rand-seed cannot be combined with a recorded prefix (recorded with the default rand() state)')
+    cards = a.card or [None]
+    if a.soak:
+        # one task per seed and card; the sources are dealt round-robin instead of multiplied
+        tasks = [(seed, sources[i % len(sources)], card) for i, seed in enumerate(seeds) for card in cards]
+    else:
+        tasks = list(itertools.product(seeds, sources, cards))
 
     def trial(index_task):
         index, (seed, (prefix, verbatim), card) = index_task
@@ -418,7 +429,7 @@ def main(argv=None):
                                              launch=launch_prefix) if prefix else ([], 0)
         except PrefixFailure as error:
             return dict(seed=seed, runs=[error.result], digests_match=True)
-        limit = max(a.vblanks, end + 600) if a.smoke else a.vblanks
+        limit = max(a.vblanks, end + 600) if a.smoke else end + a.vblanks if a.soak and not verbatim else a.vblanks
         # --inputs replays the exact session; --session extends it with random input for soak.
         inputs = work / 'generated.txt'
         bot.write_inputs(inputs, events if verbatim else bot.generate(seed, limit, events, end))
