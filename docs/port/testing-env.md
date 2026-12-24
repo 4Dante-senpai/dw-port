@@ -11,12 +11,23 @@ en `docs/port/local-infra.md`, ignorado por git. El runner `dw1-data` debe alcan
 la API Docker de ese host y tener el disco en `/private/disc`.
 
 Cada push a la rama por defecto protegida ejecuta `testing`: construye nativo y
-`web-release` (`-O2 -g`, con aserciones e instrumentación), valida el título local
-y construye nginx directamente en el daemon destino,
+`web-release` (compila con `-O2 -g`, enlaza con `-O0 -g` para que `data_leak_check`
+pueda atribuir los datos), corre solo las pruebas que protegen lo desplegado (Pack,
+fugas de datos, tamaño, contexto de la imagen) y construye nginx directamente en el daemon destino,
 sin registry, y sincroniza el Pack por la API mediante un auxiliar Alpine. Solo
 copia el Pack si su hash difiere. El CLI Docker 27.3.1 se descarga y verifica por
 SHA-256 antes de usarlo. Los jobs de despliegue y rollback comparten
 `resource_group: dw1-testing` para evitar concurrencia.
+
+### Desplegar sin correr todo el pipeline
+
+```sh
+git push -o ci.variable="DW1_DEPLOY_ONLY=1" origin main
+```
+
+Con esa variable solo corre `testing` (y quedan manuales `testing-rollback` e `images`).
+El deploy sale sin `matching`, sin las suites nativas y web y sin las pruebas largas: el
+pipeline completo (push sin la variable) sigue siendo el que cierra historias.
 
 Abrir `http://<deploy-host>:<port>/` en Chromium iniciado con:
 
