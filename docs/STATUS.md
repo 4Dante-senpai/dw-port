@@ -9,8 +9,8 @@
 - Historia 6.10, sesión del dueño hecha. Corregidos: ataques sin proyectil ni daño (triage 24) y
   caída al evolucionar (triage 25). Falta que el dueño confirme ambos en testing.
 - Abierto: el replay de la última sesión diverge de la web (triage 26); es lo primero a mirar.
-- Sin terminar: verificación web (`web_battle`) y ASan de las tres regresiones de combate tras el
-  fix 24; hay que volver a correrla. `web_long` sigue abierto (triage 21).
+- `web_battle` pasó con el fix 24. Sin terminar: ASan de las tres regresiones de combate tras el
+  fix 24 (se detuvo al cerrar la terminal). `web_long` sigue abierto (triage 21).
 - Partida del dueño: `memory_cards/nunemon.mcd` (privada, fuera de Git).
 
 ## Modo de operación
