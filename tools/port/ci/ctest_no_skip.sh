@@ -4,8 +4,8 @@
 log=$(mktemp) || exit 1
 trap 'rm -f "$log"' EXIT
 status=0
-ctest --no-tests=error "$@" >"$log" 2>&1 || status=$?
-cat "$log"
+# -O prints live (progress in the job log) and keeps a copy for the skip check.
+ctest --no-tests=error -O "$log" "$@" || status=$?
 if grep -q 'did not run' "$log"; then
 	echo "ctest_no_skip: a selected test was skipped" >&2
 	exit 1

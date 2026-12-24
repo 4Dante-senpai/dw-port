@@ -149,7 +149,8 @@ native-asan-disc:
     when: always
     paths: [build/port/native-asan/playtest/smoke/summary.json]
   # Captures have wall-clock timeouts, so everything but the playtest replays stays serial. The playtest
-  # replays (no wall clock; up to ~5 h each under ASan on runner-231) run 8 at a time beside it.
+  # replays (no wall clock; up to ~5 h each under ASan on runner-231) run 8 at a time beside it,
+  # so their result lines interleave with the serial pass in the job log.
   # A full reference recapture took 3 h 58 min in pipeline 138.
   timeout: 12h
   cache:
@@ -166,13 +167,12 @@ native-asan-disc:
     - cmake --build --preset native-asan
     - tools/port/ci/ctest_no_skip.sh --preset native-asan --output-on-failure -R '^pack_disc$'
     - |
-      tools/port/ci/ctest_no_skip.sh --preset native-asan --output-on-failure -FS disc_pack -R '^playtest_' --parallel 8 > /tmp/playtest.log 2>&1 &
+      tools/port/ci/ctest_no_skip.sh --preset native-asan --output-on-failure -FS disc_pack -R '^playtest_' --parallel 8 &
       playtest=$!
       serial=0
       tools/port/ci/ctest_no_skip.sh --preset native-asan --output-on-failure -FS disc_pack -E '^(pack_disc|playtest_.*)$' || serial=$?
       replays=0
       wait "$playtest" || replays=$?
-      cat /tmp/playtest.log
       test "$serial" = 0 && test "$replays" = 0
 
 matching:
