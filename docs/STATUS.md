@@ -8,9 +8,13 @@
   `git push -o ci.variable="DW1_DEPLOY_ONLY=1" origin main`.
 - Historia 6.10, sesión del dueño hecha. Corregidos: ataques sin proyectil ni daño (triage 24) y
   caída al evolucionar (triage 25). Falta que el dueño confirme ambos en testing.
-- Abierto: el replay de la última sesión diverge de la web (triage 26); es lo primero a mirar.
-- `web_battle` pasó con el fix 24. Sin terminar: ASan de las tres regresiones de combate tras el
-  fix 24 (se detuvo al cerrar la terminal). `web_long` sigue abierto (triage 21).
+- Corregido el replay que divergía de la web (triage 26): la sesión de 7 minutos da el mismo
+  digest en release, Debug, ASan y web; los 18 tests de regresión pasan en los tres presets
+  nativos (incluye el ASan de combate que quedaba pendiente del fix 24) y `make compare` es
+  idéntico. Cambian los digests de `murd_battle_1021` y `evl_visible_1018`: los anteriores se
+  grabaron con un pedido de efecto descartado.
+- Siguiente: reproducir la sesión larga (`20261224T122709Z-e0ff22`) en nativo y comparar con la
+  web. `web_long` sigue abierto (triage 21) y falta un pipeline completo verde (~12 h).
 - Partida del dueño: `memory_cards/nunemon.mcd` (privada, fuera de Git).
 
 ## Modo de operación
