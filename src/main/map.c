@@ -2919,7 +2919,12 @@ static void *map_sbss_order[] = {
 int8_t MAP_TILES[35];
 MapTiles MAP_TILE_DATA;
 GsF_LIGHT MAP_LIGHTS[3];
+#ifdef DW1_PORT
+/* Maps carry up to 5 CLUTs; the PS1 spills into DRAW_OFFSET_LIMIT_*, rewritten right after. */
+u_long *MAP_CLUTS[5];
+#else
 u_long *MAP_CLUTS[3];
+#endif
 VECTOR CAMERA_TARGET;
 
 static void *map_bss_order[] = {

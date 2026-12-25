@@ -1347,6 +1347,10 @@ void VS_loadNextEFEFile(EfeLoad *arg)
 	m->mmdPtr = (void *)VS_getEFEHeapPointer();
 	p->model = m;
 	loc = *getEFEDATEntry(id + 0x100);
+#ifdef DW1_PORT
+	/* The request copies the name and gives up without a NUL; the location makes it unused. */
+	path[0] = '\0';
+#endif
 	addFileReadRequest(path, (uint8_t *)m->mmdPtr, NULL, (void *)VS_handleEFEFileLoaded, arg, &loc, 0x5000);
 }
 
@@ -3609,7 +3613,11 @@ void VS_rotateTransformTowardPoint(void)
 	angle -= 0x400;
 	angle = -angle;
 	angle &= 0xfff;
+#ifdef DW1_PORT
+	*(int32_t *)((int32_t)EFE_CURRENT_DATA_SEGMENT + (int32_t)__builtin_offsetof(EfeInstance, transform.rotation.vy)) = angle;
+#else
 	*(int32_t *)((int32_t)EFE_CURRENT_DATA_SEGMENT + (int32_t)&((EfeInstance *)0)->transform.rotation.vy) = angle;
+#endif
 }
 
 void VS_setTransformToSourceBone(void)

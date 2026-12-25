@@ -757,6 +757,12 @@ void DOOA_hideAllButPartner(void)
 		if (i == 1) {
 			continue;
 		}
+#ifdef DW1_PORT
+		/* Empty slots: the PS1 writes low kernel RAM through NULL; skip them. */
+		if (ENTITY_TABLE[i] == NULL) {
+			continue;
+		}
+#endif
 		ENTITY_TABLE[i]->isOnMap = 0;
 	}
 }
