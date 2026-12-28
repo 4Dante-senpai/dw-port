@@ -313,3 +313,4 @@ bloques nuevos están bajo DW1_PORT. `resume69-matching.log` confirma
 | `src/btl/battle_effect.c` | `BTL_rotateTransformTowardPoint` | `__builtin_offsetof` en lugar de tomar la dirección de un miembro sobre `NULL`: UBSan detenía el replay (triage 26) | Replay de la sesión en ASan |
 | `src/std/std_effect.c` | `STD_rotateTransformTowardPoint` | `__builtin_offsetof` en lugar de tomar la dirección de un miembro sobre `NULL`: UBSan detenía el replay (triage 26) | Replay de la sesión en ASan |
 | `src/vs/vs_effect.c` | `VS_rotateTransformTowardPoint` | `__builtin_offsetof` en lugar de tomar la dirección de un miembro sobre `NULL`: UBSan detenía el replay (triage 26) | Replay de la sesión en ASan |
+| `src/main/map_collision.c` | `getTileTrigger`, `checkMapCollisionX`, `checkMapCollisionZ` (`MAP_TILE`) | Fuera de `MAP_COLLISION_DATA` lee el mismo byte que la PS1 (cola de `TAMER_MODEL_BUFFER`); más lejos devuelve casilla libre (triage 27) | `playtest_shadow_off_map_1` |

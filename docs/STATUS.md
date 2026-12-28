@@ -21,7 +21,8 @@
   pipeline completo verde (~12 h).
 - Historia 6.16 (bot con objetivos) hecha: seis modos en `run.py --bot-mode`. En 12 semillas y 36.000
   VBlanks desde `newgame` visita 8 pantallas y termina 9 combates (azar: 4 y 0) y llega a TRN. Los 17
-  tests `playtest_` con disco pasan en release. Halló un fallo del juego (triage 27).
+  tests `playtest_` con disco pasan en release. Halló un fallo del juego, ya corregido:
+  lectura fuera del mapa de colisiones al dibujar una sombra (triage 27).
 - Partida del dueño: `memory_cards/nunemon.mcd` (privada, fuera de Git).
 
 ## Modo de operación

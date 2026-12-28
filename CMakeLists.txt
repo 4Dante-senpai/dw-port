@@ -504,7 +504,7 @@ if(NOT EMSCRIPTEN)
     # digest of native-headless-release after the fix (equal in every build). name:VBlanks
     foreach(regress pause_34200:35000 healing_div0:45120 evo_chart_oob:68880 murd_battle_1021:250900
                       collision_grace_1020:114750 look_at_npc8_1023:65260 toilet_look_1009:49200
-                      evl_visible_1018:515400 battle_first_1004:119000)
+                      evl_visible_1018:515400 battle_first_1004:119000 shadow_off_map_1:52200)
       string(REPLACE ":" ";" regress ${regress})
       list(GET regress 0 regress_name)
       list(GET regress 1 regress_vblanks)
