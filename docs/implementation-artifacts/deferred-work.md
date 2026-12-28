@@ -278,3 +278,6 @@ determinar su relación con la historia. El incidente queda pendiente.
 - source_spec: `docs/implementation-artifacts/spec-6-15-arranques-lejos-del-boot.md`
   summary: El soak no visita el overlay EVL (tampoco TRN en la tanda corta); falta una grabación que llegue ahí.
   evidence: `evidence/story-6-15.log`, 30 corridas: solo BTL, MOV, SHOP y MURD.
+- source_spec: `docs/implementation-artifacts/spec-6-16-bot-con-objetivos.md`
+  summary: Los modos `battle`, `menus`, `care` y `npc` del bot no tienen una prueba que confirme su efecto en el juego real.
+  evidence: `playtest_bot` fuerza `explore` y los tests L1 comparan contra las constantes del propio bot; un botón mal asignado pasaría todas las pruebas. `docs/port/playtest.md` marca esos controles como hipótesis. Lo resolvería un escenario determinista por modo que compruebe el efecto (menú abierto, ítem usado, combate terminado).

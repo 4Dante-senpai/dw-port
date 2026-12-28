@@ -1,0 +1,86 @@
+Story 6.16: bot with goals. docker-server (22 CPUs), 2026-12-28, baseline 8b82d38 plus this story.
+
+Soak batch: run.py --soak --prefix tools/port/scenes/newgame.toml --seed 1..12 --vblanks 36000
+  --digest-sparse --build native-headless-release --build native-asan
+"bot" and "fight" ran with the final code, after the review fixes. "random" (--bot-mode random, identical
+inputs to bot.generate) and "speed" ran before those fixes, which do not touch either: "random" does not use
+the policy and "speed" only compares lockstep against a plain replay.
+"fight" starts inside a battle: --prefix regress/battle_first_1004.inputs.txt --seed 2 --seed 4 --vblanks 18000.
+"speed" is seed 1 alone, --build native-headless-release twice: first in lockstep, second replaying without it.
+Coverage counts from the takeover. The replay build is ASan in bot, fight and random.
+
+The two failures are one game bug found by the bot, not a bot fault: getTileTrigger reads before
+MAP_COLLISION_DATA for an entity outside the map. ASan stops there; the release build reaches the end.
+Recordings kept for the triage. Every seed without that failure has equal digests in both builds.
+
+[bot]
+runs 24 failures 1 virtual_hours 7.144 seeds_with_equal_digest 11/12
+overlays [1, 7, 10, 11]
+screens [109, 110, 112, 168, 180, 204, 211, 218]
+battles_started 9
+battles_finished 9
+stuck_switches 38
+mode_vblanks {'battle': 113209, 'care': 47539, 'explore': 127232, 'menus': 26513, 'npc': 72850, 'random': 44645}
+signature asan-global-buffer-overflow:getTileTrigger|renderDropShadow|renderDigimon count 1 seeds [1]
+  seed  1 overlays [1, 7, 11] screens [109, 168, 180, 204] battles 3/3 stuck 4 | VBlanks 64835/52020
+  seed  2 overlays [1, 7, 11] screens [109, 112, 168, 180, 204, 211, 218] battles 1/1 stuck 4 | VBlanks 64835/64835
+  seed  3 overlays [7, 11] screens [180, 204, 218] battles 0/0 stuck 0 | VBlanks 64835/64835
+  seed  4 overlays [1, 7, 11] screens [109, 168, 180, 204] battles 1/1 stuck 7 | VBlanks 64835/64835
+  seed  5 overlays [1, 7, 10, 11] screens [109, 112, 180, 204] battles 1/1 stuck 2 | VBlanks 64835/64835
+  seed  6 overlays [7, 11] screens [112, 180, 204, 218] battles 0/0 stuck 6 | VBlanks 64835/64835
+  seed  7 overlays [7, 11] screens [180, 204] battles 0/0 stuck 3 | VBlanks 64835/64835
+  seed  8 overlays [1, 7, 11] screens [109, 110, 112, 204] battles 2/2 stuck 2 | VBlanks 64835/64835
+  seed  9 overlays [1, 7, 11] screens [109, 112, 180, 204] battles 1/1 stuck 3 | VBlanks 64835/64835
+  seed 10 overlays [7, 11] screens [204, 218] battles 0/0 stuck 2 | VBlanks 64835/64835
+  seed 11 overlays [7, 11] screens [112, 180, 204, 218] battles 0/0 stuck 2 | VBlanks 64835/64835
+  seed 12 overlays [7, 11] screens [109, 180, 204, 218] battles 0/0 stuck 3 | VBlanks 64835/64835
+[fight]
+runs 4 failures 1 virtual_hours 2.482 seeds_with_equal_digest 1/2
+overlays [1, 7, 11]
+screens [109, 112]
+battles_started 1
+battles_finished 1
+stuck_switches 7
+mode_vblanks {'battle': 10088, 'care': 7874, 'explore': 9620, 'npc': 3615, 'random': 4801}
+signature asan-global-buffer-overflow:getTileTrigger|renderDropShadow|renderDigimon count 1 seeds [2]
+  seed  2 overlays [1, 7, 11] screens [109, 112] battles 1/1 stuck 6 | VBlanks 136879/125520
+  seed  4 overlays [1, 7, 11] screens [109, 112] battles 0/0 stuck 1 | VBlanks 136879/136879
+[random]
+runs 24 failures 0 virtual_hours 7.203 seeds_with_equal_digest 12/12
+overlays [7, 11]
+screens [112, 180, 204, 218]
+battles_started 0
+battles_finished 0
+stuck_switches 0
+mode_vblanks {'random': 431988}
+  seed  1 overlays [7, 11] screens [204, 218] battles 0/0 stuck 0 | wall s 195/433 | VBlanks/s 332/150
+  seed  2 overlays [7, 11] screens [204, 218] battles 0/0 stuck 0 | wall s 287/601 | VBlanks/s 226/108
+  seed  3 overlays [7, 11] screens [204, 218] battles 0/0 stuck 0 | wall s 192/441 | VBlanks/s 338/147
+  seed  4 overlays [7, 11] screens [180, 204] battles 0/0 stuck 0 | wall s 252/544 | VBlanks/s 257/119
+  seed  5 overlays [7, 11] screens [204, 218] battles 0/0 stuck 0 | wall s 135/363 | VBlanks/s 479/179
+  seed  6 overlays [7, 11] screens [112, 204] battles 0/0 stuck 0 | wall s 250/552 | VBlanks/s 259/118
+  seed  7 overlays [7, 11] screens [204, 218] battles 0/0 stuck 0 | wall s 280/623 | VBlanks/s 232/104
+  seed  8 overlays [7, 11] screens [204] battles 0/0 stuck 0 | wall s 282/592 | VBlanks/s 230/110
+  seed  9 overlays [7, 11] screens [204] battles 0/0 stuck 0 | wall s 262/565 | VBlanks/s 248/115
+  seed 10 overlays [7, 11] screens [204] battles 0/0 stuck 0 | wall s 264/561 | VBlanks/s 245/116
+  seed 11 overlays [7, 11] screens [180, 204, 218] battles 0/0 stuck 0 | wall s 253/536 | VBlanks/s 257/121
+  seed 12 overlays [7, 11] screens [204, 218] battles 0/0 stuck 0 | wall s 303/613 | VBlanks/s 214/106
+[speed]
+runs 2 failures 0 virtual_hours 0.600 seeds_with_equal_digest 1/1
+overlays [1, 7, 11]
+screens [109, 112, 180, 204]
+battles_started 1
+battles_finished 0
+stuck_switches 3
+mode_vblanks {'battle': 11446, 'care': 7200, 'explore': 9401, 'npc': 6752, 'random': 1200}
+  seed  1 overlays [1, 7, 11] screens [109, 112, 180, 204] battles 1/0 stuck 3 | wall s 168/165 | VBlanks/s 386/393
+
+bot wall 1513 s (jobs 11)
+random wall 1084 s (jobs 12)
+
+Final code, ctest --preset native-headless-release -R '^playtest_' -j 14, DW1_DISC_DIR set:
+100% tests passed, 0 tests failed out of 17 (2542 s)
+
+Before the review fixes, ctest --preset native-headless (Debug), same filter:
+100% tests passed, 0 tests failed out of 17 (4909 s)
+playtest_bot: screens [180, 204, 218], stuck 0, overlays [7, 11], 92 VBlanks/s lockstep, 98 replay

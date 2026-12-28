@@ -15,6 +15,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import threading
 import time
 
 _spec = importlib.util.spec_from_file_location('playtest_bot', Path(__file__).with_name('bot.py'))
@@ -24,6 +25,7 @@ ROOT = Path(__file__).resolve().parents[3]
 RATE = 60.0087172527
 SYMBOLIZER = 'llvm-symbolizer-18'
 SYMBOLIZER_TIMEOUT = 120
+COVERAGE_COUNTS = ('battles_started', 'battles_finished', 'stuck_switches')
 QUIT_GRACE = 5  # seconds between SIGQUIT (death dump) and SIGKILL on a hang
 DIGEST_LINE = re.compile(r'^(\d+) (\d+) (off|[0-9a-f]{64}) ([0-9a-f]{64})$')
 
@@ -163,13 +165,17 @@ def signature(code, stderr, death, hung):
 
 
 def execute(binary, pack, inputs, work, vblanks, card=None, hang_seconds=60, frozen_vblanks=600, seed=None,
-            rand_seed=None, digest_sparse=False, card2=None):
+            rand_seed=None, digest_sparse=False, card2=None, policy=None):
+    """Replay `inputs`; with a bot.Policy, play in lockstep instead and record to work/inputs.txt."""
     work = Path(work).resolve()
     work.mkdir(parents=True, exist_ok=True)
-    inputs = Path(inputs).resolve()
-    bot.read_inputs(inputs)  # fail before starting the game
     replay = work / 'inputs.txt'
-    shutil.copyfile(inputs, replay)
+    if policy:
+        replay.unlink(missing_ok=True)
+    else:
+        inputs = Path(inputs).resolve()
+        bot.read_inputs(inputs)  # fail before starting the game
+        shutil.copyfile(inputs, replay)
     cmd = [str(Path(binary).resolve()), '--headless', '--pack', str(Path(pack).resolve()), '--inputs', str(replay),
            '--inputs-from', 'frame0', '--vblanks', str(vblanks), '--digest', str(work / 'digest.txt'),
            '--digest-every', '60']
@@ -185,11 +191,45 @@ def execute(binary, pack, inputs, work, vblanks, card=None, hang_seconds=60, fro
         shutil.copyfile(card2, work / 'input2.mcd')
         shutil.copyfile(work / 'input2.mcd', work / 'working2.mcd')
         cmd += ['--card2', str(work / 'working2.mcd')]
-    return observe(cmd, work, vblanks, hang_seconds, frozen_vblanks, seed, replay)
+    return observe(cmd, work, vblanks, hang_seconds, frozen_vblanks, seed, replay, policy)
 
 
-def observe(cmd, work, vblanks, hang_seconds, frozen_vblanks, seed, replay):
-    """Monitor both scene-prefix resolution and ordinary frame0 replay."""
+class Lockstep(threading.Thread):
+    """Answers the state channel with a bot.Policy while observe() watches the process."""
+
+    def __init__(self, policy):
+        super().__init__(daemon=True)
+        self.policy, self.error, self.progress = policy, None, time.monotonic()
+        state_r, state_w = os.pipe()
+        reply_r, reply_w = os.pipe()
+        self.ours, self.theirs = (state_r, reply_w), (state_w, reply_r)
+        self.args = ['--state-fd', str(state_w), '--input-fd', str(reply_r)]
+        self.answer = None
+
+    def launched(self):
+        for fd in self.theirs:
+            os.close(fd)
+        self.progress = time.monotonic()
+        self.start()
+
+    def record(self, record):
+        self.progress = time.monotonic()
+        self.answer = self.policy.step(record)
+
+    def run(self):
+        channel = _channel()
+        try:
+            channel.drive(*self.ours, lambda record: self.answer, self.record)
+        except Exception as error:  # surfaced by observe()
+            self.error = error
+
+
+def observe(cmd, work, vblanks, hang_seconds, frozen_vblanks, seed, replay, policy=None):
+    """Monitor scene-prefix resolution, ordinary frame0 replay and the lockstep bot.
+
+    With a policy, cmd still names --inputs REPLAY: that is what reproduce.sh runs, while the game
+    launched here records REPLAY through the channel.
+    """
     card = '--card1' in cmd
     cmd = [*cmd, '--death-file', str(work / 'death.txt')]
     (work / 'death.txt').unlink(missing_ok=True)
@@ -205,6 +245,11 @@ def observe(cmd, work, vblanks, hang_seconds, frozen_vblanks, seed, replay):
     script += 'export DW1_TRACE=' + shlex.quote(str(work / 'host.trace')) + '\n'
     script += 'export DW1_TIMING_TRACE=' + shlex.quote(str(work / 'timing.jsonl')) + '\n'
     script += 'exec ' + shlex.join(cmd) + '\n'
+    lockstep = None
+    if policy:
+        lockstep = Lockstep(policy)
+        at = cmd.index('--inputs')  # '--inputs FILE --inputs-from frame0'
+        cmd = [*cmd[:at], '--record-inputs', str(replay), *cmd[at + 4:], *lockstep.args]
     (work / 'reproduce.sh').write_text(script)
     (work / 'reproduce.sh').chmod(0o700)
     start = last_progress = time.monotonic()
@@ -216,7 +261,10 @@ def observe(cmd, work, vblanks, hang_seconds, frozen_vblanks, seed, replay):
         env = dict(os.environ, DW1_TRACE=str(work / 'host.trace'), DW1_TIMING_TRACE=str(work / 'timing.jsonl'))
         env['ASAN_OPTIONS'] = env.get('ASAN_OPTIONS', '') + ':detect_stack_use_after_return=0'
         env['UBSAN_OPTIONS'] = ubsan
-        process = subprocess.Popen(cmd, stdout=stdout, stderr=stderr, start_new_session=True, env=env, cwd=work)
+        process = subprocess.Popen(cmd, stdout=stdout, stderr=stderr, start_new_session=True, env=env, cwd=work,
+                                   pass_fds=lockstep.theirs if lockstep else ())
+        if lockstep:
+            lockstep.launched()
         # Read each digest line once, including for multi-hour soaks.
         offset, partial, rows = 0, '', []
         while True:
@@ -232,14 +280,14 @@ def observe(cmd, work, vblanks, hang_seconds, frozen_vblanks, seed, replay):
                     if match:
                         row = (int(match[1]), int(match[2]), match[3], match[4])
                         rows.append(row)
-                        if row[0] > last_k:
+                        if row[0] > last_k and not lockstep:
                             last_k, last_progress = row[0], time.monotonic()
             code = process.poll()
             if code is not None:
                 # The process may have flushed its last line between the read and poll.
                 rows = digest_rows(digest)
                 break
-            if time.monotonic() - last_progress > hang_seconds:
+            if time.monotonic() - (lockstep.progress if lockstep else last_progress) > hang_seconds:
                 hung = True
                 # SIGQUIT first: the game thread writes its death dump; SIGKILL if it cannot.
                 os.kill(process.pid, signal.SIGQUIT)
@@ -255,6 +303,9 @@ def observe(cmd, work, vblanks, hang_seconds, frozen_vblanks, seed, replay):
                 rows = digest_rows(digest)
                 break
             time.sleep(min(0.05, hang_seconds / 10))
+    if lockstep:
+        lockstep.join()
+        replay.touch()  # a game that died before recording anything
     with (work / 'stderr.txt').open('rb') as stream:
         stream.seek(max(0, stream.seek(0, 2) - 8192))
         tail = stream.read().decode(errors='replace')
@@ -292,6 +343,10 @@ def observe(cmd, work, vblanks, hang_seconds, frozen_vblanks, seed, replay):
             unchanged = 0
         previous = (k, 0, display)
     elapsed = time.monotonic() - start
+    # A failure of the bot or of the channel parser is this run's failure, unless the game failed by itself.
+    bot_error = lockstep.error if lockstep and code == 0 and not hung else None
+    if bot_error:
+        kind, detail = 'bot', f'{type(bot_error).__name__}: {bot_error}'
     result = dict(seed=seed, status=kind or 'ok', detail=detail, exit_code=code,
                   vblanks=final[0] if final else 0, digest=final[3] if final else None,
                   overlays=sorted(overlays | {r[1] for r in rows if r[1]}), warnings=warnings,
@@ -299,12 +354,15 @@ def observe(cmd, work, vblanks, hang_seconds, frozen_vblanks, seed, replay):
                   wall_seconds=elapsed, vblanks_per_second=(final[0] if final else 0) / elapsed,
                   reproduction=str(work / 'reproduce.sh'),
                   inputs_sha256=hashlib.sha256(replay.read_bytes()).hexdigest())
+    if policy:
+        result.update(policy.coverage())
     if kind:
         result['stderr_tail'] = tail
         if death:
             result['death'] = death
         if kind != 'usage':
-            result['signature'] = signature(code, text, death, hung)
+            result['signature'] = (f'bot-{type(bot_error).__name__}' if bot_error
+                                   else signature(code, text, death, hung))
         print(f'{kind}: {detail}; VBlank {result["vblanks"]}; reproduce: {work / "reproduce.sh"}', flush=True)
     return result
 
@@ -328,6 +386,18 @@ def first_difference(results):
                         builds=[r['build'] for r in successful])
         previous = vblank
     return None
+
+
+def coverage(runs):
+    """Aggregate of the runs the bot played (the replays would count the same game again)."""
+    played = [r for r in runs if 'mode_vblanks' in r]
+    modes = {}
+    for r in played:
+        for mode, vblanks in r['mode_vblanks'].items():
+            modes[mode] = modes.get(mode, 0) + vblanks
+    return dict(screens=sorted({x for r in played for x in r['screens']}),
+                mode_vblanks=dict(sorted(modes.items())),
+                **{key: sum(r[key] for r in played) for key in COVERAGE_COUNTS})
 
 
 def smoke_builds(builds):
@@ -366,6 +436,7 @@ def main(argv=None):
     p.add_argument('--seed', type=int, action='append', default=[])
     p.add_argument('--rand-seed', type=rand_seed_arg, default=None, help='initial BIOS rand() state (dw1 --seed)')
     p.add_argument('--digest-sparse', action='store_true', help='hash the screen only every 60 VBlanks (all builds)')
+    p.add_argument('--bot-mode', choices=bot.MODES, help='keep the bot in one mode (default: seed %% 6, then weighted)')
     p.add_argument('--vblanks', type=int, default=15000)
     p.add_argument('--jobs', type=int, default=1)
     p.add_argument('--hang-seconds', type=float, default=60)
@@ -430,13 +501,19 @@ def main(argv=None):
         except PrefixFailure as error:
             return dict(seed=seed, runs=[error.result], digests_match=True)
         limit = max(a.vblanks, end + 600) if a.smoke else end + a.vblanks if a.soak and not verbatim else a.vblanks
-        # --inputs replays the exact session; --session extends it with random input for soak.
-        inputs = work / 'generated.txt'
-        bot.write_inputs(inputs, events if verbatim else bot.generate(seed, limit, events, end))
+        # --inputs replays the exact session. Otherwise the first build plays with the bot and records;
+        # the others replay that recording.
+        generated = work / 'generated.txt'
+        if verbatim:
+            bot.write_inputs(generated, events)
         results = []
         for n, binary in enumerate(binaries):
-            result = execute(binary, pack, inputs, work / f'build-{n}', limit, pristine,
-                             a.hang_seconds, a.frozen_vblanks, seed, a.rand_seed, a.digest_sparse, a.card2)
+            policy = None if verbatim or n else bot.Policy(seed, limit, events, end, a.bot_mode)
+            result = execute(binary, pack, generated, work / f'build-{n}', limit, pristine,
+                             a.hang_seconds, a.frozen_vblanks, seed, a.rand_seed, a.digest_sparse, a.card2,
+                             policy=policy)
+            if policy:
+                shutil.copyfile(work / f'build-{n}' / 'inputs.txt', generated)
             result['build'] = builds[n]
             results.append(result)
         matches = compare(results)
@@ -458,16 +535,18 @@ def main(argv=None):
     report = dict(status='failed' if failures else 'ok', failures=failures,
                   rand_seed=a.rand_seed, digest_sparse=a.digest_sparse,
                   virtual_hours=sum(r['virtual_hours'] for r in runs),
-                  overlays=sorted({o for r in runs for o in r['overlays']}), trials=trials)
+                  overlays=sorted({o for r in runs for o in r['overlays']}), **coverage(runs), trials=trials)
     (out / 'report.json').write_text(json.dumps(report, indent=2) + '\n')
-    public = {k: report[k] for k in ('status', 'failures', 'virtual_hours', 'overlays', 'rand_seed', 'digest_sparse')}
+    public = {k: report[k] for k in ('status', 'failures', 'virtual_hours', 'overlays', 'rand_seed', 'digest_sparse',
+                                     'screens', 'mode_vblanks', *COVERAGE_COUNTS)}
     groups = {}
     for r in runs:
         if r.get('signature'):
             groups.setdefault(r['signature'], []).append(r['seed'])
     public['signatures'] = [dict(signature=name, count=len(seeds), seeds=sorted({x for x in seeds if x is not None}))
                             for name, seeds in sorted(groups.items())]
-    public['runs'] = [{k: r[k] for k in ('seed', 'digest', 'vblanks', 'virtual_hours', 'overlays', 'inputs_sha256')} for r in runs]
+    public['runs'] = [{k: r[k] for k in ('seed', 'digest', 'vblanks', 'virtual_hours', 'overlays', 'inputs_sha256')} |
+                      {k: r[k] for k in ('screens', 'mode_vblanks', *COVERAGE_COUNTS) if k in r} for r in runs]
     (out / 'summary.json').write_text(json.dumps(public, indent=2) + '\n')
     print(f'playtest: {len(runs)} runs, {failures} failures, {report["virtual_hours"]:.6f} virtual hours; {out / "report.json"}')
     return 2 if any(r['status'] == 'usage' for r in runs) else int(bool(failures))

@@ -492,6 +492,10 @@ if(NOT EMSCRIPTEN)
     add_test(NAME playtest_death COMMAND python3 -I -B ${CMAKE_SOURCE_DIR}/tools/port/playtest/test_death.py
       $<TARGET_FILE:dw1> ${CMAKE_BINARY_DIR}/playtest/death)
     set_tests_properties(playtest_death PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT ${DW1_PLAYTEST_TIMEOUT} FIXTURES_REQUIRED disc_pack)
+    # Story 6.16: the explore bot leaves the first screen in lockstep and its recording replays alike.
+    add_test(NAME playtest_bot COMMAND python3 -I -B ${CMAKE_SOURCE_DIR}/tools/port/playtest/test_bot.py
+      $<TARGET_FILE:dw1> ${CMAKE_BINARY_DIR}/playtest/bot)
+    set_tests_properties(playtest_bot PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT ${DW1_PLAYTEST_TIMEOUT} FIXTURES_REQUIRED disc_pack)
     # Story 6.14: --seed and --digest-sparse on the real game.
     add_test(NAME playtest_seed_sparse COMMAND python3 -I -B ${CMAKE_SOURCE_DIR}/tools/port/playtest/test_seed_sparse.py
       $<TARGET_FILE:dw1> ${CMAKE_BINARY_DIR}/playtest/seed_sparse)

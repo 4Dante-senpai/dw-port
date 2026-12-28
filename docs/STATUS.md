@@ -19,8 +19,9 @@
   no repite sus combates posteriores.
 - Abiertos: `web_long` (triage 21), Pack perdido en contextos efímeros de Chromium (triage 19) y un
   pipeline completo verde (~12 h).
-- Historia 6.16 (bot con objetivos) en curso en la rama local `story/6-16-bot-con-objetivos`; spec
-  `docs/implementation-artifacts/spec-6-16-bot-con-objetivos.md`.
+- Historia 6.16 (bot con objetivos) hecha: seis modos en `run.py --bot-mode`. En 12 semillas y 36.000
+  VBlanks desde `newgame` visita 8 pantallas y termina 9 combates (azar: 4 y 0) y llega a TRN. Los 17
+  tests `playtest_` con disco pasan en release. Halló un fallo del juego (triage 27).
 - Partida del dueño: `memory_cards/nunemon.mcd` (privada, fuera de Git).
 
 ## Modo de operación
