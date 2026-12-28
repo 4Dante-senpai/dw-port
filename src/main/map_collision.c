@@ -15,6 +15,27 @@ int32_t checkMapCollisionZ(Entity *entity, int32_t direction);
 void setImpassableRect(int32_t x, int32_t y, int32_t w, int32_t h);
 void setImpassableSquare(int32_t x, int32_t y, int32_t r);
 
+#ifdef DW1_PORT
+/* Entities can stand outside the 100x100 map. On PS1 the bytes before it are the tail of the tamer model
+ * area (0x801A1398..0x801AF398), one buffer in the port, so negative indices read the same byte.
+ * Anything farther away reads as a free tile. */
+extern uint8_t TAMER_MODEL_BUFFER[0xe000];
+
+static uint8_t readMapTile(int32_t index)
+{
+	if (index >= 0 && index < 0x2800) {
+		return MAP_COLLISION_DATA[index];
+	}
+	if (index < 0 && index >= -0xe000) {
+		return TAMER_MODEL_BUFFER[0xe000 + index];
+	}
+	return 0;
+}
+#define MAP_TILE(index) readMapTile(index)
+#else
+#define MAP_TILE(index) MAP_COLLISION_DATA[index]
+#endif
+
 static inline int32_t copyValue(int32_t value)
 {
 	return value;
@@ -42,12 +63,12 @@ int32_t getTileTrigger(VECTOR *pos)
 	if (pos->vz > 0) {
 		tz--;
 	}
-	if ((MAP_COLLISION_DATA[tx + tz * 100] != 0) &&
-	    (MAP_COLLISION_DATA[tx + tz * 100] != 0x80) &&
-	    (MAP_COLLISION_DATA[tx + tz * 100] != 0xFF80)) {
-		return (int8_t)MAP_COLLISION_DATA[tx + tz * 100];
+	if ((MAP_TILE(tx + tz * 100) != 0) &&
+	    (MAP_TILE(tx + tz * 100) != 0x80) &&
+	    (MAP_TILE(tx + tz * 100) != 0xFF80)) {
+		return (int8_t)MAP_TILE(tx + tz * 100);
 	}
-	if (MAP_COLLISION_DATA[tx + tz * 100] == 0) {
+	if (MAP_TILE(tx + tz * 100) == 0) {
 		return 0;
 	} else {
 		return -1;
@@ -92,7 +113,7 @@ int8_t direction;
 	}
 
 	for (; tile <= rightTile; tile++) {
-		if ((MAP_COLLISION_DATA[tile + edgeTile * 100] & 0x80) != 0) {
+		if ((MAP_TILE(tile + edgeTile * 100) & 0x80) != 0) {
 			return 1;
 		}
 	}
@@ -137,7 +158,7 @@ int8_t direction;
 	}
 
 	for (; tile <= bottomTile; tile++) {
-		if ((MAP_COLLISION_DATA[edgeTile + tile * 100] & 0x80) != 0) {
+		if ((MAP_TILE(edgeTile + tile * 100) & 0x80) != 0) {
 			return 1;
 		}
 	}
