@@ -29,6 +29,39 @@ def _fd_args(state, reply):
     return ['--state-fd', str(state)] + (['--input-fd', str(reply)] if reply is not None else [])
 
 
+def drive(state_fd, reply_fd, respond, on_record=None):
+    """Read records until EOF, answering those with want=1. Owns and closes both descriptors.
+
+    on_record sees every record, respond only the ones that want an answer.
+    """
+    try:
+        with os.fdopen(state_fd) as state:
+            first = state.readline()
+            if not first.endswith('\n'):  # the binary exited before or in the middle of the header
+                return
+            names = parse_header(first)
+            for line in state:
+                if not line.endswith('\n'):  # the binary died mid-record
+                    break
+                record = parse_record(names, line)
+                if on_record:
+                    on_record(record)
+                if respond and record['want'] and reply_fd is not None:
+                    answer = respond(record)
+                    if answer is not None:
+                        text = answer if isinstance(answer, str) else f'{answer[0]:x} {answer[1]}'
+                        try:
+                            os.write(reply_fd, (text + '\n').encode())
+                            continue
+                        except BrokenPipeError:  # the binary is gone: keep draining records
+                            pass
+                    os.close(reply_fd)
+                    reply_fd = None
+    finally:
+        if reply_fd is not None:
+            os.close(reply_fd)
+
+
 def run(argv, respond=None, fd_args=_fd_args, timeout=None, **popen):
     """Returns (records, returncode, stdout, stderr). Without respond it only observes."""
     state_r, state_w = os.pipe()
@@ -42,33 +75,9 @@ def run(argv, respond=None, fd_args=_fd_args, timeout=None, **popen):
         if respond:
             os.close(reply_r)
         try:
-            with os.fdopen(state_r) as state:
-                first = state.readline()
-                if not first:  # the binary exited before the header
-                    returncode = process.wait(timeout)
-                    out.seek(0)
-                    err.seek(0)
-                    return [], returncode, out.read(), err.read()
-                names = parse_header(first)
-                for line in state:
-                    record = parse_record(names, line)
-                    records.append(record)
-                    if respond and record['want'] and reply_w is not None:
-                        answer = respond(record)
-                        if answer is None:
-                            os.close(reply_w)
-                            reply_w = None
-                        else:
-                            text = answer if isinstance(answer, str) else f'{answer[0]:x} {answer[1]}'
-                            try:
-                                os.write(reply_w, (text + '\n').encode())
-                            except BrokenPipeError:  # the binary is gone: keep draining records
-                                os.close(reply_w)
-                                reply_w = None
+            drive(state_r, reply_w, respond, records.append)
             returncode = process.wait(timeout)
         finally:
-            if reply_w is not None:
-                os.close(reply_w)
             if process.poll() is None:
                 process.kill()
                 process.wait()

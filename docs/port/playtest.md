@@ -54,9 +54,9 @@ python3 -I -B tools/port/playtest/run.py --seed 42 --vblanks 30000 \
   --build native-headless-release --build native-asan --output build/port/playtest/comparison
 ```
 
-Los pesos, duraciones y botones son constantes nombradas en `bot.py`. Una semilla
-y el mismo prefijo producen exactamente los mismos bytes; no hay navegación,
-objetivos ni lectura de memoria del juego. Para los TOML con inputs relativos a
+Los pesos, duraciones y botones son constantes nombradas en `bot.py`. `bot.py` suelto
+solo genera la secuencia al azar (una semilla y el mismo prefijo producen exactamente
+los mismos bytes); `run.py` juega con objetivos ([Bot con objetivos](#bot-con-objetivos-historia-616)). Para los TOML con inputs relativos a
 símbolos, el host de Escenas resuelve primero el prefijo fijo a una grabación de
 frame 0. Ese prefijo se conserva en la carpeta privada de la corrida; la fase
 aleatoria solo empieza después de terminarlo. También se aceptan prefijos `.txt`
@@ -87,6 +87,62 @@ VBlank observado y la cola de stderr; con la frecuencia por defecto ese VBlank
 puede preceder al punto de la caída hasta 59 VBlanks. El ejecutable y Pack deben
 seguir disponibles en sus rutas originales. La semilla y el hash de inputs
 permiten identificar el caso sin publicar la sesión.
+
+## Bot con objetivos (Historia 6.16)
+
+Salvo con `--inputs`, el **primer** `--build` juega en lockstep por el canal de estado: el bot
+(`bot.Policy`) responde el prefijo sin alterarlo y decide desde `prefix_end + 1`. El juego graba con
+`--record-inputs` en `trial-N/build-0/inputs.txt` (copia en `trial-N/generated.txt`) y los demás builds
+reproducen esa grabación. Los `reproduce.sh` de todos los builds usan `--inputs` y nunca el bot; un crash,
+cuelgue o aborto del primer build deja la grabación hasta ese punto. En lockstep el cuelgue se detecta
+porque no llegan registros nuevos en `--hang-seconds` (no por el digest).
+
+Modos: `random`, `explore`, `battle`, `menus`, `care`, `npc`. El inicial es `MODES[seed % 6]`; cada
+3600 VBlanks el siguiente se elige con `Random(seed)` y peso (10/30/25/5/10/20). `--bot-mode MODO` fuerza
+uno solo; `--bot-mode random` produce exactamente los inputs de `bot.generate` (la línea de base).
+Atasco: `screen` y `tx,ty,tz` iguales durante 1200 VBlanks cambia de modo (con modo forzado lo reinicia),
+pulsa cruz y de uno a cuatro triángulos para soltar un diálogo o un menú (uno de cada dos atascos
+seguidos suma antes un Start, para una pausa: dos Start juntos la dejan puesta, porque el bucle de pausa
+pierde el segundo), y cuenta en `stuck_switches`. No es un fallo. Las decisiones salen solo de los registros de estado y de la semilla.
+
+| Modo | Qué hace |
+|---|---|
+| `explore` | frontera sobre ocho direcciones: grafo `(screen, dirección) → screen`, primero las sin probar y después las que llevan a pantallas menos visitadas; corre con R1 |
+| `battle` | la misma caminata, buscando contacto |
+| `menus` | abre el menú, pulsa direcciones, confirmar y cancelar al azar, y sale con cancelar |
+| `care` | según `cond`: dormir (opción 6 del menú) con sueño; usar un ítem con hambre, infeliz, herido o enfermo (la mitad de las veces); si no, camina (el baño es el tile 120) |
+| `npc` | camina y confirma tras cada paso (NPC, cofres, tiendas) |
+| `random` | los pesos y duraciones de `bot.generate` |
+
+En todos los modos salvo `random` forzado: con `paused != 1` (hay un script) avanza textos (sobre todo
+confirmar, a veces arriba/abajo/cancelar/Start) y con `gs == 1` pelea.
+
+| Control | Wire | Cita | Validación |
+|---|---|---|---|
+| Caminar: ocho direcciones relativas a la cámara | cruceta `0x10..0x80` | `tamer.c:552-600` | juego real: el tamer se mueve y cambia de `screen` |
+| Correr | R1 `0x0800` | `tamer.c:551-556` | hipótesis |
+| Abrir/cerrar menú (cancelar) | triángulo `0x1000` | `tamer.c:525-549`, `game_menu.c:1686` | hipótesis |
+| Grilla del menú de 3 columnas, 1 = ítems, 6 = dormir | cruceta y cruz | `game_menu.c:1649-1684`, `:2183-2210` | hipótesis |
+| Confirmar: textos, NPCs, tiles 80-109, cofres | cruz `0x4000` | `tamer.c:676-740`, `script_textbox.c:230-380` | juego real: los textos avanzan |
+| Opciones de diálogo y tienda | arriba/abajo, triángulo | `script_textbox.c:245-275`, `script_common.c:830-1530` | hipótesis |
+| Combate: cruz elige comando, cuadrado finisher, triángulo ítems | `0x4000`, `0x8000`, `0x1000` | `battle_tick.c:87-190`, `tamer.c` `tamerTickBattle` | hipótesis |
+| Mover el comando: izquierda suma, derecha resta | `0x80`, `0x20` | `battle_tick.c:88-126`, `battle_setup.c:185` | hipótesis |
+
+El bot no ve el cursor de combate. Arranca en el último comando (`numCommands - 1`) y el comando 1 es huir:
+por eso solo lo mueve una vez por combate, con izquierda dos veces seguidas, y nunca pulsa derecha. Cae en
+el índice 2 para cualquier `numCommands`; con `FLEE_DISABLED` cae en el 3 (`battle_tick.c:87-104`). En un
+combate heredado del prefijo no lo mueve y ese combate no cuenta en `battles_finished`. Un atasco en combate
+cuenta y cambia de modo, sin pulsar nada extra; el cambio por tiempo espera a que termine el plan en curso.
+
+Si el bot o el lector del canal lanzan una excepción y el juego no falló por sí mismo (salida 0, sin
+cuelgue), la corrida queda con `status` `bot`, el detalle de la excepción y firma `bot-<Tipo>`; las demás
+tareas de la tanda siguen.
+
+Claves de cobertura, contadas desde que el bot toma el control: `screens` (ids vistos),
+`battles_started`/`battles_finished` (entradas y salidas de `gs` 1 a 4), `mode_vblanks` y
+`stuck_switches`. Van en la corrida del primer build y agregadas en el nivel superior de `report.json` y
+`summary.json`; con `--inputs` quedan vacías o en 0. Prueba clase B `playtest_bot` (`test_bot.py`):
+`explore` desde `newgame` cambia de `screen` y el replay da el mismo digest.
 
 ## Sesiones, cards y soak
 
@@ -347,6 +403,11 @@ Lo extienden las historias 6.13 a 6.16 (6.14: semilla, digest disperso y `cwd`).
   `summary.json`, `signatures: [{signature, count, seeds}]`. Las claves existentes no cambian.
 - Cambios de comportamiento: un cuelgue recibe SIGQUIT y 5 s de gracia antes de SIGKILL (antes SIGKILL
   directo); `UBSAN_OPTIONS` se completa con `report_error_type=1:print_stacktrace=1`. Los digests no cambian.
+- 6.16, sin cambios en la invocación: el primer `--build` juega con el bot y los demás reproducen su
+  grabación. Flag opcional `--bot-mode`. Claves nuevas en `report.json` y `summary.json` (por corrida del
+  primer build y en el nivel superior): `screens`, `battles_started`, `battles_finished`, `mode_vblanks`,
+  `stuck_switches`. Cambia la secuencia de inputs que produce cada semilla (los digests de `regress/` no);
+  el primer build corre a la velocidad del lockstep.
 - 6.14, flags opcionales nuevos: `dw1 --seed N` (estado inicial de `rand()`, decimal o `0x`, 0..0xFFFFFFFF; sin
   el flag, `0x24040001`) y `dw1 --digest-sparse` (hashea la pantalla solo en los múltiplos de `--digest-every`,
   con una línea en cada uno: sirve de heartbeat contra cuelgues; el VBlank final se muestrea igual). En

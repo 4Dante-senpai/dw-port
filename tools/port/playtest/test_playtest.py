@@ -22,6 +22,73 @@ channel_spec = importlib.util.spec_from_file_location('channel', HERE / 'channel
 channel = importlib.util.module_from_spec(channel_spec)
 channel_spec.loader.exec_module(channel)
 H = 'a' * 64
+# A fake dw1 with the channel: one record per VBlank, records mask changes, writes the final digest.
+# CRASH_AT=k dies by SIGSEGV and SPIN_AT=k stops emitting records, both only in lockstep or replay alike.
+GAME = """
+def arg(name):
+    return args[args.index(name) + 1] if name in args else None
+limit = int(arg('--vblanks'))
+crash, spin = int(os.environ.get('CRASH_AT', -1)), int(os.environ.get('SPIN_AT', -1))
+cut = os.environ.get('CUT')  # die by SIGSEGV in the middle of the header or of a record
+def die(partial):
+    state.write(partial)
+    state.flush()
+    os.kill(os.getpid(), signal.SIGSEGV)
+if '--state-fd' in args:
+    state, reply = os.fdopen(int(arg('--state-fd')), 'w'), os.fdopen(int(arg('--input-fd')))
+    record = open(arg('--record-inputs'), 'w', buffering=1)
+    if cut == 'header':
+        die('# dw1-st')
+    state.write('# dw1-state 1 k screen gs paused tx ty tz cond want\\n')
+    mask, want_at = 0, 0
+    for k in range(limit + 1):
+        if cut == 'record' and k == 300:
+            die('300 1 0')
+        if k == crash:
+            os.kill(os.getpid(), signal.SIGSEGV)
+        if k == spin:
+            while True: time.sleep(.05)
+        try:
+            state.write('%d 1 0 1 %d 0 0 0 %d\\n' % (k, k // 100, k >= want_at))
+            state.flush()
+        except BrokenPipeError:  # like dw1: the reader is gone, stop cleanly
+            digest.write_text('%d 0 off ' % k + 'a' * 64 + '\\n')
+            os._exit(0)
+        if k >= want_at:
+            line = reply.readline()
+            if not line:  # like dw1: a closed input channel stops the game cleanly
+                limit = k
+                break
+            value, hold = line.split()
+            want_at = k + int(hold)
+            if int(value, 16) != mask:
+                mask = int(value, 16)
+                record.write('%d %04x\\n' % (k, mask))
+elif crash >= 0:
+    os.kill(os.getpid(), signal.SIGSEGV)
+digest.write_text('%d 0 off ' % limit + 'a' * 64 + '\\n')
+"""
+
+
+def state(k, **values):
+    record = dict(k=k, screen=1, gs=0, paused=1, tx=0, ty=0, tz=0, cond=0, want=1)
+    record.update(values)
+    return record
+
+
+def drive(policy, count, moving=True, **values):
+    """Feed `count` VBlanks to a policy, honoring holds; returns the recorded changes."""
+    events, mask, want_at = [], 0, 0
+    for k in range(count):
+        record = state(k, **dict(dict(tx=k if moving else 0), **values))
+        record['want'] = int(k >= want_at)
+        answer = policy.step(record)
+        if answer:
+            want_at = k + answer[1]
+            if answer[0] != mask:
+                mask = answer[0]
+                events.append((k, mask))
+    return events
 HOST = Path(sys.argv[1]) if len(sys.argv) > 1 else None
 RUNTIME = Path(sys.argv[2]) if len(sys.argv) > 2 else None
 del sys.argv[1:]
@@ -109,6 +176,227 @@ class PlaytestTests(unittest.TestCase):
             outputs.append(path.read_bytes())
         self.assertEqual(*outputs)
 
+    def test_mode_per_seed_and_weighted_switches_are_deterministic(self):
+        self.assertEqual([bot.Policy(seed, 100).mode for seed in range(7)], [*bot.MODES, bot.MODES[0]])
+        runs = []
+        for _ in range(2):
+            policy = bot.Policy(1, 30000)
+            runs.append((drive(policy, 30000), policy.coverage()))
+        self.assertEqual(*runs)
+        self.assertGreater(len(runs[0][1]['mode_vblanks']), 2)
+        self.assertEqual(sum(runs[0][1]['mode_vblanks'].values()), 29998)
+        self.assertNotEqual(runs[0][0], drive(bot.Policy(7, 30000), 30000))
+
+    def test_forced_random_is_generate(self):
+        prefix = [(0, 0), (30, 8)]
+        policy = bot.Policy(42, 5000, prefix, 100, 'random')
+        self.assertEqual(drive(policy, 5001, moving=False), bot.generate(42, 5000, prefix, 100)[1:])
+        self.assertEqual(policy.coverage()['stuck_switches'], 0)
+
+    def test_prefix_is_answered_unchanged_and_bot_starts_after_it(self):
+        prefix = [(0, 0), (30, 8), (40, 0), (95, 0x4000)]
+        policy = bot.Policy(1, 5000, prefix, 100)
+        events = drive(policy, 600, screen=3)
+        self.assertEqual(events[:3], prefix[1:])
+        self.assertGreater(events[3][0], 100)
+        fresh = bot.Policy(1, 5000, prefix, 100)
+        self.assertEqual(fresh.step(state(96)), (0x4000, 5))  # holds up to prefix_end + 1
+        self.assertEqual(fresh.coverage()['screens'], [])
+
+    def test_stuck_switches_mode_or_restarts_the_forced_one(self):
+        for forced in (None, 'explore'):
+            policy = bot.Policy(1, 5000, mode=forced)
+            drive(policy, bot.STUCK_VBLANKS - 1, moving=False)
+            self.assertEqual(policy.coverage()['stuck_switches'], 0)
+            policy = bot.Policy(1, 5000, mode=forced)
+            drive(policy, bot.STUCK_VBLANKS + 100, moving=False)
+            self.assertEqual(policy.coverage()['stuck_switches'], 1)
+            self.assertEqual(policy.mode == 'explore', forced is not None)
+
+    def test_stall_recovery_presses_start_only_every_second_time(self):
+        policy = bot.Policy(1, 5000, mode='explore')
+        events = drive(policy, 3 * bot.STUCK_VBLANKS + 500, moving=False)
+        self.assertEqual(policy.stuck_switches, 3)
+        self.assertEqual([k // bot.STUCK_VBLANKS for k, mask in events if mask == bot.START], [2])
+
+    def decisions(self, mode, **values):
+        """The first plan of a mode for one state: the set of masks it presses."""
+        policy = bot.Policy(1, 5000, mode=mode)
+        policy.step(state(1, **values))
+        return [mask for mask, _ in [*policy.queue] if mask]
+
+    def test_one_decision_per_mode(self):
+        walking = {d | bot.R1 for d in bot.DIRECTIONS}
+        for mode in ('explore', 'battle', 'care'):
+            policy = bot.Policy(1, 5000, mode=mode)
+            mask, hold = policy.step(state(1))
+            self.assertIn(mask, walking, mode)
+            self.assertEqual(hold, bot.STEP)
+        self.assertIn(bot.Policy(1, 5000, mode='npc').step(state(1))[0], walking)
+        self.assertEqual(self.decisions('npc'), [bot.CONFIRM])  # after the step: talk
+        self.assertEqual(bot.Policy(1, 5000, mode='menus').step(state(1))[0], bot.CANCEL)
+        self.assertEqual(bot.Policy(1, 5000, mode='care').step(state(1, cond=bot.SLEEPY))[0], bot.CANCEL)
+        self.assertEqual(self.decisions('care', cond=bot.SLEEPY), [bot.DOWN, bot.RIGHT, bot.RIGHT, bot.CONFIRM])
+        self.assertIn(bot.Policy(1, 5000, mode='random').step(state(1))[0], bot.BUTTON_MASKS)
+
+    def test_scripts_and_fights_in_every_mode_never_flee(self):
+        for mode in bot.MODES[1:]:
+            self.assertIn(bot.Policy(1, 5000, mode=mode).step(state(1, paused=0))[0],
+                          (bot.CONFIRM, bot.UP, bot.DOWN, bot.CANCEL, bot.START), mode)
+            for seed in range(8):
+                events = drive(bot.Policy(seed, 3000, mode=mode), 3000, moving=True, gs=1, screen=1)
+                moves = [m for _, m in events if m in (bot.LEFT, bot.RIGHT)]
+                self.assertIn(moves, ([], [bot.LEFT, bot.LEFT]), mode)  # exactly past "flee", at most once
+                self.assertIn(bot.CONFIRM, [m for _, m in events])
+
+    def test_explore_prefers_untried_directions(self):
+        policy = bot.Policy(1, 5000, mode='explore')
+        used = [policy._walk(state(n))[-1][0] for n in range(len(bot.DIRECTIONS))]  # never moves: all blocked
+        self.assertEqual(sorted(used), sorted(d | bot.R1 for d in bot.DIRECTIONS))
+
+    def test_coverage_counts_from_the_takeover(self):
+        policy = bot.Policy(1, 5000, prefix_end=10)
+        for k, screen, gs in [(5, 9, 0), (11, 1, 0), (12, 2, 3), (13, 2, 1), (14, 2, 0), (15, 3, 1), (16, 3, 5)]:
+            policy.step(state(k, screen=screen, gs=gs, want=0))
+        cover = policy.coverage()
+        self.assertEqual((cover['screens'], cover['battles_started'], cover['battles_finished']), ([1, 2, 3], 2, 2))
+        self.assertEqual(cover['mode_vblanks'], {'explore': 5})
+
+    def lockstep(self, env, *extra, hang=2):
+        out = self.root / 'lockstep'
+        binary = self.fake(GAME)
+        with mock.patch.dict(os.environ, env):
+            code = runner.main(['--build', str(binary), '--build', str(binary), '--vblanks', '600',
+                                '--hang-seconds', str(hang), '--seed', '1', '--output', str(out), *extra])
+        return code, out / 'trial-0000', json.loads((out / 'report.json').read_text())
+
+    def test_lockstep_records_and_the_other_builds_replay(self):
+        code, trial, report = self.lockstep({})
+        self.assertEqual(code, 0, report)
+        recorded = (trial / 'generated.txt').read_bytes()
+        self.assertTrue(recorded)
+        for n in (0, 1):
+            self.assertEqual((trial / f'build-{n}/inputs.txt').read_bytes(), recorded)
+            script = (trial / f'build-{n}/reproduce.sh').read_text()
+            self.assertIn('--inputs ', script)
+            for flag in ('--state-fd', '--input-fd', '--record-inputs'):
+                self.assertNotIn(flag, script)
+        first, second = report['trials'][0]['runs']
+        self.assertEqual(first['mode_vblanks'], {'explore': 599})  # takeover after the empty prefix at 0
+        self.assertNotIn('mode_vblanks', second)
+        public = json.loads((self.root / 'lockstep/summary.json').read_text())
+        keys = {'screens', 'mode_vblanks', *runner.COVERAGE_COUNTS}
+        self.assertEqual([keys & set(run) for run in public['runs']], [keys, set()])
+        for doc in (report, public):
+            self.assertEqual((doc['screens'], doc['battles_started'], doc['battles_finished'],
+                              doc['stuck_switches'], doc['mode_vblanks']), ([1], 0, 0, 0, {'explore': 599}))
+
+    def test_lockstep_crash_and_hang_leave_a_partial_recording(self):
+        for env, status in (({'CRASH_AT': '300'}, 'crash'), ({'SPIN_AT': '300'}, 'hang')):
+            with self.subTest(status=status):
+                code, trial, report = self.lockstep(env)
+                self.assertEqual(code, 1)
+                first = report['trials'][0]['runs'][0]
+                self.assertEqual(first['status'], status)
+                self.assertTrue(first['signature'])
+                recorded = bot.read_inputs(trial / 'generated.txt')
+                self.assertTrue(recorded)
+                self.assertLess(recorded[-1][0], 300)
+                self.assertEqual((trial / 'build-1/inputs.txt').read_bytes(), (trial / 'generated.txt').read_bytes())
+
+    def test_bot_mode_flag(self):
+        with self.assertRaises(SystemExit) as error:
+            runner.main(['--bot-mode', 'x', '--output', str(self.root / 'o')])
+        self.assertEqual(error.exception.code, 2)
+        code, _, report = self.lockstep({}, '--bot-mode', 'npc')
+        self.assertEqual((code, list(report['mode_vblanks'])), (0, ['npc']))
+
+    def test_stationary_fight_counts_the_stall_and_presses_nothing_extra(self):
+        for seed in range(8):
+            policy = bot.Policy(seed, 5000, mode='battle')
+            events = drive(policy, 3 * bot.STUCK_VBLANKS, moving=False, gs=1)
+            self.assertEqual(policy.stuck_switches, 2)
+            masks = [m for _, m in events if m]
+            self.assertNotIn(bot.START, masks)
+            self.assertIn([m for m in masks if m in (bot.LEFT, bot.RIGHT)], ([], [bot.LEFT, bot.LEFT]))
+
+    def test_timed_switch_does_not_cut_a_plan(self):
+        policy = bot.Policy(1, 9000)
+        policy.step(state(1, want=0))
+        policy.queue = [(bot.LEFT, 8)]
+        policy.step(state(bot.MODE_VBLANKS + 10, tx=1, want=0))
+        self.assertEqual((policy.mode, policy.queue), ('explore', [(bot.LEFT, 8)]))
+        policy.queue = []
+        policy.step(state(bot.MODE_VBLANKS + 11, tx=2, want=0))
+        self.assertNotEqual(policy.mode, 'explore')
+
+    def test_takeover_inside_a_fight(self):
+        for seed in range(8):
+            policy = bot.Policy(seed, 5000, prefix_end=10, mode='battle')
+            policy.step(state(10, gs=1, want=0))
+            events = [policy.step(state(k, gs=1, tx=k)) for k in range(11, 2000, 8)]
+            self.assertFalse({bot.LEFT, bot.RIGHT} & {mask for mask, _ in events})
+            policy.step(state(2001, gs=0, want=0))
+            self.assertEqual((policy.battles_started, policy.battles_finished), (0, 0))
+            policy.step(state(2002, gs=1, want=0))
+            policy.step(state(2003, gs=0, want=0))
+            self.assertEqual((policy.battles_started, policy.battles_finished), (1, 1))
+
+    def test_walk_holds_direction_records_edges_and_weights_visits(self):
+        policy = bot.Policy(1, 5000, mode='explore')
+        first = policy._walk(state(0))
+        direction = first[-1][0] & ~bot.R1
+        self.assertEqual(policy._walk(state(30, tx=1)), first)  # moving: same direction
+        policy._walk(state(60, screen=2, tx=5))
+        self.assertEqual(policy.edges[1, direction], 2)
+        self.assertEqual(policy.visits, {1: 1, 2: 1})
+        policy = bot.Policy(1, 5000, mode='explore')
+        policy.visits = {1: 1, 2: 1, 3: 9}
+        policy.tried = {(1, d): True for d in bot.DIRECTIONS}
+        policy.edges = {(1, bot.UP): 2, (1, bot.DOWN): 3}
+        with mock.patch.object(policy.rng, 'choices', wraps=policy.rng.choices) as choices:
+            policy._walk(state(0))
+        weights = dict(zip(bot.DIRECTIONS, choices.call_args.kwargs['weights']))
+        self.assertGreater(weights[bot.UP], weights[bot.DOWN])
+        policy = bot.Policy(1, 5000, mode='explore')
+        plans = [policy._walk(state(n)) for n in range(4)]  # never moves
+        self.assertEqual([(bot.CANCEL, bot.PRESS) in plan for plan in plans], [False, False, False, True])
+
+    def test_care_uses_an_item_when_hungry(self):
+        pressed = self.decisions('care', cond=bot.HUNGRY)
+        self.assertEqual(pressed[0], bot.CONFIRM)  # after opening the menu: items
+        self.assertEqual(pressed.count(bot.CANCEL), 3)
+        self.assertEqual(pressed.count(bot.CONFIRM), 3)
+
+    def test_policy_exception_fails_only_its_run(self):
+        real = bot.Policy.step
+        def step(policy, record):
+            if policy.seed == 1 and record['k'] == 100:
+                raise KeyError('boom')
+            return real(policy, record)
+        with mock.patch.object(bot.Policy, 'step', step):
+            code, _, report = self.lockstep({}, '--seed', '2')
+        self.assertEqual(code, 1)
+        broken, fine = (t['runs'][0] for t in report['trials'])
+        self.assertEqual((broken['status'], broken['signature']), ('bot', 'bot-KeyError'))
+        self.assertIn('boom', broken['detail'])
+        self.assertEqual(fine['status'], 'ok')
+
+    def test_game_dying_mid_channel_line_is_a_crash(self):
+        for cut in ('header', 'record'):
+            with self.subTest(cut=cut):
+                code, _, report = self.lockstep({'CUT': cut})
+                first = report['trials'][0]['runs'][0]
+                self.assertEqual((code, first['status'], first['signature']), (1, 'crash', 'crash-sig11'))
+
+    def test_coverage_adds_played_runs_only(self):
+        played = [dict(screens=[1, 2], battles_started=2, battles_finished=1, stuck_switches=3, mode_vblanks={'npc': 5}),
+                  dict(screens=[2, 3], battles_started=5, battles_finished=4, stuck_switches=7,
+                       mode_vblanks={'npc': 1, 'care': 2})]
+        self.assertEqual(runner.coverage([*played, dict(status='ok')]),
+                         dict(screens=[1, 2, 3], battles_started=7, battles_finished=5, stuck_switches=10,
+                              mode_vblanks={'care': 2, 'npc': 6}))
+
     def test_compare_different_digest(self):
         results = [dict(status='ok', vblanks=120, digest=H), dict(status='ok', vblanks=120, digest='b'*64)]
         self.assertFalse(runner.compare(results))
@@ -146,7 +434,7 @@ class PlaytestTests(unittest.TestCase):
             self.assertEqual(runner.smoke_builds(['/tmp/custom-dw1']), ['/tmp/custom-dw1'])
 
     def test_mixed_sources_only_inputs_is_verbatim(self):
-        binary = self.fake(f'digest.write_text("120 0 {H} {H}\\n")\n')
+        binary = self.fake(GAME)
         out = self.root / 'mixed'
         self.assertEqual(runner.main(['--build', str(binary), '--inputs', str(self.inputs),
                                      '--session', str(self.inputs), '--prefix', str(self.inputs),
@@ -154,7 +442,7 @@ class PlaytestTests(unittest.TestCase):
         self.assertEqual((out / 'trial-0000/generated.txt').read_bytes(), self.inputs.read_bytes())
         for n in (1, 2):
             events = bot.read_inputs(out / f'trial-{n:04d}/generated.txt')
-            self.assertEqual(events[:2], bot.read_inputs(self.inputs))
+            self.assertEqual(events[0], (10, 0x4000))  # the recording keeps changes only: no (0, 0)
             self.assertTrue(any(k > 10 for k, _ in events))
 
     def test_nonfinite_timeout_and_stale_reports(self):
@@ -309,10 +597,11 @@ class PlaytestTests(unittest.TestCase):
             return [], ends[Path(prefix).name]
         def execute(binary, pack, inputs, work, limit, *args, **kw):
             calls.append((Path(work).parent.name, limit))
+            if kw.get('policy'):
+                calls.append((kw['policy'].seed, kw['policy'].prefix_end))
             return real(binary, pack, inputs, work, limit, *args, **kw)
         real = runner.execute
-        with mock.patch.object(runner.bot, 'resolve_prefix', resolve), mock.patch.object(runner, 'execute', execute), \
-                mock.patch.object(runner.bot, 'generate', lambda seed, limit, events, end: calls.append((seed, end)) or []):
+        with mock.patch.object(runner.bot, 'resolve_prefix', resolve), mock.patch.object(runner, 'execute', execute):
             code = runner.main(['--build', str(binary), '--vblanks', '100', '--output', str(self.root / 'o'),
                                 *[x for name in ends for x in ('--prefix', str(self.root / name))], *extra])
         return code, calls

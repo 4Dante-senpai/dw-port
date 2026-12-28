@@ -1,8 +1,8 @@
 # Estado del proyecto — DW1 Web Port
 
-Última actualización: 2026-12-24
+Última actualización: 2026-12-28
 
-## Retomar aquí (2026-12-24)
+## Retomar aquí (2026-12-28)
 
 - Testing: http://192.168.20.11:8090, despliegue con
   `git push -o ci.variable="DW1_DEPLOY_ONLY=1" origin main`.
@@ -13,8 +13,15 @@
   nativos (incluye el ASan de combate que quedaba pendiente del fix 24) y `make compare` es
   idéntico. Cambian los digests de `murd_battle_1021` y `evl_visible_1018`: los anteriores se
   grabaron con un pedido de efecto descartado.
-- Siguiente: reproducir la sesión larga (`20261224T122709Z-e0ff22`) en nativo y comparar con la
-  web. `web_long` sigue abierto (triage 21) y falta un pipeline completo verde (~12 h).
+- Sesión larga (`20261224T122709Z-e0ff22`, 193.680 VBlanks) reproducida el 2026-12-28 con el código
+  de `8b82d38`: nativo release y Chromium dan los mismos 3.228 digests, sin caídas. Tras el VBlank
+  24.360 la partida toma otro camino que el del dueño (se grabó antes de los fixes 24 a 26), así que
+  no repite sus combates posteriores.
+- Abiertos: `web_long` (triage 21), Pack perdido en contextos efímeros de Chromium (triage 19) y un
+  pipeline completo verde (~12 h).
+- Historia 6.16 (bot con objetivos) hecha: seis modos en `run.py --bot-mode`. En 12 semillas y 36.000
+  VBlanks desde `newgame` visita 8 pantallas y termina 9 combates (azar: 4 y 0) y llega a TRN. Los 17
+  tests `playtest_` con disco pasan en release. Halló un fallo del juego (triage 27).
 - Partida del dueño: `memory_cards/nunemon.mcd` (privada, fuera de Git).
 
 ## Modo de operación
