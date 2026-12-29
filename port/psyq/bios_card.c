@@ -29,6 +29,7 @@ SOFTWARE.
  * No code from Redux src/core is used. */
 #include "bios_card.h"
 #include "card_image.h"
+#include "savestate.h"
 #include "clock.h"
 #include "clock_costs.h"
 #include "ps1mem.h"
@@ -806,4 +807,18 @@ void _patch_wait_start(void)
  * _clr_vector/_c_vend delimit that zero-filled patch payload, not C routines. */
 void _ExitCard(void)
 {
+}
+
+/* Save states leave the cards out. A card that is not the one of the save is a swapped card, as on the
+ * console: the next access reports a new card and the game reads its directory again. */
+void port_card_state(PortStateVisit visit)
+{
+	for (int p = 0; p < 2; p++) {
+		const uint8_t *data = card_image_data(p);
+		uint64_t inserted = 14695981039346656037u; /* FNV-1a */
+		for (unsigned i = 0; data && i < CARD_IMAGE_SIZE; i++) inserted = (inserted ^ data[i]) * 1099511628211u;
+		uint64_t saved = inserted;
+		visit(&saved, sizeof(saved));
+		if (saved != inserted) fresh[p] = 1;
+	}
 }

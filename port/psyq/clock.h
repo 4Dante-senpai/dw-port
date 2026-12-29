@@ -70,6 +70,9 @@ void clock_set_vblank_observer(void (*fn)(void));
 /* Optional trace of dispatched events (cycle, kind) for determinism tests; kind -1 = VBlank. */
 void clock_set_trace(void (*fn)(uint64_t cycle, int kind, void *arg));
 
+/* The calling thread drives the clock from now on (savestate.c). */
+void clock_adopt_thread(void);
+
 /* Back to cycle 0 with an empty queue and no owner thread (boot and tests). */
 void clock_reset(void);
 

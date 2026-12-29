@@ -361,3 +361,7 @@ bloques nuevos están bajo DW1_PORT. `resume69-matching.log` confirma
 | `src/vs/vs_select.c` | `VS__tickSelectDigimonPlayer` | El mando 1 elige el equipo rival cuando el propio está listo (triage 38) | `scene_starts` (`vs`) |
 | `src/kar/kar.c` | `KAR_tickYesNoPrompt` | No dibuja la segunda línea si es nula (triage 39) | `scene_starts` (`kar`) |
 | `src/endi/endi.c` | `ENDI_releaseParticles` | No lee `t[3]` fuera de la matriz (triage 40) | `scene_starts` (`eab_endi`, ASan) |
+| `src/main/main.c` | `port_state_pending`, `port_state_point` | Declaraciones de los save states (historia 9.3) | `scene_starts` |
+| `src/main/main.c` | `main` (inicio) | Con un save state pendiente salta directo al bucle principal (historia 9.3) | `scene_starts` |
+| `src/main/main.c` | `main` (`port_resume`) | Etiqueta de ese salto (historia 9.3) | `scene_starts` |
+| `src/main/main.c` | `main` (bucle principal) | Punto seguro para guardar o cargar el estado entre dos frames (historia 9.3) | `scene_starts` |

@@ -119,7 +119,7 @@ def edit(card, fields, triggers=(), pstats={}, at=(0, 0), fighters=(), stat=100,
     return bytes(card)
 
 
-def play(build, directory, inputs, vblanks, card=None, card2=False):
+def play(build, directory, inputs, vblanks, card=None, card2=False, state=()):
     """Runs the game in an empty directory; returns (log, card file)."""
     shutil.rmtree(directory, ignore_errors=True)
     directory.mkdir(parents=True)
@@ -131,7 +131,8 @@ def play(build, directory, inputs, vblanks, card=None, card2=False):
     result = subprocess.run([str(build), "--headless", "--pack", str(build.parent / "us.pack"), "--card1", "card1.mcd",
                              "--card2", "card2.mcd",  # both slots always hold a card, blank if new, as in the browser
                              "--inputs", "inputs.txt", "--inputs-from", "frame0", "--vblanks", str(vblanks),
-                             "--digest", "digest.txt", "--digest-every", "60"],
+                             "--digest", "digest.txt", "--digest-every", "60",
+                             *(("--state-ranges", str(build.parent / "dw1.ranges"), *state) if state else ())],
                             cwd=directory, env=dict(os.environ, DW1_ALIAS_CHECK="1"), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=6000)
     log = result.stdout.decode(errors="replace")
     (directory / "log.txt").write_text(log)
@@ -176,14 +177,21 @@ def start(build, output, base, name):
     try:
         overlays, vblanks, inputs, card, card2 = prepare(base, name)
         digests = []
+        # The first run saves a state at 60 %; the second continues from it and must end the same (story 9.3).
+        # `vs` never reaches the frame loop where states are taken: its second run is a plain one.
+        state = output / f"{name}-a/state"
         for run in ("a", "b"):
-            log, _ = play(build, output / f"{name}-{run}", inputs, vblanks, card, card2)
+            options = ("--save-state", "state", "--save-state-vblank", str(vblanks * 6 // 10)) if run == "a" else \
+                ("--load-state", str(state)) if state.exists() else ()
+            if run == "b":
+                visited = [int(n) for n in re.findall(r"playtest: overlay (\d+) at", log)]
+            log, _ = play(build, output / f"{name}-{run}", inputs, vblanks, card, card2, options)
             digests.append((output / f"{name}-{run}/digest.txt").read_text().splitlines()[-1])
-        visited = [int(n) for n in re.findall(r"playtest: overlay (\d+) at", log)]
+        state.unlink(missing_ok=True)
         if not set(overlays) <= set(visited):
             return f"{name}: loads {visited}, not every one of {overlays}"
         if digests[0] != digests[1]:
-            return f"{name}: two runs differ"
+            return f"{name}: two runs differ (the second continues from a save state)"
         if digests[0].split()[-1] != pinned().get(name):
             return f"{name}: digest {digests[0]}, pinned {pinned().get(name)}"
     except (ValueError, subprocess.TimeoutExpired) as error:

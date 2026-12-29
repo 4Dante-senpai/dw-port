@@ -1,0 +1,59 @@
+# Save states: mecanismo elegido (historia 9.3)
+
+Spike del 2026-12-29. Pregunta abierta 6 del PRD: qué mecanismo permite FR-19 (guardar y cargar en cualquier momento, y
+retomar al volver a abrir la página).
+
+## Recomendación
+
+**Copiar la memoria del Juego en un punto seguro y reproducir los inputs desde ahí.** Combina lo mejor de las dos
+opciones que planteaba la propuesta de cambio y no necesita Asyncify:
+
+1. Entre dos frames del bucle principal (`while (MAIN_STATE != 3) gameLoop();` en `src/main/main.c`) la pila C del Juego
+   no guarda nada: todo el estado está en memoria estática. Ahí se copia (`port/psyq/savestate.c`).
+2. En combate, torneo, modo VS y videos el Juego corre bucles anidados y no pasa por ese punto. Un guardado pedido ahí es
+   la última copia más los inputs por VBlank desde ella; al cargar se reproducen sin esperar al reloj.
+
+## Mediciones
+
+Sesión: `playtest_battle_first_1004` (119.000 VBlanks, 33 minutos de juego), digest encadenado de pantalla, `rand()` y
+overlay. `web-release` en Chromium y Firefox; nativo con `native-headless-release`.
+
+| | Copia en punto seguro (elegida) | Reproducir desde el arranque | Asyncify |
+|---|---|---|---|
+| Guardar | 6 ms nativo; 13 a 15 ms en el navegador, con la escritura al sistema de archivos en memoria | 0 (solo inputs) | la copia, más desenrollar la pila [no medido] |
+| Cargar | 3 a 4 ms, más el arranque de la página | 380 s para 33 minutos, y crece con la partida | la copia, más rebobinar la pila [no medido] |
+| Tamaño | 5,1 MB; 1,7 MB con gzip | pocos KB | la misma copia más la pila |
+| `.wasm` (gzip, tras el mismo `wasm-opt -O2`) | sin cambio (1,35 MB) | sin cambio | 1,67 MB (+24 %) |
+| Ritmo sin límite, Chromium | sin cambio (200 VBlanks/s) | sin cambio | 188 VBlanks/s (−6 %) |
+| Ritmo sin límite, Firefox | sin cambio (268 VBlanks/s) | sin cambio | 242 VBlanks/s (−10 %) |
+| Mismo estado después | sí | sí (es lo que ya prueban los playtests) | no probado |
+
+- **Igualdad:** guardar no altera la corrida. Al cargar, el digest final es el de la corrida sin interrupción: en la
+  sesión larga desde el VBlank 100.000, en los arranques de Escena que pasan por el bucle principal (12 de 13, `scene_starts` lo verifica
+  siempre) y en Chromium y Firefox.
+- **Asyncify** se midió instrumentando el `.wasm` real (`wasm-opt --asyncify`) y corriéndolo, sin escribir el
+  desenrollado: con un costo permanente en tamaño y ritmo solo evitaría la espera al cargar en combate. Además habría que comprobar
+  que convive con las excepciones de WASM que usa el port.
+
+## Cuánto dura la espera al cargar en combate
+
+VBlanks seguidos sin punto seguro, medidos: video de introducción y partida nueva 16.780; torneo 5.476; jefe final 5.878;
+menús y transiciones, menos de 410. A unos 200 VBlanks por segundo en Chromium, un combate de un minuto se recupera en
+unos 18 s, y un torneo de 90 s, en unos 27 s. Antes de la primera copia no hay estado: se parte del arranque.
+
+## Reglas
+
+- **Qué se copia:** `.data` y `.bss` del Juego, de las librerías PsyQ y de los backends. `tools/port/savestate/ranges.py`
+  saca las direcciones del mapa de enlace en cada build (`dw1.ranges`). Los módulos del runtime entregan los
+  campos sueltos con `port_state_visit`. Quedan fuera los objetos del Host y los que guardan punteros a heap o a archivos.
+- **Memory cards:** no forman parte del estado. Si la conectada no es la misma que al guardar, el Juego la ve como recién
+  cambiada y vuelve a leer su directorio, como en la consola.
+- **Build:** el estado lleva el SHA-256 del programa y otro build lo rechaza.
+- **Contenido:** un estado contiene memoria del Juego, con datos del disco: nunca entra al repositorio.
+
+## Uso en nativo
+
+```
+dw1 --state-ranges dw1.ranges --save-state FILE --save-state-vblank K ...
+dw1 --state-ranges dw1.ranges --load-state FILE ...
+```

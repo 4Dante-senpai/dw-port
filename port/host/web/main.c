@@ -114,6 +114,10 @@ int main(int argc, char **argv)
             web_audio_replay(1);
         }
         else if (!strcmp(argv[i], "--replay-absolute")) web_input_replay_absolute();
+        else if (!strcmp(argv[i], "--state-ranges") && i + 1 < argc) config.state.ranges = argv[++i];
+        else if (!strcmp(argv[i], "--load-state") && i + 1 < argc) config.state.load = argv[++i];
+        else if (!strcmp(argv[i], "--save-state") && i + 1 < argc) config.state.save = argv[++i];
+        else if (!strcmp(argv[i], "--save-state-vblank") && i + 1 < argc) config.state.save_vblank = strtoul(argv[++i], NULL, 10);
         else if (!strcmp(argv[i], "--digest") && i + 1 < argc) config.digest = argv[++i];
         else if (!strcmp(argv[i], "--record-inputs") && i + 1 < argc) config.record_inputs = argv[++i];
         else if (!strcmp(argv[i], "--digest-every") && i + 1 < argc) {

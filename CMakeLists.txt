@@ -449,7 +449,7 @@ endif()
 endif()
 
 # Runtime start and PsyQ data the game references (linked only into the game).
-add_library(dw1_runtime STATIC port/psyq/crt.c port/psyq/death.c port/psyq/playtest.c port/psyq/scene.c port/psyq/state.c port/psyq/libgs_data.c
+add_library(dw1_runtime STATIC port/psyq/crt.c port/psyq/death.c port/psyq/playtest.c port/psyq/savestate.c port/psyq/scene.c port/psyq/state.c port/psyq/libgs_data.c
   ${DW1_RTS_INFO_H})
 target_include_directories(dw1_runtime PRIVATE ${CMAKE_BINARY_DIR}/generated)
 if(DW1_HOST STREQUAL "sdl")
@@ -569,6 +569,10 @@ if(NOT EMSCRIPTEN)
   endif()
   add_executable(dw1 ${DW1_NATIVE_MAIN} port/host/native_cli.c
     ${DW1_PSYQ_STUBS} $<TARGET_OBJECTS:dw1_game_objs>)
+  # Save states copy the static data of the game (story 9.3).
+  target_link_options(dw1 PRIVATE -Wl,-Map=${CMAKE_BINARY_DIR}/dw1.map)
+  add_custom_command(TARGET dw1 POST_BUILD COMMAND python3 -I -B
+    ${CMAKE_SOURCE_DIR}/tools/port/savestate/ranges.py ${CMAKE_BINARY_DIR}/dw1.map $<TARGET_FILE:dw1> ${CMAKE_BINARY_DIR}/dw1.ranges)
   if(DW1_HOST STREQUAL "sdl")
     target_link_libraries(dw1 SDL3::SDL3 dw1_audio_rate)
     add_executable(test_sdl_pacing port/host/tests/test_sdl_pacing.c
@@ -867,7 +871,7 @@ if(EMSCRIPTEN)
     -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sGL_ASSERTIONS=1)
   add_custom_command(TARGET dw1 POST_BUILD
     BYPRODUCTS ${CMAKE_BINARY_DIR}/dw1.map
-    COMMAND ${CMAKE_COMMAND} -E true)
+    COMMAND python3 -I -B ${CMAKE_SOURCE_DIR}/tools/port/savestate/ranges.py ${CMAKE_BINARY_DIR}/dw1.map ${CMAKE_BINARY_DIR}/dw1.wasm ${CMAKE_BINARY_DIR}/dw1.ranges)
   add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/sw.js
     COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_SOURCE_DIR}/port/web/sw.js ${CMAKE_BINARY_DIR}/sw.js
     COMMAND python3 -I -B ${CMAKE_SOURCE_DIR}/tools/port/web/stamp_sw.py ${CMAKE_BINARY_DIR}
