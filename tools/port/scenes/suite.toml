@@ -1,0 +1,168 @@
+# Scene suite (story 6.1): at least one Scene per overlay. Checked by suite.py; documented in docs/port/scenes.md.
+#
+# state    ready: the entry exists and a CTest test runs it. planned: `story` builds the entry.
+# entry    regress = synthetic recording from frame 0 (tools/port/playtest/regress/<name>.inputs.txt)
+#          scene = tools/port/scenes/<name>.toml
+#          boot = Scene whose inputs reach the first map (<name>.toml); the rest is still to be recorded
+#          card = id of [cards]: an external Memory card plus inputs from the main menu
+# captures "<checkpoint>+<VBlanks>"; frame0 counts from the first VBlank.
+# checkpoints  function entries where the state is compared; one of them belongs to the overlay.
+# Map ids and checkpoints of the planned Scenes come from the code that loads each overlay
+# (docs/port/scenes.md); that the Scene can be reached that way is a hypothesis until its story runs it.
+
+# Save state each card needs. Its story creates it; it stays under DW1_CARD_DIR and never enters the repo.
+[cards]
+arena = "Tamer next to the arena, partner able to enter a tournament"
+training2 = "Tamer next to a TRN2 training map"
+shop = "Tamer next to an open shop, with money"
+fishing = "Tamer next to map 6 or 8, with a fishing rod and bait"
+curling = "Tamer next to map 136, curling available"
+vs = "Two registered Digimon; whether player 2 needs a second card is not verified"
+evolution = "Partner about to evolve"
+last_life = "Partner with one life left"
+lost_battle = "Weak partner with several lives, next to an enemy"
+ending = "Before the final boss"
+
+[[scene]]
+id = "btl_first_battle"
+overlay = "btl"
+state = "ready"
+story = "6.2"
+entry = {regress = "battle_first_1004"}
+captures = ["frame0+119000"]
+checkpoints = ["BTL_initializeCombat", "BTL_battleTickFrame"]
+
+[[scene]]
+id = "evl_first_evolution"
+overlay = "evl"
+state = "planned"
+story = "6.2"
+entry = {card = "evolution"}  # evl_visible_1018 stopped reaching EVL when its digest was regenerated
+captures = ["EVL_tickEvoSequence+300"]
+checkpoints = ["getEvoSequenceState", "EVL_tickEvoSequence"]
+
+[[scene]]
+id = "std_tournament"
+overlay = "std"
+state = "planned"
+story = "6.2"
+entry = {card = "arena"}
+captures = ["STD_tournamentMain+600", "STD_tournamentMain+3600"]
+checkpoints = ["startTournament", "STD_tournamentMain"]
+
+[[scene]]
+id = "trn_hp"
+overlay = "trn"
+state = "planned"
+story = "6.3"
+entry = {boot = "newgame"}  # training maps 0x70, 0x4e, 0x77; bot seed 5 loads TRN (evidence/story-6-16.log)
+captures = ["TRN_tickHpTraining+300", "TRN_awardHpTrainingGains+60"]
+checkpoints = ["loadTrainingLibrary", "TRN_tickHpTraining", "TRN_awardHpTrainingGains"]
+
+[[scene]]
+id = "trn2_hp"
+overlay = "trn2"
+state = "planned"
+story = "6.3"
+entry = {card = "training2"}  # training maps 0x6b, 0x6c, 0xa5, 0x63
+captures = ["TRN2_setupHpTraining+300", "TRN2_awardHpTrainingGains+60"]
+checkpoints = ["loadTrainingLibrary", "TRN2_setupHpTraining", "TRN2_awardHpTrainingGains"]
+
+[[scene]]
+id = "shop_buy"
+overlay = "shop"
+state = "planned"
+story = "6.3"
+entry = {card = "shop"}  # SHOP_REL never runs in the USA build: its code is in main (docs/research/overlays.md)
+captures = ["openShop+300"]
+checkpoints = ["checkShopMap", "openShop"]
+
+[[scene]]
+id = "dget_schedule"
+overlay = "dget"
+state = "planned"
+story = "6.3"
+entry = {card = "arena"}
+captures = ["initTournamentSchedule+300"]
+checkpoints = ["checkArenaMap", "initTournamentSchedule"]
+
+[[scene]]
+id = "fish_cast"
+overlay = "fish"
+state = "planned"
+story = "6.4"
+entry = {card = "fishing"}  # maps 6 and 8, with a fishing rod
+captures = ["FISH_findFishToBite+60"]
+checkpoints = ["checkFishingMap", "FISH_init", "FISH_findFishToBite"]
+
+[[scene]]
+id = "kar_match"
+overlay = "kar"
+state = "planned"
+story = "6.4"
+entry = {card = "curling"}  # map 136
+captures = ["KAR_setupMatch+600"]
+checkpoints = ["checkCurlingMap", "KAR_setupMatch"]
+
+[[scene]]
+id = "vs_battle"
+overlay = "vs"
+state = "planned"
+story = "6.4"
+entry = {card = "vs"}  # main menu, with registered Digimon in the card
+captures = ["VS__initialize+600", "VS__combatMain+600"]
+checkpoints = ["VS__initialize", "VS_initializeVS", "VS__combatMain"]
+
+[[scene]]
+id = "mov_opening"
+overlay = "mov"
+state = "ready"
+story = "6.5"
+entry = {scene = "movie0"}
+captures = ["runLandingScreen+0"]
+checkpoints = ["MOV_playMovie", "runLandingScreen"]
+
+[[scene]]
+id = "murd_life_lost"
+overlay = "murd"
+state = "planned"
+story = "6.5"
+entry = {card = "lost_battle"}  # murd_battle_1021 stopped reaching MURD, like evl_visible_1018
+captures = ["MURD_tick+300"]
+checkpoints = ["tamerTickBattleLostLife", "MURD_tick"]
+
+[[scene]]
+id = "dooa_partner_death"
+overlay = "dooa"
+state = "planned"
+story = "6.5"
+entry = {card = "last_life"}
+captures = ["DOOA_tick+300"]
+checkpoints = ["partnerTickDying", "DOOA_tick"]
+
+[[scene]]
+id = "doo2_rebirth"
+overlay = "doo2"
+state = "planned"
+story = "6.5"
+entry = {card = "last_life"}  # DOOA loads DOO2 later in the same sequence
+captures = ["DOO2_buildShardSet+300"]
+checkpoints = ["DOOA_tick", "DOO2_buildShardSet"]
+
+[[scene]]
+id = "eab_final_boss"
+overlay = "eab"
+state = "planned"
+story = "6.6"
+entry = {card = "ending"}
+captures = ["EAB_startBuildup+300"]
+checkpoints = ["EAB_startBuildup", "EAB_tick"]
+
+[[scene]]
+id = "endi_credits"
+overlay = "endi"
+state = "planned"
+story = "6.6"
+entry = {card = "ending"}
+captures = ["ENDI_tickEnding+600", "ENDI_tickEnding+3600"]
+checkpoints = ["tamerTickEnding", "ENDI_tickEnding"]

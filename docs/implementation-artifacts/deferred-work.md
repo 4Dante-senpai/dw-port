@@ -281,3 +281,6 @@ determinar su relación con la historia. El incidente queda pendiente.
 - source_spec: `docs/implementation-artifacts/spec-6-16-bot-con-objetivos.md`
   summary: Los modos `battle`, `menus`, `care` y `npc` del bot no tienen una prueba que confirme su efecto en el juego real.
   evidence: `playtest_bot` fuerza `explore` y los tests L1 comparan contra las constantes del propio bot; un botón mal asignado pasaría todas las pruebas. `docs/port/playtest.md` marca esos controles como hipótesis. Lo resolvería un escenario determinista por modo que compruebe el efecto (menú abierto, ítem usado, combate terminado).
+- source_spec: `docs/implementation-artifacts/spec-6-1-suite-de-escenas.md`
+  summary: Regrabar una partida sintética que llegue a EVL y otra que llegue a MURD (historias 6.2 y 6.5).
+  evidence: `evl_visible_1018` y `murd_battle_1021` pasan con su digest, pero sus `stderr.txt` del 2026-12-28 solo muestran los overlays 7, 11 y 1; los fixes de triage 5, 14 y 15 quedaron sin regresión.
