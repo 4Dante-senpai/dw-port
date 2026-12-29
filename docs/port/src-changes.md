@@ -306,8 +306,9 @@ bloques nuevos están bajo DW1_PORT. `resume69-matching.log` confirma
 | `src/evl/evl.c` | `EVL_renderSparkStreak` | Con `lenSq == 0` (hueso sobre la raíz durante una evolución) usa -1 como cociente, igual que el `div` de la PS1, que no genera excepción | Sesión real en testing (triage 25) |
 | `src/main/map.c` | `MAP_CLUTS` | 5 entradas en el port: hay mapas con 4 y 5 CLUTs y en la PS1 el sobrante cae en `DRAW_OFFSET_LIMIT_*`, que `setupMap` reescribe después (triage 26) | ASan del replay de la sesión |
 | `src/dooa/dooa.c` | `DOOA_hideAllButPartner` | Salta slots nulos de `ENTITY_TABLE` (la PS1 escribe en la RAM del kernel; el nativo caía con SIGSEGV) (triage 26) | Replay Debug de la sesión |
-| `src/eab/eab.c` | `EAB_setEntitiesVisible` | Mismo caso: salta slots nulos (preventivo, mismo patrón) | — |
-| `src/btl/btl_effect.c` | `BTL_loadNextEFEFile` | `path` empieza vacío: se pasaba sin inicializar y `addFileReadRequest` descarta el pedido si no encuentra NUL; en nativo -O2 el efecto nunca cargaba (triage 26) | Replay de la sesión en release, igual a la web |
+| `src/eab/eab.c` | `EAB_setEntitiesVisible` (ocultar) | Mismo caso: salta slots nulos (preventivo, mismo patrón) | — |
+| `src/eab/eab.c` | `EAB_setEntitiesVisible` (restaurar) | Mismo caso: salta slots nulos (preventivo, mismo patrón) | — |
+| `src/btl/battle_effect.c` | `BTL_loadNextEFEFile` | `path` empieza vacío: se pasaba sin inicializar y `addFileReadRequest` descarta el pedido si no encuentra NUL; en nativo -O2 el efecto nunca cargaba (triage 26) | Replay de la sesión en release, igual a la web |
 | `src/std/std_effect.c` | `STD_loadNextEFEFile` | `path` empieza vacío: se pasaba sin inicializar y `addFileReadRequest` descarta el pedido si no encuentra NUL; en nativo -O2 el efecto nunca cargaba (triage 26) | Replay de la sesión en release, igual a la web |
 | `src/vs/vs_effect.c` | `VS_loadNextEFEFile` | `path` empieza vacío: se pasaba sin inicializar y `addFileReadRequest` descarta el pedido si no encuentra NUL; en nativo -O2 el efecto nunca cargaba (triage 26) | Replay de la sesión en release, igual a la web |
 | `src/btl/battle_effect.c` | `BTL_rotateTransformTowardPoint` | `__builtin_offsetof` en lugar de tomar la dirección de un miembro sobre `NULL`: UBSan detenía el replay (triage 26) | Replay de la sesión en ASan |
