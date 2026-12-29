@@ -85,10 +85,12 @@ static void trace_event(uint64_t cycle, int kind, void *arg)
 	}
 }
 
+extern void port_overlay_alias_tick(void); /* libcd.c */
 static void capture_vblank(void)
 {
 	spu_sync();
 	port_scene_tick();
+	port_overlay_alias_tick();
 #ifdef __EMSCRIPTEN__
     if (!capture_config.inputs) plat_input_vblank();
 #else

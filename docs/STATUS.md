@@ -26,6 +26,12 @@
 - Historia 6.1 hecha: `tools/port/scenes/suite.toml` define 16 Escenas, una por overlay; 2 (BTL y MOV) tienen
   entrada que corre y las otras 14 son de las historias 6.2 a 6.6. `evl_visible_1018` y `murd_battle_1021`
   dejaron de llegar a EVL y MURD: esos dos fixes no tienen regresión vigente. Sigue la 6.2.
+- Historias 6.2 a 6.6 en curso con un método común: `tools/port/scenes/starts.py` edita una partida nueva para
+  arrancar cerca de cada escena. Los 16 overlays se juegan en release y ASan con el mismo digest y sin aliasing
+  (AD-6): combate final, créditos, VS, torneo, gimnasios, tiendas, pesca y curling. Aparecieron trece fallos del
+  juego que en PS1 no se notan y en el port lo cerraban o lo trababan (triage 28 a 40), ya corregidos.
+- Pruebas por capas: `tools/port/quick.sh` para lo que toca un cambio; los pipelines largos con disco corren
+  solo programados o con `DW1_FULL=1`, y `DW1_FOCUS` corre tests puntuales (`docs/port/testing-env.md`).
 - Partida del dueño: `memory_cards/nunemon.mcd` (privada, fuera de Git).
 
 ## Modo de operación

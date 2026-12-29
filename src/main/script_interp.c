@@ -2292,6 +2292,12 @@ void callScriptSection(scriptId, section, param)
 {
 	int32_t i;
 
+#ifdef DW1_PORT
+	/* Some map trigger has no section in its script; the PS1 runs whatever is at address 0. */
+	if (getScriptSection(getScript(scriptId), section) == NULL) {
+		return;
+	}
+#endif
 	ACTIVE_SCRIPT = getScript(scriptId);
 	SCRIPT_POINTER =
 		getScriptSection((uint8_t *)(int32_t)ACTIVE_SCRIPT,

@@ -504,6 +504,9 @@ if(NOT EMSCRIPTEN)
     add_test(NAME scene_starts COMMAND python3 -I -B ${CMAKE_SOURCE_DIR}/tools/port/scenes/starts.py
       $<TARGET_FILE:dw1> ${CMAKE_BINARY_DIR}/scenes/starts)
     set_tests_properties(scene_starts PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT ${DW1_PLAYTEST_TIMEOUT} FIXTURES_REQUIRED disc_pack)
+    add_test(NAME scene_maps COMMAND ${CMAKE_COMMAND} -E env DW1_JOBS=4 python3 -I -B ${CMAKE_SOURCE_DIR}/tools/port/scenes/starts.py
+      $<TARGET_FILE:dw1> ${CMAKE_BINARY_DIR}/scenes/maps maps)
+    set_tests_properties(scene_maps PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT ${DW1_PLAYTEST_TIMEOUT} FIXTURES_REQUIRED disc_pack)
     # Story 6.10 triage (docs/port/triage.md): synthetic bot inputs trimmed to the failing VBlank, with the
     # digest of native-headless-release after the fix (equal in every build). name:VBlanks
     foreach(regress pause_34200:35000 healing_div0:45120 evo_chart_oob:68880 murd_battle_1021:250900
@@ -950,6 +953,10 @@ if(EMSCRIPTEN)
   add_test(NAME web_battle COMMAND python3 -I -B
     ${CMAKE_SOURCE_DIR}/port/web/tests/run.py ${CMAKE_BINARY_DIR} battle)
   set_tests_properties(web_battle PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 14400 FIXTURES_REQUIRED disc_pack)
+  # The scene_starts cards and digests in both browsers (stories 6.2 to 6.6).
+  add_test(NAME web_starts COMMAND python3 -I -B
+    ${CMAKE_SOURCE_DIR}/port/web/tests/run.py ${CMAKE_BINARY_DIR} starts)
+  set_tests_properties(web_starts PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 14400 FIXTURES_REQUIRED disc_pack)
   add_test(NAME web_scene_title COMMAND python3 -I -B
     ${CMAKE_SOURCE_DIR}/port/web/tests/run.py ${CMAKE_BINARY_DIR} title)
   set_tests_properties(web_scene_title PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1200

@@ -63,6 +63,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                            ('fixture.json' if name == 'cards-fixture.json' else name))
             if name in ('playtest.replay.txt', 'playtest_battle.replay.txt'):
                 return str(Path(self.directory) / name)
+            if name.startswith('playtest_start_') and '/' not in name:
+                return str(Path(self.directory) / 'starts' / name)
             if name in ('replay.txt', 'fixture.json'):
                 return str(Path(os.environ.get('DW1_PCM_DIR', '/tmp/dw1-web-title-audio')) / name)
             if name in ('synthetic.pack', 'corrupt.pack', 'bad-index.pack', 'us.pack', 'us.pack.sha256'):

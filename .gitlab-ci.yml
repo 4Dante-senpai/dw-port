@@ -13,6 +13,8 @@
 # share RESOURCE_LOCK browser (CMakeLists.txt), so class A can run ctest in parallel. RUN_SERIAL does not reach
 # across jobs: native and web-objects (both with wall-clock tests, both ctest --parallel $(nproc) on runner-231's
 # 24 threads) share resource_group dw1-clock so they never overlap (pipelines 231 and 232).
+# A push runs class A, matching and the testing deploy. The long disc suites (up to ~12 h) run on a schedule or
+# with DW1_FULL=1 (git push -o ci.variable="DW1_FULL=1" origin main); tools/port/quick.sh covers a change before its push.
 # DW1_DEPLOY_ONLY=1 (git push -o ci.variable="DW1_DEPLOY_ONLY=1") runs only the testing deploy.
 stages: [test, disc, testing]
 
@@ -31,9 +33,37 @@ default:
   stage: disc
   tags: [dw1-data]
   rules:
-    - if: $DW1_DEPLOY_ONLY == "1"
+    - if: $DW1_DEPLOY_ONLY == "1" || $DW1_FOCUS
       when: never
     - if: $CI_PIPELINE_SOURCE == "push" || $CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "schedule"
+
+.disc_suite:
+  extends: .class_b
+  rules:
+    - if: $DW1_DEPLOY_ONLY == "1" || $DW1_FOCUS
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "schedule" || $DW1_FULL == "1"
+
+# Runs only the given starts (tools/port/scenes/starts.py) and nothing else, beside any other pipeline:
+# DW1_FOCUS="native-asan std evl" (build preset, then starts). Low priority: wall-clock tests share the CPUs.
+focus:
+  extends: .class_b
+  timeout: 2h
+  rules:
+    - if: $DW1_FOCUS
+  variables:
+    GIT_DEPTH: 50
+    DW1_DISC_DIR: /private/disc
+    DW1_JOBS: 4
+    ASAN_OPTIONS: detect_stack_use_after_return=0
+  before_script:
+    - git config --global --add safe.directory "$CI_PROJECT_DIR"
+  script:
+    - set -- $DW1_FOCUS; preset=$1; shift
+    - cmake --preset "$preset"
+    - nice -n 19 cmake --build --preset "$preset" --parallel 4
+    - tools/port/ci/ctest_no_skip.sh --preset "$preset" -R '^pack_disc$'
+    - nice -n 19 python3 -I -B tools/port/scenes/starts.py "build/port/$preset/dw1" "build/port/$preset/scenes/starts" "$@"
 
 # Builds both images on the runner's Docker daemon and publishes them to the project registry.
 # Runs when a Dockerfile changes, or by hand; then pin the printed digests below.
@@ -61,7 +91,7 @@ images:
 native:
   resource_group: dw1-clock
   rules:
-    - if: $DW1_DEPLOY_ONLY == "1"
+    - if: $DW1_DEPLOY_ONLY == "1" || $DW1_FOCUS
       when: never
     - when: on_success
   script:
@@ -79,7 +109,7 @@ native:
 web-objects:
   resource_group: dw1-clock
   rules:
-    - if: $DW1_DEPLOY_ONLY == "1"
+    - if: $DW1_DEPLOY_ONLY == "1" || $DW1_FOCUS
       when: never
     - when: on_success
   script:
@@ -89,7 +119,7 @@ web-objects:
     - tools/port/ci/repro_check.sh build/port/web
 
 web-disc:
-  extends: .class_b
+  extends: .disc_suite
   resource_group: dw1-disc
   artifacts:
     when: always
@@ -119,10 +149,10 @@ web-disc:
     - cmake --build --preset native-asan
     - cmake --preset web-release
     - cmake --build --preset web-release
-    - tools/port/ci/ctest_no_skip.sh --preset web-release --output-on-failure -R "^(web_playtest|web_battle|web_session)$"
+    - tools/port/ci/ctest_no_skip.sh --preset web-release --output-on-failure -R "^(web_playtest|web_battle|web_starts|web_session)$"
 
 native-disc:
-  extends: .class_b
+  extends: .disc_suite
   resource_group: dw1-disc
   artifacts:
     when: always
@@ -154,7 +184,7 @@ native-disc:
 
 # Class B: the whole suite under ASan/UBSan, including the title scene (story 2.15).
 native-asan-disc:
-  extends: .class_b
+  extends: .disc_suite
   resource_group: dw1-disc
   artifacts:
     when: always
@@ -209,6 +239,8 @@ matching:
   variables:
     DW1_DISC_DIR: /private/disc
   rules:
+    - if: $DW1_FOCUS
+      when: never
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true" && ($CI_PIPELINE_SOURCE == "push" || $CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "schedule")'
   environment:
     name: testing
@@ -242,6 +274,8 @@ testing-rollback:
   extends: .testing_base
   stage: test                          # stays available when a later stage fails
   rules:
+    - if: $DW1_FOCUS
+      when: never
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true" && ($CI_PIPELINE_SOURCE == "push" || $CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "schedule")'
       when: manual
       allow_failure: true

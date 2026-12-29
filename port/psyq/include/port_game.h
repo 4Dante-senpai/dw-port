@@ -28,6 +28,11 @@ extern unsigned char Ps1_Ram[];
 #define longjmp _longjmp
 #endif
 
+/* The PS1 `div` by zero does not trap: the quotient is -1 (1 for a negative dividend) and the remainder is the
+ * dividend. x86 raises SIGFPE and WASM traps. */
+#define PS1_DIV(a, b) ((b) ? (a) / (b) : (a) < 0 ? 1 : -1)
+#define PS1_MOD(a, b) ((b) ? (a) % (b) : (a))
+
 /* Game calls reach the BIOS libc jump table on PS1. Host/backend copies do
  * not, so only game translation units use the timed entry. */
 #ifdef DW1_PORT

@@ -26,8 +26,15 @@ git push -o ci.variable="DW1_DEPLOY_ONLY=1" origin main
 ```
 
 Con esa variable solo corre `testing` (y quedan manuales `testing-rollback` e `images`).
-El deploy sale sin `matching`, sin las suites nativas y web y sin las pruebas largas: el
-pipeline completo (push sin la variable) sigue siendo el que cierra historias.
+El deploy sale sin `matching` ni suites nativas y web.
+
+### Qué corre cada pipeline
+
+- **Push sin variables:** builds y pruebas sin disco, `matching` y deploy a testing.
+- **`DW1_FULL=1` o programado:** además las suites con disco (`web-disc`, `native-disc`, `native-asan-disc`), que
+  tardan horas. No bloquean nada; se lanzan aparte.
+- **`DW1_FOCUS="PRESET ARRANQUE..."`:** solo esos arranques de `starts.py`, por ejemplo `native-asan std evl`. No
+  despliega. Se pueden lanzar varios a la vez.
 
 Abrir `http://<deploy-host>:<port>/` en Chromium iniciado con:
 

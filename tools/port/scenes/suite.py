@@ -8,9 +8,12 @@ import re
 import sys
 import tomllib
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from starts import STARTS
+
 ROOT = Path(__file__).resolve().parents[3]
 KEYS = {"id", "overlay", "state", "story", "entry", "captures", "checkpoints"}
-ENTRIES = {"ready": {"regress", "scene"}, "planned": {"boot", "card"}}
+ENTRIES = {"ready": {"regress", "scene", "start"}, "planned": {"boot", "card"}}
 
 
 def symbols(path):
@@ -42,6 +45,7 @@ def check(suite, root=ROOT):
         seen.add(name)
         if scene["overlay"] not in known:
             bad(f"unknown overlay {scene['overlay']}")
+            continue
         own = symbols(root / f"config/us/symbols_{scene['overlay']}.txt")
         points = scene["checkpoints"]
         if not points or any(p.split("#")[0] not in names for p in points):
@@ -64,6 +68,12 @@ def check(suite, root=ROOT):
                 bad(f"no playtest_{value} regression")
             elif scene["captures"] != [f"frame0+{regress[value]}"]:
                 bad(f"playtest_{value} ends at VBlank {regress[value]}")
+        elif kind == "start":
+            loads, vblanks = STARTS.get(value, ((), 0))[:2]
+            if known.index(scene["overlay"]) + 1 not in (loads if isinstance(loads, tuple) else (loads,)):
+                bad(f"no start {value} that loads this overlay")
+            elif scene["captures"] != [f"frame0+{vblanks}"]:
+                bad(f"start {value} ends at VBlank {vblanks}")
         elif kind == "card":
             if value not in cards:
                 bad(f"card {value} is not in [cards]")

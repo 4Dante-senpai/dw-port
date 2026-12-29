@@ -151,11 +151,27 @@ extern GsCOORDINATE2Raw VS_ARENA_COORDS[];
 extern GsDOBJ2 VS_ARENA_OBJECTS[];
 extern int16_t VS_D_80071A0C[];
 extern Entity *VS_D_80071A18[];
+#ifdef DW1_PORT
+extern int32_t VS_D_80071A30[22];
+#else
 extern int32_t VS_D_80071A30[4];
+#endif
+#ifdef DW1_PORT
+#define VS_D_80071A40 (VS_D_80071A30 + 4)
+#else
 extern int32_t VS_D_80071A40[];
+#endif
 extern int32_t VS_D_80071A88[22];
+#ifdef DW1_PORT
+extern int32_t VS_D_80071AE0[22];
+#else
 extern int32_t VS_D_80071AE0[4];
+#endif
+#ifdef DW1_PORT
+#define VS_D_80071AF0 (VS_D_80071AE0 + 4)
+#else
 extern int32_t VS_D_80071AF0[];
+#endif
 extern uint8_t VS_BATTLE_START_TEXT_PIECES[155][20];
 extern PositionDataRaw VS_VERSUS_MODEL_OBJECTS[4];
 extern int16_t VS_RESULT_ROTATION_X[];

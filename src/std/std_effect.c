@@ -5188,12 +5188,20 @@ int32_t STD_shiftLeftInt32Variable(int32_t p)
 
 int32_t STD_moduloInt32Variable(int32_t p)
 {
+#ifdef DW1_PORT
+	*(int32_t *)p = PS1_MOD(*(int32_t *)p, EFE_SCRIPT_REGISTER);
+#else
 	*(int32_t *)p %= EFE_SCRIPT_REGISTER;
+#endif
 }
 
 int32_t STD_divideInt32Variable(int32_t p)
 {
+#ifdef DW1_PORT
+	*(int32_t *)p = PS1_DIV(*(int32_t *)p, EFE_SCRIPT_REGISTER);
+#else
 	*(int32_t *)p /= EFE_SCRIPT_REGISTER;
+#endif
 }
 
 int32_t STD_multiplyInt32Variable(int32_t p)
@@ -5228,12 +5236,20 @@ int32_t STD_shiftLeftInt8Variable(int32_t p)
 
 int32_t STD_moduloInt8Variable(int32_t p)
 {
+#ifdef DW1_PORT
+	*(int8_t *)p = PS1_MOD(*(int8_t *)p, EFE_SCRIPT_REGISTER);
+#else
 	*(int8_t *)p %= EFE_SCRIPT_REGISTER;
+#endif
 }
 
 int32_t STD_divideInt8Variable(int32_t p)
 {
+#ifdef DW1_PORT
+	*(int8_t *)p = PS1_DIV(*(int8_t *)p, EFE_SCRIPT_REGISTER);
+#else
 	*(int8_t *)p /= EFE_SCRIPT_REGISTER;
+#endif
 }
 
 int32_t STD_multiplyInt8Variable(int32_t p)
@@ -5268,12 +5284,20 @@ int32_t STD_shiftLeftInt16Variable(int32_t p)
 
 int32_t STD_moduloInt16Variable(int32_t p)
 {
+#ifdef DW1_PORT
+	*(int16_t *)p = PS1_MOD(*(int16_t *)p, EFE_SCRIPT_REGISTER);
+#else
 	*(int16_t *)p %= EFE_SCRIPT_REGISTER;
+#endif
 }
 
 int32_t STD_divideInt16Variable(int32_t p)
 {
+#ifdef DW1_PORT
+	*(int16_t *)p = PS1_DIV(*(int16_t *)p, EFE_SCRIPT_REGISTER);
+#else
 	*(int16_t *)p /= EFE_SCRIPT_REGISTER;
+#endif
 }
 
 int32_t STD_multiplyInt16Variable(int32_t p)

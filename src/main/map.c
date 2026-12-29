@@ -5249,7 +5249,12 @@ void updateTileRow(bottom)
 		for (i = 0; i < count; i++) {
 			setRECT(&rect, MAP_TILE_DATA.tiles[i + (base + start)].texU, MAP_TILE_DATA.tiles[i + (base + start)].texV, 64, 128);
 
+#ifdef DW1_PORT
+			/* The game checks the tile of the first row, not this one; the PS1 then copies from address 0. */
+			if (MAP_TILE_DATA.tiles[i + (base + start)].imagePtr == NULL) {
+#else
 			if (MAP_TILE_DATA.tiles[base + i].tileId == -1) {
+#endif
 				ClearImage(&rect, 0, 0, 0);
 			} else {
 				LoadImage(&rect, (u_long *)MAP_TILE_DATA.tiles[i + (base + start)].imagePtr);

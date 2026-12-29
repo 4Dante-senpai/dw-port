@@ -101,11 +101,11 @@ development_status:
   6-15-arranques-lejos-del-boot: done
   6-16-bot-con-objetivos: done
   6-1-definición-de-la-suite-de-escenas: done
-  6-2-mundo-combate-y-evolución: backlog
-  6-3-entrenamiento-tiendas-y-objetos: backlog
-  6-4-minijuegos-y-modo-vs: backlog
-  6-5-videos-eventos-y-mapas-especiales: backlog
-  6-6-final-y-créditos: backlog
+  6-2-mundo-combate-y-evolución: in-progress
+  6-3-entrenamiento-tiendas-y-objetos: in-progress
+  6-4-minijuegos-y-modo-vs: in-progress
+  6-5-videos-eventos-y-mapas-especiales: in-progress
+  6-6-final-y-créditos: in-progress
   6-7-partida-grabada-completa: backlog
   6-8-regresión-completa-en-ci: backlog
   epic-6-retrospective: optional

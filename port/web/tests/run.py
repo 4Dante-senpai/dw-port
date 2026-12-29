@@ -19,7 +19,7 @@ if len(sys.argv) == 2 and sys.argv[1] == 'playtest':
     sys.argv[1:] = [str(root / 'build/port/web'), 'playtest']
 build = Path(sys.argv[1]).resolve()
 suite = sys.argv[2] if len(sys.argv) > 2 else 'boot'
-if suite in ('title', 'title_audio', 'disc_real', 'cards_real', 'cards_redux', 'offline_real', 'long', 'playtest', 'battle', 'session') and not (os.environ.get('DW1_DISC_DIR') or (suite == 'title' and os.environ.get('DW1_WEB_URL'))):
+if suite in ('title', 'title_audio', 'disc_real', 'cards_real', 'cards_redux', 'offline_real', 'long', 'playtest', 'battle', 'starts', 'session') and not (os.environ.get('DW1_DISC_DIR') or (suite == 'title' and os.environ.get('DW1_WEB_URL'))):
     print(f'web_{"scene_title" if suite == "title" else suite}: DW1_DISC_DIR not set; skipped')
     sys.exit(77)
 if suite in ('io', 'launcher', 'shell', 'cards'):
@@ -61,6 +61,15 @@ if suite == 'battle':
     os.environ['DW1_PLAYTEST_VBLANKS'] = '119000'
     os.environ['DW1_PLAYTEST_DIGEST'] = regress.with_suffix('.digest').read_text().strip()
 
+if suite == 'starts':
+    # Cards from a native new game; DW1_STARTS names the starts (default: all).
+    native = next((b for b in ('native-headless-release', 'native-headless') if (root / 'build/port' / b / 'dw1').is_file()), None)
+    if not native:
+        sys.exit('web_starts: build native-headless-release or native-headless first')
+    result = subprocess.run([sys.executable, '-I', '-B', str(root / 'tools/port/scenes/starts.py'), str(root / 'build/port' / native / 'dw1'),
+        str(build / 'starts'), '--web', *os.environ.get('DW1_STARTS', '').split()])
+    if result.returncode: sys.exit(result.returncode)
+
 if suite == 'cards_redux':
     prepared = subprocess.run([sys.executable, '-I', '-B', str(root / 'tools/port/scenes/cards_redux.py'), 'prepare'])
     if prepared.returncode: sys.exit(prepared.returncode)
@@ -71,7 +80,7 @@ server = None
 if suite == 'long' and not (build / 'us.pack').is_file():
     print('web_long: us.pack missing; skipped')
     sys.exit(77)
-if suite in ('title', 'title_audio', 'disc_real', 'cards_real', 'cards_redux', 'offline_real', 'long', 'playtest', 'battle', 'session') and not env.get('DW1_WEB_URL'):
+if suite in ('title', 'title_audio', 'disc_real', 'cards_real', 'cards_redux', 'offline_real', 'long', 'playtest', 'battle', 'starts', 'session') and not env.get('DW1_WEB_URL'):
     with (build / 'us.pack').open('rb') as pack_file:
         (build / 'us.pack.sha256').write_text(hashlib.file_digest(pack_file, 'sha256').hexdigest() + '\n')
 if suite.startswith('offline'):

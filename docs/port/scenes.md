@@ -225,5 +225,17 @@ filas 18 y 26 la partida tomó otro camino, y el test solo comparaba el digest. 
 hora) y la carga con Continue: un overlay queda a minutos en lugar de horas. Exige salida limpia, que el overlay se
 cargue y el mismo digest en dos corridas. `scene_starts` lo corre en CTest (clase B). Las cards quedan en `OUTPUT`.
 
-Cubre `EVL`, `FISH` (mapas 6 y 8), `KAR`, `DGET` y `SHOP`: prueba que se llega y que no se cae, no que se jugó la
-escena. `TRN`, `TRN2` y el torneo (`STD`) no se cargan solo con el mapa; necesitan que un script los inicie.
+Cubre los 16 overlays: `EVL`, `FISH` (mapas 6 y 8), `KAR`, `DGET`, `SHOP`, `TRN`, `TRN2`, torneo (`STD`), muerte y
+renacimiento (`DOOA`, `DOO2`), vida perdida por enfermedad (`MURD`), modo VS, y el jefe final hasta los créditos (`EAB`,
+`BTL`, `ENDI`). `MOV` corre en todos. Cada uno juega su escena: compra,
+entrena, compite en curling, lanza la caña y un pez se lleva la carnada, pelea hasta el resultado. El digest final está
+fijado en `starts.digests` después de mirar capturas y es el mismo en release, ASan y web (`web_starts`).
+
+Cada corrida activa el detector de aliasing de AD-6 (`DW1_ALIAS_CHECK=1`): avisa si algo escribe por la arena PS1 en los
+datos de un overlay cargado. Una lectura de CD encima no cuenta: es la reutilización normal de esa memoria.
+
+`starts.py BUILD OUTPUT maps` (CTest `scene_maps`) entra a los 242 mapas del disco y camina un rato en cada uno; con
+números en lugar de `maps` corre solo esos.
+
+Para revisar un cambio antes del push: `tools/port/quick.sh [ARRANQUE|MAPA...] [-- REGEX_DE_CTEST]`. Regenera los
+inventarios, compila, y corre en paralelo los chequeos livianos, el build matching y los arranques en release y ASan.

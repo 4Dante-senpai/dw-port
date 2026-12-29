@@ -315,5 +315,49 @@ bloques nuevos están bajo DW1_PORT. `resume69-matching.log` confirma
 | `src/std/std_effect.c` | `STD_rotateTransformTowardPoint` | `__builtin_offsetof` en lugar de tomar la dirección de un miembro sobre `NULL`: UBSan detenía el replay (triage 26) | Replay de la sesión en ASan |
 | `src/vs/vs_effect.c` | `VS_rotateTransformTowardPoint` | `__builtin_offsetof` en lugar de tomar la dirección de un miembro sobre `NULL`: UBSan detenía el replay (triage 26) | Replay de la sesión en ASan |
 | `src/main/map_collision.c` | `getTileTrigger`, `checkMapCollisionX`, `checkMapCollisionZ` (`MAP_TILE`) | Fuera de `MAP_COLLISION_DATA` lee el mismo byte que la PS1 (cola de `TAMER_MODEL_BUFFER`); más lejos devuelve casilla libre (triage 27) | `playtest_shadow_off_map_1` |
-| `src/fish/fish.c` | `copyVector` (macro) | Copia las mismas tres palabras sin tratar `MATRIX.t` como un `VECTOR` de cuatro: UBSan detenía la pesca (triage 28) | `scene_starts` (ASan) |
+| `src/fish/fish.c` | `copyVector` (macro) | Copia los mismos tres componentes, cada lado con su tipo, sin tratar `MATRIX.t` como un `VECTOR` de cuatro: UBSan detenía la pesca (triage 28) | `scene_starts` (ASan) |
 | `src/fish/fish.c` | `FISH_tickFishPopulation` | Con divisor 0 (sin peces al entrar al mapa) usa -1, igual que el `div` de la PS1, que no genera excepción (triage 28) | `scene_starts` |
+| `src/main/entity_text.c` | `renderEntityText` | Si el número anterior acaba de terminar, espera un cuadro en lugar de leer la entrada 255 de una lista de 8; la PS1 lee ahí un byte de `GENERAL_MESH_BUFFER` (triage 29) | `scene_starts` (`std`, ASan) |
+| `src/std/std_bss_us.c` | `STD_D_8007B9EC`, `STD_D_8007B9FC` | Una sola tabla de 22, como la usa el juego: la contigüidad de dos variables no está garantizada en el port (triage 30) | `scene_starts` (`std`, ASan) |
+| `src/std/std_bss_us.c` | `STD_D_8007BA9C`, `STD_D_8007BAAC` | Una sola tabla de 22, como la usa el juego: la contigüidad de dos variables no está garantizada en el port (triage 30) | `scene_starts` (`std`, ASan) |
+| `src/vs/vs_bss_us.c` | `VS_D_80071A30`, `VS_D_80071A40` | Una sola tabla de 22, como la usa el juego: la contigüidad de dos variables no está garantizada en el port (triage 30) | `scene_starts` (`std`, ASan) |
+| `src/vs/vs_bss_us.c` | `VS_D_80071AE0`, `VS_D_80071AF0` | Una sola tabla de 22, como la usa el juego: la contigüidad de dos variables no está garantizada en el port (triage 30) | `scene_starts` (`std`, ASan) |
+| `include/dw/std.h` | `STD_D_8007B9EC` | Declaración de la tabla de 22 (triage 30) | `scene_starts` (`std`, ASan) |
+| `include/dw/std.h` | `STD_D_8007B9FC` | Declaración de la tabla de 22 (triage 30) | `scene_starts` (`std`, ASan) |
+| `include/dw/std.h` | `STD_D_8007BA9C` | Declaración de la tabla de 22 (triage 30) | `scene_starts` (`std`, ASan) |
+| `include/dw/std.h` | `STD_D_8007BAAC` | Declaración de la tabla de 22 (triage 30) | `scene_starts` (`std`, ASan) |
+| `include/dw/vs.h` | `VS_D_80071A30` | Declaración de la tabla de 22 (triage 30) | `scene_starts` (`std`, ASan) |
+| `include/dw/vs.h` | `VS_D_80071A40` | Declaración de la tabla de 22 (triage 30) | `scene_starts` (`std`, ASan) |
+| `include/dw/vs.h` | `VS_D_80071AE0` | Declaración de la tabla de 22 (triage 30) | `scene_starts` (`std`, ASan) |
+| `include/dw/vs.h` | `VS_D_80071AF0` | Declaración de la tabla de 22 (triage 30) | `scene_starts` (`std`, ASan) |
+| `src/btl/battle_effect.c` | EFE `%=` `int32_t` | División por cero como la PS1 (triage 31) | barrido de mapas: 16, 74, 87 y 139 |
+| `src/btl/battle_effect.c` | EFE `/=` `int32_t` | División por cero como la PS1 (triage 31) | barrido de mapas: 16, 74, 87 y 139 |
+| `src/btl/battle_effect.c` | EFE `%=` `int8_t` | División por cero como la PS1 (triage 31) | barrido de mapas: 16, 74, 87 y 139 |
+| `src/btl/battle_effect.c` | EFE `/=` `int8_t` | División por cero como la PS1 (triage 31) | barrido de mapas: 16, 74, 87 y 139 |
+| `src/btl/battle_effect.c` | EFE `%=` `int16_t` | División por cero como la PS1 (triage 31) | barrido de mapas: 16, 74, 87 y 139 |
+| `src/btl/battle_effect.c` | EFE `/=` `int16_t` | División por cero como la PS1 (triage 31) | barrido de mapas: 16, 74, 87 y 139 |
+| `src/std/std_effect.c` | EFE `%=` `int32_t` | División por cero como la PS1 (triage 31) | barrido de mapas: 16, 74, 87 y 139 |
+| `src/std/std_effect.c` | EFE `/=` `int32_t` | División por cero como la PS1 (triage 31) | barrido de mapas: 16, 74, 87 y 139 |
+| `src/std/std_effect.c` | EFE `%=` `int8_t` | División por cero como la PS1 (triage 31) | barrido de mapas: 16, 74, 87 y 139 |
+| `src/std/std_effect.c` | EFE `/=` `int8_t` | División por cero como la PS1 (triage 31) | barrido de mapas: 16, 74, 87 y 139 |
+| `src/std/std_effect.c` | EFE `%=` `int16_t` | División por cero como la PS1 (triage 31) | barrido de mapas: 16, 74, 87 y 139 |
+| `src/std/std_effect.c` | EFE `/=` `int16_t` | División por cero como la PS1 (triage 31) | barrido de mapas: 16, 74, 87 y 139 |
+| `src/vs/vs_effect.c` | EFE `%=` `int32_t` | División por cero como la PS1 (triage 31) | barrido de mapas: 16, 74, 87 y 139 |
+| `src/vs/vs_effect.c` | EFE `/=` `int32_t` | División por cero como la PS1 (triage 31) | barrido de mapas: 16, 74, 87 y 139 |
+| `src/vs/vs_effect.c` | EFE `%=` `int8_t` | División por cero como la PS1 (triage 31) | barrido de mapas: 16, 74, 87 y 139 |
+| `src/vs/vs_effect.c` | EFE `/=` `int8_t` | División por cero como la PS1 (triage 31) | barrido de mapas: 16, 74, 87 y 139 |
+| `src/vs/vs_effect.c` | EFE `%=` `int16_t` | División por cero como la PS1 (triage 31) | barrido de mapas: 16, 74, 87 y 139 |
+| `src/vs/vs_effect.c` | EFE `/=` `int16_t` | División por cero como la PS1 (triage 31) | barrido de mapas: 16, 74, 87 y 139 |
+| `src/main/overworld.c` | `tickMoveObjectTo` | El script del mapa pasa 0 pasos: división por cero como la PS1 (triage 32) | barrido de mapas: 17 |
+| `src/main/map.c` | `updateTileRow` | Una pieza vacía de la fila que entra en pantalla no tiene imagen; el original revisa la pieza de otra fila y copia desde la dirección 0 (triage 33) | barrido de mapas: 8 y 27 |
+| `src/main/script_interp.c` | `callScriptSection` | Ignora una sección que el script no tiene, en lugar de ejecutar la dirección 0 (triage 34) | barrido de mapas: 79 y 104 |
+| `src/main/tamer.c` | `getEntityFromScriptId` | Devuelve NULL si el personaje no está en el mapa; el original no devuelve nada (triage 35) | barrido de mapas: 215 y 223 |
+| `src/main/script_value.c` | `getSpeakerName` | Nombre vacío si quien habla no está en el mapa; el original lee fuera de `ENTITY_TABLE` (triage 35) | `scene_maps`: 223 |
+| `src/main/overworld.c` | `LOCAL_MAP_OBJECTS` | 256 entradas: el mapa 160 carga más de 180 y el original escribe fuera de la tabla (triage 36) | `scene_maps` (ASan): 160 |
+| `src/main/overworld.c` | `calcMapObjectOrder` | No usa el índice -1 de un objeto sin imágenes (triage 36) | `scene_maps` (ASan): 33 |
+| `src/main/main_menu.c` | `tickMenuInput` | El mando 1 responde también por el jugador 2 (triage 38) | `scene_starts` (`vs`) |
+| `src/main/main_menu.c` | `tickSelectSlotInput` | Igual que `tickMenuInput` (triage 38) | `scene_starts` (`vs`) |
+| `src/vs/vs_select.c` | `VS__loadTextures` | No escribe en `ENTITY_TABLE[0]` si es nulo (triage 37) | `scene_starts` (`vs`) |
+| `src/vs/vs_select.c` | `VS__tickSelectDigimonPlayer` | El mando 1 elige el equipo rival cuando el propio está listo (triage 38) | `scene_starts` (`vs`) |
+| `src/kar/kar.c` | `KAR_tickYesNoPrompt` | No dibuja la segunda línea si es nula (triage 39) | `scene_starts` (`kar`) |
+| `src/endi/endi.c` | `ENDI_releaseParticles` | No lee `t[3]` fuera de la matriz (triage 40) | `scene_starts` (`eab_endi`, ASan) |
