@@ -500,6 +500,10 @@ if(NOT EMSCRIPTEN)
     add_test(NAME playtest_seed_sparse COMMAND python3 -I -B ${CMAKE_SOURCE_DIR}/tools/port/playtest/test_seed_sparse.py
       $<TARGET_FILE:dw1> ${CMAKE_BINARY_DIR}/playtest/seed_sparse)
     set_tests_properties(playtest_seed_sparse PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT ${DW1_PLAYTEST_TIMEOUT} FIXTURES_REQUIRED disc_pack)
+    # Edited save cards that load an overlay in minutes (triage row 28: fishing divided by zero on entry).
+    add_test(NAME scene_starts COMMAND python3 -I -B ${CMAKE_SOURCE_DIR}/tools/port/scenes/starts.py
+      $<TARGET_FILE:dw1> ${CMAKE_BINARY_DIR}/scenes/starts)
+    set_tests_properties(scene_starts PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT ${DW1_PLAYTEST_TIMEOUT} FIXTURES_REQUIRED disc_pack)
     # Story 6.10 triage (docs/port/triage.md): synthetic bot inputs trimmed to the failing VBlank, with the
     # digest of native-headless-release after the fix (equal in every build). name:VBlanks
     foreach(regress pause_34200:35000 healing_div0:45120 evo_chart_oob:68880 murd_battle_1021:250900

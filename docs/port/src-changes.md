@@ -315,3 +315,5 @@ bloques nuevos están bajo DW1_PORT. `resume69-matching.log` confirma
 | `src/std/std_effect.c` | `STD_rotateTransformTowardPoint` | `__builtin_offsetof` en lugar de tomar la dirección de un miembro sobre `NULL`: UBSan detenía el replay (triage 26) | Replay de la sesión en ASan |
 | `src/vs/vs_effect.c` | `VS_rotateTransformTowardPoint` | `__builtin_offsetof` en lugar de tomar la dirección de un miembro sobre `NULL`: UBSan detenía el replay (triage 26) | Replay de la sesión en ASan |
 | `src/main/map_collision.c` | `getTileTrigger`, `checkMapCollisionX`, `checkMapCollisionZ` (`MAP_TILE`) | Fuera de `MAP_COLLISION_DATA` lee el mismo byte que la PS1 (cola de `TAMER_MODEL_BUFFER`); más lejos devuelve casilla libre (triage 27) | `playtest_shadow_off_map_1` |
+| `src/fish/fish.c` | `copyVector` (macro) | Copia las mismas tres palabras sin tratar `MATRIX.t` como un `VECTOR` de cuatro: UBSan detenía la pesca (triage 28) | `scene_starts` (ASan) |
+| `src/fish/fish.c` | `FISH_tickFishPopulation` | Con divisor 0 (sin peces al entrar al mapa) usa -1, igual que el `div` de la PS1, que no genera excepción (triage 28) | `scene_starts` |
