@@ -104,12 +104,12 @@ test('v2 migration preserves extras; volume persists; restore only restores cont
   await page.locator('#restore-defaults').click();
   await expect.poll(() => store(page)).toBeTruthy();
   const previous = await store(page);
-  delete previous.volume; previous.schema_version = 2; previous.extra = {kept: [1, 2]};
+  delete previous.volume; delete previous.scale; previous.schema_version = 2; previous.extra = {kept: [1, 2]};
   previous.controls.extra = 'kept';
   await store(page, previous); await page.reload();
   await expect(page.locator('#launcher')).toBeVisible();
   const migrated = await store(page);
-  expect(migrated).toEqual({...previous, schema_version: 3, volume: 1});
+  expect(migrated).toEqual({...previous, schema_version: 4, volume: 1, scale: 1});
   await page.locator('#options summary').click();
   await volume(page, '30');
   await expect.poll(async () => (await store(page)).volume).toBe(0.3);

@@ -110,9 +110,9 @@ development_status:
   6-8-regresión-completa-en-ci: backlog
   epic-6-retrospective: optional
 
-  epic-9: backlog
-  9-1-escala-entera-de-pantalla-y-pantalla-completa: backlog
-  9-2-speed-up: backlog
+  epic-9: in-progress
+  9-1-escala-entera-de-pantalla-y-pantalla-completa: done
+  9-2-speed-up: in-progress
   9-3-spike-de-save-states: backlog
   9-4-save-states-y-autosave: backlog
   epic-9-retrospective: optional

@@ -87,7 +87,7 @@ Se guarda en IndexedDB (base `dw1`, almacén `settings`, clave `port_settings`) 
 instante, como JSON con claves `snake_case`:
 
 ```json
-{"schema_version": 3, "stick_dpad": false, "volume": 1,
+{"schema_version": 4, "stick_dpad": false, "volume": 1,
  "controls": {"keyboard": {"cross": ["KeyK"], "up": ["ArrowUp", "KeyW"]},
               "gamepad": {"cross": [0], "l2": [6]}}}
 ```
@@ -100,6 +100,13 @@ migración `n → n + 1` conserva los campos que no conoce. Un registro de una v
 más nueva, ilegible o con forma inválida no se sobrescribe nunca: la Shell avisa y
 usa los valores por defecto en memoria (los cambios de esa sesión no se guardan).
 
+
+## Pantalla (historia 9.1)
+
+El botón «Tamaño» pasa de ×1 (por defecto) a ×4, en Opciones o durante el juego, y se guarda en `scale` (entero de 1
+a 4; «Restaurar valores por defecto» no lo cambia). «Pantalla completa» usa el mayor múltiplo entero que entra y se
+cierra con Escape; oculta la pausa y el volumen. La imagen se escala por vecino más cercano, siempre en píxeles enteros
+del monitor: con zoom o densidad fraccionarios el tamaño se redondea al entero más próximo.
 
 ## Volumen (historia 4.7)
 

@@ -2,12 +2,18 @@
 <html lang="es">
 <meta charset="utf-8">
 <title>Digimon World (port web)</title>
+<style>
+  #screen { display: block; image-rendering: pixelated; }
+  #game:fullscreen { display: grid; place-items: center; background: #000; }
+  #game:fullscreen > :not(#screen) { display: none; }
+</style>
 <ul id="capabilities" hidden></ul>
 <p id="instance" hidden>Digimon World ya está abierto en otra pestaña. Esta pestaña continúa cuando la otra se cierre.</p>
 <div id="game" hidden>
   <canvas id="canvas" width="320" height="240" hidden></canvas>
   <canvas id="screen" width="320" height="240"></canvas>
   <button id="pause" hidden>Pausa</button>
+  <button id="fullscreen">Pantalla completa</button>
   <button id="record-inputs" hidden>Descargar inputs</button>
 </div>
 <p id="audio-warning" role="status"></p>
@@ -37,14 +43,15 @@
     <summary>Opciones</summary>
     <label><input id="stick-dpad" type="checkbox"> Stick izquierdo como cruceta</label>
     <label id="volume-control">Volumen <input id="volume" type="range" min="0" max="100" value="100"><output id="volume-value">100 %</output></label>
+    <button id="scale"></button>
     <table id="controls">
       <thead><tr><th>PlayStation</th><th>Teclado</th><th>Gamepad</th><th></th></tr></thead>
       <tbody></tbody>
     </table>
     <p id="remap-status"></p>
     <button id="restore-defaults">Restaurar valores por defecto</button>
-    <p>Valores por defecto en <code>docs/port/controls.md</code>. Las opciones de video llegan en
-      próximas versiones.</p>
+    <p>Valores por defecto en <code>docs/port/controls.md</code>. La pantalla
+      completa se activa durante el juego y se cierra con Escape.</p>
   </details>
   <details id="cards">
     <summary>Memory cards</summary>
@@ -109,6 +116,7 @@ async function start() {
   if (loaded.warning) { document.querySelector('#settings-warning').textContent = loaded.warning; console.warn(loaded.warning); }
   document.querySelector('#stick-dpad').checked = portSettings.stick_dpad;
   volumeControls();
+  scaleControls();
   if (!location.search) { launch(); return; }
   const args = ['--frames', query.get('frames') || '1', ...(query.get('pattern') === '1' ? ['--pattern'] : []),
     ...(query.get('validate') === '1' ? ['--validate'] : [])];
@@ -158,6 +166,30 @@ function volumeControls() {
   };
   slider.onchange = () => { slider.oninput(); saveSettings(); };
   slider.onpointerup = () => slider.blur();
+}
+// Whole multiples of device pixels, so nearest neighbour never makes uneven pixels under a fractional zoom.
+function layoutScreen() {
+  const screen = document.querySelector('#screen'), ratio = devicePixelRatio;
+  const multiple = document.fullscreenElement
+    ? Math.floor(Math.min(innerWidth * ratio / screen.width, innerHeight * ratio / screen.height))
+    : Math.round(portSettings.scale * ratio);
+  screen.style.width = screen.width * Math.max(1, multiple) / ratio + 'px';
+  screen.style.height = screen.height * Math.max(1, multiple) / ratio + 'px';
+}
+function scaleControls() {
+  const scale = document.querySelector('#scale'), button = document.querySelector('#fullscreen');
+  const render = () => { scale.textContent = 'Tamaño ×' + portSettings.scale; layoutScreen(); };
+  // A focused control keeps its keys, so both give the focus back to the game.
+  scale.onclick = () => { portSettings.scale = portSettings.scale % 4 + 1; render(); saveSettings(); scale.blur(); };
+  button.hidden = !document.fullscreenEnabled;
+  button.onclick = () => {
+    button.blur();
+    document.querySelector('#game').requestFullscreen().catch(e => { status.textContent += 'Pantalla completa: ' + e.message + '\n'; });
+  };
+  // Zooming also fires resize.
+  addEventListener('resize', layoutScreen);
+  document.addEventListener('fullscreenchange', layoutScreen);
+  render();
 }
 async function setupAudio(context) {
   const address = Module._web_audio_address();
@@ -222,7 +254,7 @@ function boot(args, audioContext) {
   cancelRemap?.();
   document.querySelector('#launcher').hidden = true;
   document.querySelector('#game').hidden = false;
-  document.querySelector('#game').append(document.querySelector('#volume-control'));
+  document.querySelector('#game').append(document.querySelector('#volume-control'), document.querySelector('#scale'));
   window.Module = {
     noInitialRun: true,
     canvas: document.querySelector('#canvas'),
@@ -342,8 +374,10 @@ function showFrames() {
     last = seq;
     frames.shown++;
     frames.presented = seq / 2;
-    if (screen.width !== width) screen.width = width;
-    if (screen.height !== height) screen.height = height;
+    if (screen.width !== width || screen.height !== height) {
+      screen.width = width; screen.height = height;
+      layoutScreen();
+    }
     context.putImageData(image, 0, 0);
   })();
 }
@@ -392,11 +426,11 @@ const BUTTONS = {select: 0, start: 3, up: 4, right: 5, down: 6, left: 7, l2: 8, 
 const LABELS = {select: 'Select', start: 'Start', up: 'Arriba', right: 'Derecha', down: 'Abajo', left: 'Izquierda',
   l2: 'L2', r2: 'R2', l1: 'L1', r1: 'R1', triangle: 'Triangle', circle: 'Circle', cross: 'Cross', square: 'Square'};
 // PortSettings (AD-13): JSON with snake_case keys in IndexedDB "dw1", store "settings", key "port_settings".
-const SETTINGS_VERSION = 3;
+const SETTINGS_VERSION = 4;
 let portSettings, settingsWritable = false, cancelRemap;
 // The default mapping of docs/port/controls.md: keyboard codes and W3C standard gamepad indices.
 function defaultSettings() {
-  return {schema_version: SETTINGS_VERSION, stick_dpad: false, volume: 1, controls: {
+  return {schema_version: SETTINGS_VERSION, stick_dpad: false, volume: 1, scale: 1, controls: {
     keyboard: {select: ['Backspace'], start: ['Enter'], up: ['ArrowUp', 'KeyW'], right: ['ArrowRight', 'KeyD'],
       down: ['ArrowDown', 'KeyS'], left: ['ArrowLeft', 'KeyA'], l2: ['Digit1'], r2: ['Digit3'], l1: ['KeyQ'],
       r1: ['KeyE'], triangle: ['KeyI'], circle: ['KeyL'], cross: ['KeyK'], square: ['KeyJ']},
@@ -412,7 +446,8 @@ const MIGRATIONS = {
     for (const [code, button] of Object.entries(keyboard)) keys[button].push(code);
     return {...rest, schema_version: 2, controls: {keyboard: keys, gamepad: defaultSettings().controls.gamepad}};
   },
-  2: value => ({...value, schema_version: 3, volume: 1})
+  2: value => ({...value, schema_version: 3, volume: 1}),
+  3: value => ({...value, schema_version: 4, scale: 1})
 };
 // Keep the ready connection so pagehide can start its transaction synchronously.
 let dwDatabase;
@@ -573,6 +608,7 @@ function validSettings(value) {
   };
   return value && typeof value === 'object' && typeof value.stick_dpad === 'boolean' &&
     typeof value.volume === 'number' && Number.isFinite(value.volume) && value.volume >= 0 && value.volume <= 1 &&
+    [1, 2, 3, 4].includes(value.scale) &&
     lists(value.controls?.keyboard, c => typeof c === 'string' && c !== '') &&
     lists(value.controls?.gamepad, i => Number.isInteger(i) && i >= 0);
 }

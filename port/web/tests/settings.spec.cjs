@@ -4,8 +4,8 @@ const path = require('path');
 const {errors, store} = require('./storage.cjs');
 const {padRead, input, running, expectLatched, fakePad, setPad} = require('./input_helpers.cjs');
 const CROSS = 1 << 14, CIRCLE = 1 << 13, SQUARE = 1 << 15;
-// docs/port/controls.md, as PortSettings v3.
-const DEFAULTS = {schema_version: 3, volume: 1, stick_dpad: false, controls: {
+// docs/port/controls.md, as PortSettings v4.
+const DEFAULTS = {schema_version: 4, volume: 1, scale: 1, stick_dpad: false, controls: {
   keyboard: {select: ['Backspace'], start: ['Enter'], up: ['ArrowUp', 'KeyW'], right: ['ArrowRight', 'KeyD'],
     down: ['ArrowDown', 'KeyS'], left: ['ArrowLeft', 'KeyA'], l2: ['Digit1'], r2: ['Digit3'], l1: ['KeyQ'],
     r1: ['KeyE'], triangle: ['KeyI'], circle: ['KeyL'], cross: ['KeyK'], square: ['KeyJ']},
@@ -43,7 +43,7 @@ test('a reassigned key survives a reload and reaches PadRead', async ({page}, in
   await page.locator('#options summary').click();
   await expect(cell(page, 'cross', 'keys')).toHaveText('KeyZ');
   const stored = await record(page);
-  expect(stored.schema_version).toBe(3);
+  expect(stored.schema_version).toBe(4);
   expect(stored.controls.keyboard.cross).toEqual(['KeyZ']);
   await running(page);
   await expectKey(page, 'z', CROSS);
@@ -247,7 +247,7 @@ test('a schema_version 1 record migrates without losing data', async ({page}, in
   await expect(cell(page, 'cross', 'keys')).toHaveText('KeyZ');
   await expect(page.locator('#stick-dpad')).toBeChecked();
   const migrated = await record(page);
-  expect(migrated).toEqual({schema_version: 3, volume: 1, stick_dpad: true, unknown_future_field: {kept: [1, 2, 3]},
+  expect(migrated).toEqual({schema_version: 4, volume: 1, scale: 1, stick_dpad: true, unknown_future_field: {kept: [1, 2, 3]},
     controls: {keyboard: {...Object.fromEntries(Object.keys(DEFAULTS.controls.keyboard).map(b => [b, []])),
       cross: ['KeyZ'], circle: ['KeyX'], start: ['Enter']}, gamepad: DEFAULTS.controls.gamepad}});
   await running(page);
@@ -263,6 +263,7 @@ for (const [name, value, text] of [['newer', {schema_version: 99, anything: true
     keyboard: {...DEFAULTS.controls.keyboard, square: ['KeyK']}}}, 'no se pueden leer'],
   ['mistyped', {...DEFAULTS, controls: {...DEFAULTS.controls,
     gamepad: {...DEFAULTS.controls.gamepad, cross: ['x']}}}, 'no se pueden leer'],
+  ['misscaled', {...DEFAULTS, scale: 2.5}, 'no se pueden leer'],
   ['malformed', {schema_version: 2, stick_dpad: 'yes', controls: {}}, 'no se pueden leer']]) {
   test(`a ${name} record runs the defaults and is never overwritten`, async ({page}) => {
     test.setTimeout(120000);
@@ -283,3 +284,91 @@ for (const [name, value, text] of [['newer', {schema_version: 99, anything: true
     expect(failures).toEqual([]);
   });
 }
+// The real frame stays on the canvas: only CSS scales it. A noise pattern, drawn while paused so no frame replaces it,
+// shows any filtering or uneven pixel.
+async function scaled(page, tolerance) {
+  const before = await page.evaluate(() => {
+    const screen = document.querySelector('#screen'), context = screen.getContext('2d');
+    const image = context.createImageData(screen.width, screen.height);
+    let seed = 1;
+    for (let i = 0; i < image.data.length; i++) image.data[i] = i % 4 === 3 ? 255 : (seed = seed * 48271 % 2147483647) & 255;
+    context.putImageData(image, 0, 0);
+    const box = screen.getBoundingClientRect();
+    return {box: {x: box.x, y: box.y, width: box.width, height: box.height}, width: screen.width, height: screen.height};
+  });
+  const png = (await page.screenshot({fullPage: !await page.evaluate(() => document.fullscreenElement?.id)})).toString('base64');
+  const different = await page.evaluate(async ([png, {box, width, height}, tolerance]) => {
+    const bitmap = await createImageBitmap(await (await fetch('data:image/png;base64,' + png)).blob(), {colorSpaceConversion: 'none'});
+    const copy = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
+    copy.drawImage(bitmap, 0, 0);
+    const ratio = devicePixelRatio;
+    const x0 = Math.round((box.x + scrollX) * ratio), y0 = Math.round((box.y + scrollY) * ratio);
+    box.width = Math.round(box.width * ratio); box.height = Math.round(box.height * ratio);
+    const multiple = box.width / width;
+    const shot = copy.getImageData(x0, y0, box.width, box.height).data;
+    const original = document.querySelector('#screen').getContext('2d').getImageData(0, 0, width, height).data;
+    // Playwright cuts Firefox's full screen capture at the viewport height.
+    const rows = Math.min(box.height, bitmap.height - y0);
+    let different = 0;
+    // Every screen pixel, not one per cell: the ×1 reduction is then the original by any choice of sample.
+    // One level of 255: Firefox's software compositor rounds a few components of the last row.
+    for (let y = 0; y < rows; y++) for (let x = 0; x < box.width; x++) for (let c = 0; c < 3; c++)
+      if (Math.abs(shot[(y * box.width + x) * 4 + c] - original[(Math.floor(y / multiple) * width + Math.floor(x / multiple)) * 4 + c]) > tolerance) different++;
+    return different;
+  }, [png, before, tolerance]);
+  return {...before, different};
+}
+async function paused(page) {
+  await page.locator('#pause').click();
+  await expect.poll(() => page.evaluate(() => Module.control().held)).toBe(1);
+  // Two animation frames: the last presented frame is already painted.
+  await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+}
+test('the screen scales by whole pixels, fits full screen and persists', async ({page, browserName}) => {
+  test.setTimeout(120000);
+  const failures = errors(page), tolerance = browserName === 'firefox' ? 1 : 0, scale = page.locator('#scale');
+  await options(page);
+  await expect(scale).toHaveText('Tamaño ×1');
+  await scale.click(); await scale.click();
+  await expect.poll(async () => (await store(page))?.scale).toBe(3);
+  await running(page);
+  await expect(scale).toHaveText('Tamaño ×3');
+  await paused(page);
+  for (const multiple of [3, 4, 1, 2]) {
+    await expect(scale).toHaveText('Tamaño ×' + multiple);
+    const shown = await scaled(page, tolerance);
+    expect([shown.box.width, shown.box.height], `×${multiple}`).toEqual([shown.width * multiple, shown.height * multiple]);
+    expect(shown.different, `×${multiple}`).toBe(0);
+    if (multiple !== 2) await scale.click();
+  }
+  await page.locator('#fullscreen').click();
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement?.id)).toBe('game');
+  await expect(page.locator('#pause')).toBeHidden();
+  await expect.poll(() => page.evaluate(() => {
+    const screen = document.querySelector('#screen'), box = screen.getBoundingClientRect();
+    const fit = Math.floor(Math.min(innerWidth / screen.width, innerHeight / screen.height));
+    return fit >= 1 && box.width === screen.width * fit && box.height === screen.height * fit;
+  })).toBe(true);
+  expect((await scaled(page, tolerance)).different, 'full screen').toBe(0);
+  await page.evaluate(() => document.exitFullscreen());
+  await expect.poll(() => page.evaluate(() => document.querySelector('#screen').getBoundingClientRect().width / document.querySelector('#screen').width)).toBe(2);
+  // The game keeps running and still gets its keys after using the controls.
+  await page.locator('#pause').click();
+  await expect.poll(() => page.evaluate(() => Module.control().held)).toBe(0);
+  await expectKey(page, 'k', CROSS);
+  expect(failures).toEqual([]);
+});
+test.describe('fractional zoom', () => {
+  test.use({deviceScaleFactor: 1.5});
+  test('a pixel of the game is a whole number of device pixels', async ({page, browserName}) => {
+    test.skip(browserName === 'firefox', 'Playwright does not emulate deviceScaleFactor in headed Firefox');
+    test.setTimeout(120000);
+    await running(page);
+    await paused(page);
+    await page.locator('#scale').click(); await page.locator('#scale').click();
+    // ×3 at 1.5 is 4.5 device pixels: 5 are used.
+    const shown = await scaled(page, 0);
+    expect(shown.box.width * 1.5 / shown.width).toBeCloseTo(5);
+    expect(shown.different).toBe(0);
+  });
+});
