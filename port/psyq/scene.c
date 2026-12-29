@@ -620,7 +620,7 @@ void port_scene_origin(void)
 void port_scene_state(PortStateVisit visit)
 {
     visit(&have_origin, sizeof(have_origin)); visit(&origin, sizeof(origin));
-    visit(&origin_cycle, sizeof(origin_cycle));
+    visit(&origin_cycle, sizeof(origin_cycle)); visit(&resolved_mask, sizeof(resolved_mask));
 }
 void port_scene_start(void)
 {
@@ -716,7 +716,7 @@ void port_scene_audio_output_init(void) {}
 void port_scene_prepare(const PortCapture *config) { record_prepare(config); }
 void port_scene_origin(void) {}
 void port_scene_start(void) {}
-void port_scene_state(PortStateVisit visit) { (void)visit; }
+void port_scene_state(PortStateVisit visit) { visit(&resolved_mask, sizeof(resolved_mask)); }
 void port_scene_tick(void) {}
 void port_scene_finish(void) { record_finish(); }
 int port_scene_complete(void) { return 0; }

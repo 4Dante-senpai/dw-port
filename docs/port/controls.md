@@ -118,6 +118,16 @@ deja «Avance rápido» sin asignar si el jugador ya usaba `F` o el botón 11.
 Solo cambia el reloj de pared (AD-8): una partida grabada da el mismo estado a cualquier velocidad. El audio se acelera
 (sube el tono) promediando muestras; si la máquina no llega al factor pedido, el audio sigue la velocidad real.
 
+## Save states (historia 9.4)
+
+- «Guardar estado» y «Cargar estado», durante el juego, usan una única posición. Cargar funciona en cualquier momento,
+  también en combate y en pausa.
+- El guardado automático se toma cada minuto (Opciones: no, 30 s, 1 o 5 minutos), al ocultar la pestaña y al cerrarla.
+  La Shell ofrece «Continuar donde estaba» al volver.
+- Un estado guardado en combate se recupera reproduciendo el combate sin sonido hasta ese punto: tarda unos segundos.
+- Los estados no modifican la Memory card y dejan de servir cuando se actualiza el port: para conservar la partida entre
+  versiones hay que guardar en el Juego.
+
 ## Volumen (historia 4.7)
 
 El volumen general va de 0 a 100 % en Opciones y pasa a la pantalla del juego al

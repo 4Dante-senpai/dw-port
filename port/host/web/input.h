@@ -5,4 +5,6 @@ void *web_input_address(void);
 int web_input_replay(const char *path);
 /* Replay VBlanks count from boot (resolved Scene inputs) instead of from frame 0 (recordings). */
 void web_input_replay_absolute(void);
+/* Inputs to replay up to the VBlank of a loaded save state (state.c). */
+void web_input_load(const char *path);
 #endif

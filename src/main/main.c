@@ -3415,6 +3415,7 @@ int32_t main(void)
 #if defined(DW1_PORT) && !defined(DW1_ABI_AUDIT)
 	/* A save state replaces everything below: go straight to the frame loop. */
 	if (port_state_pending()) {
+		MAIN_STATE = 0;
 		goto port_resume;
 	}
 #endif

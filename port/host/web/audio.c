@@ -1,6 +1,7 @@
 /* Single game-thread producer; the AudioWorklet owns the read cursor. */
 #include "audio.h"
 #include "pace.h"
+#include "state.h"
 #include "../audio_rate.h"
 #include "../../backend/spu.h"
 #include <emscripten.h>
@@ -31,6 +32,7 @@ void web_audio_ramp(int value) { ramp = value; }
 static void produce(const int16_t *pcm, unsigned frames, void *arg)
 {
     (void)arg;
+    if (web_state_replaying()) { previous_delivery = 0; return; }
     _Atomic uint32_t *pause = web_control_address();
     double now = emscripten_get_now();
     if (previous_delivery && !atomic_load(pause) && atomic_load(pause + 4) == previous_pauses) {
@@ -83,7 +85,9 @@ static void produce(const int16_t *pcm, unsigned frames, void *arg)
     previous_pauses = atomic_load(pause + 4);
     previous_delivery = emscripten_get_now();
 }
+/* Also after a load: the SPU state brings the output of the session that saved it. */
+void web_audio_bind(void) { spu_set_output(enabled ? produce : NULL, NULL); }
 void plat_game_init(void)
 {
-    if (enabled) spu_set_output(produce, NULL);
+    web_audio_bind();
 }

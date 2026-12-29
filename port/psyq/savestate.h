@@ -19,8 +19,21 @@ typedef struct {
 } PortStateConfig;
 
 int port_state_prepare(const PortStateConfig *config); /* 0, or -1 with a message on stderr */
+/* Bytes of a state, and the copy itself; only at a safe point. 0 without ranges. */
+size_t port_state_size(void);
+void port_state_put(void *buffer);
+void port_state_get(const void *buffer);
+
 int port_state_pending(void); /* a load is waiting: main skips its start-up */
 void port_state_point(void);  /* the main loop is between two frames */
+
+/* Abandons the frame in progress and starts the game's main again, which finds a load pending (crt.c). Only from
+ * the game thread, outside event handlers. Weak for the libetc tests, which link no runtime. */
+_Noreturn void port_state_restart(void) __attribute__((weak));
+
+/* Optional host hooks: a load waiting in the host, and the safe point. */
+int plat_state_pending(void) __attribute__((weak));
+void plat_state_point(void) __attribute__((weak));
 
 /* Fields of the modules left out of the ranges. */
 void port_crt_state(PortStateVisit visit);

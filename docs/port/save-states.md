@@ -30,7 +30,7 @@ overlay. `web-release` en Chromium y Firefox; nativo con `native-headless-releas
 
 - **Igualdad:** guardar no altera la corrida. Al cargar, el digest final es el de la corrida sin interrupción: en la
   sesión larga desde el VBlank 100.000, en los arranques de Escena que pasan por el bucle principal (12 de 13, `scene_starts` lo verifica
-  siempre) y en Chromium y Firefox.
+  siempre y falla si falta el estado) y en Chromium y Firefox.
 - **Asyncify** se midió instrumentando el `.wasm` real (`wasm-opt --asyncify`) y corriéndolo, sin escribir el
   desenrollado: con un costo permanente en tamaño y ritmo solo evitaría la espera al cargar en combate. Además habría que comprobar
   que convive con las excepciones de WASM que usa el port.
@@ -57,3 +57,16 @@ unos 18 s, y un torneo de 90 s, en unos 27 s. Antes de la primera copia no hay e
 dw1 --state-ranges dw1.ranges --save-state FILE --save-state-vblank K ...
 dw1 --state-ranges dw1.ranges --load-state FILE ...
 ```
+
+## Uso en la web (historia 9.4)
+
+- El hilo del Juego copia su estado cada 300 VBlanks (5 s) en el punto seguro, en dos buffers alternados
+  (`port/host/web/state.c`). La Shell guarda en IndexedDB la última copia más los inputs grabados hasta ese momento.
+- Al cerrar la página no hay tiempo para escribir 5 MB: se actualiza solo el registro, con los inputs desde la copia ya
+  guardada.
+- El primer autosave de una partida nueva pasa el anterior a «partida anterior», para no perderlo.
+- Para cargar con el Juego en marcha, `VSync` (o `PadRead`, en la pausa del Juego) abandona el frame con `longjmp` y vuelve a entrar en `main`, que salta al
+  bucle principal. Mientras se recupera el combate no hay ritmo, sonido ni input en vivo.
+- `web_state` (clase B) guarda en el mapa y en un combate de torneo, carga dentro de la partida, recarga la página,
+  continúa y exige el digest nativo de la corrida sin interrupción; en vivo, exige que cuatro guardados en 20 s no
+  agreguen resincronizaciones ni underruns.

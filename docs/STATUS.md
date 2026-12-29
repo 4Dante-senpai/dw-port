@@ -30,7 +30,9 @@
   arrancar cerca de cada escena y la juega. Las 16 Escenas corren en nativo y en web (16 de 16); los 13 arranques dan
   el mismo digest en release, ASan, Chromium y Firefox, sin aliasing (AD-6). Aparecieron trece fallos del juego que en
   PS1 no se notan y en el port lo cerraban o lo trababan (triage 28 a 40), ya corregidos y en testing.
-- Épica 9: 9.1 (escala entera y pantalla completa) y 9.2 (×2 y avance rápido) hechas. Sigue 9.3 (spike de save states).
+- Épica 9: 9.1 (escala entera y pantalla completa) y 9.2 (×2 y avance rápido) hechas. 9.3 y 9.4 hechas: save states y
+  autosave por copia de memoria, sin Asyncify (`docs/port/save-states.md`), con el mismo digest que nativo en Chromium y
+  Firefox. Falta la retrospectiva de la épica.
 - Falta de la Épica 6: 6.7 (partida completa grabada), 6.8 (pipeline completo verde) y el cierre de 6.10.
 - Pruebas por capas: `tools/port/quick.sh` para lo que toca un cambio; los pipelines largos con disco corren
   solo programados o con `DW1_FULL=1`, y `DW1_FOCUS` corre tests puntuales (`docs/port/testing-env.md`).

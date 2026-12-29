@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <errno.h>
 #include "../plat.h"
+#include "state.h"
 #include "../../psyq/clock.h"
 #include "../../psyq/crt.h"
 #include "../../psyq/playtest.h"
@@ -28,7 +29,7 @@ static size_t event_count, next_event;
 static int replay, replay_absolute;
 void web_input_replay_absolute(void) { replay_absolute = 1; }
 static uint16_t replay_mask;
-int web_input_replay(const char *path)
+static int read_events(const char *path)
 {
     FILE *file = fopen(path, "r");
     if (!file) return -1;
@@ -50,17 +51,30 @@ int web_input_replay(const char *path)
     }
     failed |= ferror(file) != 0;
     failed |= fclose(file) != 0;
-    replay = !failed;
     return failed ? -1 : 0;
+}
+int web_input_replay(const char *path)
+{
+    replay = !read_events(path);
+    return replay ? 0 : -1;
+}
+/* The inputs of a loaded state. A replay goes on with its own file, from the start: the next VBlank catches up. */
+void web_input_load(const char *path)
+{
+    next_event = 0; replay_mask = 0;
+    if (replay) return;
+    event_count = 0;
+    if (read_events(path)) { fprintf(stderr, "savestate: cannot read its inputs\n"); exit(1); }
 }
 void plat_input_vblank(void)
 {
     if (!(replay && replay_absolute) && !port_playtest_started()) return;
-    if (replay) {
+    if (replay || web_state_replaying()) {
         uint32_t now = replay_absolute ? clock_vblanks() : port_playtest_vblank();
         while (next_event < event_count && events[next_event].vblank <= now)
             replay_mask = events[next_event++].mask;
         port_pad_latch(replay_mask);
+        web_state_vblank();
         return;
     }
     /* Scene captures take no live input, as in native-headless. */
@@ -69,6 +83,7 @@ void plat_input_vblank(void)
     /* A VBlank whose poll PsyQ skipped keeps the previous packet: that sample was not consumed. */
     int applies = port_pad_latch_applies();
     port_pad_latch((uint16_t)atomic_load(&block[MASK]));
+    web_state_vblank();
     if (!applies) return;
     atomic_store(&block[PAD_VALUE], port_pad_value());
     atomic_store(&block[LATCHED_VBLANK], clock_vblanks());

@@ -181,6 +181,8 @@ def start(build, output, base, name):
         # `vs` never reaches the frame loop where states are taken: its second run is a plain one.
         state = output / f"{name}-a/state"
         for run in ("a", "b"):
+            if run == "b" and name != "vs" and not state.exists():
+                return f"{name}: no safe point for a save state after VBlank {vblanks * 6 // 10}"
             options = ("--save-state", "state", "--save-state-vblank", str(vblanks * 6 // 10)) if run == "a" else \
                 ("--load-state", str(state)) if state.exists() else ()
             if run == "b":

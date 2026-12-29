@@ -60,10 +60,10 @@ callback	src/main/item.c	1951	2	(ItemFunction)handleBuffDisks,	EMULATE_FUNCTION_
 callback	src/main/item.c	1952	2	(ItemFunction)handleBuffDisks,	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
 callback	src/main/item.c	1953	2	(ItemFunction)handleBuffDisks,	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
 callback	src/main/item.c	1954	2	(ItemFunction)handleBuffDisks,	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
-callback	src/main/main.c	3650	28	(RenderFunction)renderPressStartToContinue);	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
-callback	src/main/main.c	3747	23	(TickFunction)tickMainMenu, (RenderFunction)renderMainMenu);	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
-callback	src/main/main.c	3747	51	(RenderFunction)renderMainMenu);	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
-callback	src/main/main.c	3748	28	(RenderFunction)renderMainMenuBackground);	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
+callback	src/main/main.c	3651	28	(RenderFunction)renderPressStartToContinue);	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
+callback	src/main/main.c	3748	23	(TickFunction)tickMainMenu, (RenderFunction)renderMainMenu);	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
+callback	src/main/main.c	3748	51	(RenderFunction)renderMainMenu);	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
+callback	src/main/main.c	3749	28	(RenderFunction)renderMainMenuBackground);	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
 callback	src/main/main_menu.c	4197	30	(RenderFunction)renderMainMenuBackground);	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
 callback	src/main/main_menu.c	4198	25	(TickFunction)tickMainMenu,	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
 callback	src/main/main_menu.c	4199	7	(RenderFunction)renderMainMenu);	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
@@ -387,14 +387,14 @@ non-prototype	src/main/item.c	2326	17	(ENTITY_TABLE[1], 0x2c);	C default argumen
 non-prototype	src/main/item.c	2460	14	(0x195, itemId);	DW1_PORT direct ABI correction
 non-prototype	src/main/item.c	2680	15	(0x194, 0);	DW1_PORT direct ABI correction
 non-prototype	src/main/item.c	3066	13	(buf, 0, 0x78);	C default argument promotions; direct ABI checked by wasm-ld
-non-prototype	src/main/main.c	3732	14	(0xfa3, 0);	DW1_PORT direct ABI correction
-non-prototype	src/main/main.c	3770	16	(0x1388, 0);	DW1_PORT direct ABI correction
-non-prototype	src/main/main.c	3774	14	(0xfa3, 0);	DW1_PORT direct ABI correction
-non-prototype	src/main/main.c	3876	16	(ENTITY_TABLE[0], 0);	C default argument promotions; direct ABI checked by wasm-ld
-non-prototype	src/main/main.c	3877	16	(ENTITY_TABLE[1], 0);	C default argument promotions; direct ABI checked by wasm-ld
-non-prototype	src/main/main.c	3911	18	(ENTITY_TABLE[0], 0);	C default argument promotions; direct ABI checked by wasm-ld
-non-prototype	src/main/main.c	3912	18	(ENTITY_TABLE[1], 0);	C default argument promotions; direct ABI checked by wasm-ld
-non-prototype	src/main/main.c	4297	16	(ENTITY_TABLE[0], 6);	C default argument promotions; direct ABI checked by wasm-ld
+non-prototype	src/main/main.c	3733	14	(0xfa3, 0);	DW1_PORT direct ABI correction
+non-prototype	src/main/main.c	3771	16	(0x1388, 0);	DW1_PORT direct ABI correction
+non-prototype	src/main/main.c	3775	14	(0xfa3, 0);	DW1_PORT direct ABI correction
+non-prototype	src/main/main.c	3877	16	(ENTITY_TABLE[0], 0);	C default argument promotions; direct ABI checked by wasm-ld
+non-prototype	src/main/main.c	3878	16	(ENTITY_TABLE[1], 0);	C default argument promotions; direct ABI checked by wasm-ld
+non-prototype	src/main/main.c	3912	18	(ENTITY_TABLE[0], 0);	C default argument promotions; direct ABI checked by wasm-ld
+non-prototype	src/main/main.c	3913	18	(ENTITY_TABLE[1], 0);	C default argument promotions; direct ABI checked by wasm-ld
+non-prototype	src/main/main.c	4298	16	(ENTITY_TABLE[0], 6);	C default argument promotions; direct ABI checked by wasm-ld
 non-prototype	src/main/main_menu.c	2890	13	(TITLE_MENU_ITEMS[0], 0, 0);	C default argument promotions; direct ABI checked by wasm-ld
 non-prototype	src/main/main_menu.c	2891	13	(TITLE_MENU_ITEMS[1], 0, 0xC);	C default argument promotions; direct ABI checked by wasm-ld
 non-prototype	src/main/main_menu.c	2893	13	(TITLE_MENU_ITEMS[2], 0, 0x18);	C default argument promotions; direct ABI checked by wasm-ld

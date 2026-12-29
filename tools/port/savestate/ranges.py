@@ -1,14 +1,15 @@
 """Memory a save state copies: the writable data of the game, the PsyQ libraries and the backends (story 9.3).
 
-usage: ranges.py LINK_MAP PROGRAM OUTPUT
+usage: ranges.py LINK_MAP PROGRAM OUTPUT [LOADER_JS]
 
 Writes "build SHA256" of the program, so a state never loads in another build, and one "ADDRESS SIZE" line (hex) per
-merged range.
+merged range. The web Shell gets the same text from the first line of the loader, as globalThis.dw1State.
 
 Left out: host objects, the runtime (its few fields go through port_state_visit), the C library, and the
 objects whose data points to the heap or to an open file.
 """
-import hashlib, re, sys
+import hashlib, json, re, sys
+from pathlib import Path
 
 # Pack handle, boot copies of the overlays, trace FILE, and the Memory cards (they belong to the host).
 LEFT_OUT = ('cdrom.c', 'overlay.c', 'stub.c', 'card_image.c')
@@ -46,8 +47,12 @@ if __name__ == '__main__':
     result = ranges(open(sys.argv[1]))
     if not result:
         sys.exit('ranges: no game data in the map')
-    with open(sys.argv[2], 'rb') as program, open(sys.argv[3], 'w') as out:
-        out.write(f"build {hashlib.file_digest(program, 'sha256').hexdigest()}\n")
-        for start, size in result:
-            out.write(f'{start:x} {size:x}\n')
+    with open(sys.argv[2], 'rb') as program:
+        build = hashlib.file_digest(program, 'sha256').hexdigest()
+    text = f'build {build}\n' + ''.join(f'{start:x} {size:x}\n' for start, size in result)
+    Path(sys.argv[3]).write_text(text)
+    if len(sys.argv) > 4:
+        loader = Path(sys.argv[4])
+        script = re.sub(r'\AglobalThis\.dw1State = .*\n', '', loader.read_text())
+        loader.write_text(f'globalThis.dw1State = {json.dumps(text)};\n{script}')
     print(f'ranges: {len(result)} ranges, {sum(s for _, s in result)} bytes')

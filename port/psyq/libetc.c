@@ -3,6 +3,7 @@
 #include <stddef.h>
 
 #include "clock.h"
+#include "savestate.h"
 #include "crt.h"
 #include "port.h"
 #include "psyq.h"
@@ -88,6 +89,8 @@ unsigned long PadRead(int id)
 	clock_psyq_entry();
 	(void)id;
 	pad_polled = 1;
+	/* The game's own pause polls the pad without VSync: a load must not wait for Start. */
+	if (plat_state_pending && plat_state_pending() && !clock_in_handler()) port_state_restart();
 	if (port_scene_movie_timing) port_scene_movie_timing("PadRead", ~pad_buf);
 	return ~pad_buf;
 }

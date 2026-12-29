@@ -47,6 +47,9 @@ Prueba: `web_session` (clase B, Chromium y Firefox; `DW1_SESSION_DIR` activa `PU
 Las sesiones en vivo de la web usan `--digest-sparse` desde la Historia 9.2: hashear cada pantalla no dejaba tiempo para
 ×2 en máquinas lentas. `meta.json` lo registra en `digest_sparse` y `session.py replay` usa el mismo modo.
 
+Una sesión que cargó un save state trae en `continued` el VBlank de la copia. Sus inputs siguen siendo los de la partida
+desde el arranque, pero las Memory cards subidas son las del día: si el Juego guardó en el medio, el replay puede diferir.
+
 ## Bot y comparación entre builds
 
 ```sh

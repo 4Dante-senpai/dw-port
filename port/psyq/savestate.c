@@ -42,7 +42,7 @@ static void visit_all(PortStateVisit visit)
 int port_state_prepare(const PortStateConfig *value)
 {
 	config = *value;
-	if (!config.save && !config.load) return 0;
+	if (!config.ranges && !config.save && !config.load) return 0;
 	FILE *list = config.ranges ? fopen(config.ranges, "r") : NULL;
 	unsigned long at, size;
 	if (!list || fscanf(list, "build %64s", build) != 1) {
@@ -60,9 +60,25 @@ int port_state_prepare(const PortStateConfig *value)
 	return 0;
 }
 
-static void run(const char *path, PortStateVisit visit)
+size_t port_state_size(void) { return state_size; }
+
+void port_state_put(void *buffer)
 {
-	int load = visit == get, ok;
+	cursor = buffer;
+	visit_all(put);
+}
+
+void port_state_get(const void *buffer)
+{
+	cursor = (char *)buffer;
+	visit_all(get);
+	clock_adopt_thread();
+	port_overlay_alias_drop();
+}
+
+static void run(const char *path, int load)
+{
+	int ok;
 	char stamp[BUILD_SIZE] = "", *buffer = malloc(state_size);
 	FILE *file = fopen(path, load ? "rb" : "wb");
 	ok = file && buffer;
@@ -70,14 +86,8 @@ static void run(const char *path, PortStateVisit visit)
 		ok = fread(stamp, 1, sizeof(stamp), file) == sizeof(stamp) && !memcmp(stamp, build, sizeof(stamp)) &&
 		     fread(buffer, 1, state_size, file) == state_size && fgetc(file) == EOF;
 	}
-	if (ok) {
-		cursor = buffer;
-		visit_all(visit);
-	}
-	if (ok && load) {
-		clock_adopt_thread();
-		port_overlay_alias_drop();
-	}
+	if (ok && load) port_state_get(buffer);
+	if (ok && !load) port_state_put(buffer);
 	if (ok && !load) ok = fwrite(build, 1, sizeof(build), file) == sizeof(build) && fwrite(buffer, 1, state_size, file) == state_size;
 	if (file && fclose(file)) ok = 0;
 	free(buffer);
@@ -89,16 +99,17 @@ static void run(const char *path, PortStateVisit visit)
 	fprintf(stderr, "savestate: %s at VBlank %u\n", load ? "loaded" : "saved", port_playtest_vblank());
 }
 
-int port_state_pending(void) { return config.load != NULL; }
+int port_state_pending(void) { return config.load || (plat_state_pending && plat_state_pending()); }
 
 void port_state_point(void)
 {
 	if (config.load) {
-		run(config.load, get);
+		run(config.load, 1);
 		config.load = NULL;
 	}
 	if (config.save && port_playtest_vblank() >= config.save_vblank) {
-		run(config.save, put);
+		run(config.save, 0);
 		config.save = NULL;
 	}
+	if (plat_state_point) plat_state_point();
 }
