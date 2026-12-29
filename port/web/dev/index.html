@@ -524,7 +524,7 @@ function sessionUpload() {
       finished: Module.finished ?? null, vblank: snapshot?.vblank ?? null, digest: snapshot?.digest ?? null,
       digest_sparse: Module.arguments.includes('--digest-sparse'), continued: Module.continued, errors,
       // Read by tools/port/perf/run_l4.py.
-      performance: {...Module.control?.(), ...Module.frames, ...Module.audioStats?.(), video: portSettings.video, cores: navigator.hardwareConcurrency}}, null, 1),
+      performance: {...Module.control?.(), ...Module.frames, ...Module.audioStats?.(), keys: Module.keys, video: portSettings.video, cores: navigator.hardwareConcurrency}}, null, 1),
       'log.txt': status.textContent};
     // meta.json goes last, so the server never holds a meta newer than the inputs it describes.
     const first = {};
@@ -974,6 +974,8 @@ function inputControls() {
   }
   Module.input = () => ({mask: Atomics.load(words, 0), seq: Atomics.load(words, 1),
     latchedSeq: Atomics.load(words, 2), latchedVblank: Atomics.load(words, 3) >>> 0, padValue: Atomics.load(words, 4) >>> 0});
+  // For the session: releases the browser never sent, or that waited for the main thread (triage row 46).
+  Module.keys = {lost_releases: 0, late_releases: 0, max_release_ms: 0};
   // Browser shortcuts, focused Shell controls (Enter on Pausa) and a finished run keep their keys.
   const ignored = e => !(e.code in keys) || e.ctrlKey || e.altKey || e.metaKey ||
     e.target?.closest?.('button,summary,input,select,textarea,a') || Module.finished !== undefined;
@@ -982,14 +984,18 @@ function inputControls() {
     e.preventDefault();
     // A repeat is no new press: the Enter that activated Pausa keeps repeating after the blur.
     if (e.repeat) return;
+    if (held.has(e.code)) Module.keys.lost_releases++;
     held.add(e.code); publish();
-  });
+  }, true);
   addEventListener('keyup', e => {
     // A release always counts, so a key held before a shortcut or focus change does not stick.
     if (!held.has(e.code)) return;
     e.preventDefault();
     held.delete(e.code); publish();
-  });
+    const ms = Math.round(performance.now() - e.timeStamp);
+    Module.keys.max_release_ms = Math.max(Module.keys.max_release_ms, ms);
+    if (ms > 50) Module.keys.late_releases++;
+  }, true);
   // Keys released while unfocused never send keyup.
   addEventListener('blur', () => { held.clear(); publish(); });
   (function frame() { if (Module.finished === undefined) { publish(); requestAnimationFrame(frame); } })();

@@ -204,6 +204,22 @@ test('losing focus releases the keyboard', async ({page}) => {
   await page.keyboard.up('k');
   expect(failures).toEqual([]);
 });
+test('releases that never arrive or arrive late are counted', async ({page}) => {
+  await running(page);
+  await page.keyboard.press('k');
+  expect(await page.evaluate(() => Module.keys.lost_releases)).toBe(0);
+  const keys = await page.evaluate(() => {
+    for (const type of ['keydown', 'keydown', 'keyup']) {
+      const event = new KeyboardEvent(type, {code: 'KeyK'});
+      for (const end = performance.now() + 80; type === 'keyup' && performance.now() < end;);
+      dispatchEvent(event);
+    }
+    return Module.keys;
+  });
+  expect(keys.lost_releases).toBe(1);
+  expect(keys.late_releases).toBeGreaterThanOrEqual(1);
+  expect(keys.max_release_ms).toBeGreaterThanOrEqual(75);
+});
 test('scene captures apply no live input', async ({page}) => {
   const failures = errors(page);
   // A mark the game never reaches keeps the capture active; the run ends at its frame limit.
