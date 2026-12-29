@@ -128,7 +128,7 @@ development_status:
 
   epic-7: in-progress
   7-1-contenedor-nginx-con-coop-coep: done
-  7-2-publicación-privada-en-el-servidor-propio: in-progress
+  7-2-publicación-privada-en-el-servidor-propio: done
   7-3-publicación-pública: backlog
   epic-7-retrospective: optional
 

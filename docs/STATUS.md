@@ -35,7 +35,8 @@
   Firefox. Épica cerrada (`epic-9-retro-2026-12-29.md`). Épica 5 en curso: Renderer WebGL2 idéntico a 1×, resolución
   3D ×1 a ×4 y polígonos sin temblor, y 16:9 en las arenas, elegibles en la Shell (`docs/port/video.md`). 5.6
   espera que el dueño juegue 10 minutos en Chrome y en Firefox en el hardware de referencia (`docs/port/setup.md`).
-- Épica 7: imagen de producción probada en local (7.1); el job `private-deploy` la publica en el puerto 8091 (7.2). La
+- Épica 7: imagen de producción probada en local (7.1); el job `private-deploy` la publica en el puerto 8091
+  (7.2, cerrada con el pipeline 257). La
   publicación pública (7.3) necesita la aprobación del dueño. Épica 8: merge con upstream al día (8.3) y registro de
   funciones no verificadas, vacío (8.4).
 - Falta de la Épica 6: 6.8, el pipeline completo verde (255, en curso), y dos cosas del dueño: confirmar los fixes 24 y 25

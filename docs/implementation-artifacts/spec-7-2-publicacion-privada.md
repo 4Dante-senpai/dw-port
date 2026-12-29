@@ -2,7 +2,7 @@
 title: 'Publicación privada en el servidor propio'
 type: 'feature'
 created: '2026-12-29'
-status: 'in-progress'
+status: 'done'
 route: 'oneshot'
 review_loop_iteration: 1
 context: ['docs/port/setup.md']
