@@ -607,6 +607,18 @@ L4 requiere 10 minutos por navegador y falla ante cualquier underrun o overflow;
 guarda ambos contadores junto con las métricas de ritmo en `long-*.json`. No
 reemplaza la medición final en hardware de referencia (historia 5.6).
 
+### Informe de rendimiento en el hardware de referencia (historia 5.6)
+
+En ese equipo, jugar 10 minutos o más en testing con Chrome y con Firefox, con las opciones de video por defecto y sin
+cerrar la pestaña hasta 30 segundos después. Luego, desde el repositorio:
+
+```sh
+python3 -I -B tools/port/perf/run_l4.py http://<testing>:8090 --machine "i5-8250U, 8 GB"
+```
+
+Escribe `docs/port/perf/l4-<fecha>.md` con la última sesión válida de cada navegador. Sale con 1 si falta un navegador, si
+hay menos de 99 % de frames a tiempo o si hubo un underrun.
+
 ### Memory cards en web (historia 4.8)
 
 La Shell ofrece dos ranuras antes de «Jugar». Importa `.mcd` y `.mcr` crudos de
@@ -770,3 +782,25 @@ completa ante error. Para verificarlas dentro del contenedor:
 DW1_DISC_DIR=/dw/game_rom/extracted ctest --preset native-headless --output-on-failure -R '^sound_tables(_disc)?$'
 DW1_DISC_DIR=/dw/game_rom/extracted ctest --preset web --output-on-failure -R '^(libspu|libsnd|web_data_leak|web_data_leak_contaminated|native_title_audio|web_scene_title_audio|web_audio)$'
 ```
+
+## Merge de `upstream/main` (Historia 8.3)
+
+```sh
+git fetch upstream
+tools/port/upstream/merge_check.sh          # prueba en memoria: conflictos y si están documentados
+git switch -c upstream-merge main && git merge upstream/main
+tools/port/quick.sh trn std vs -- '^(gpu|gte|libgs)$'
+```
+
+`merge_check.sh` falla si un archivo en conflicto no figura en `docs/port/src-changes.md`: es un cambio del port sin
+registrar. `quick.sh` corre L0a (que compara la lista de TUs), el build matching con `make compare` y los arranques.
+
+## Imagen de producción y deploy privado (Historias 7.1 y 7.2)
+
+`tools/port/web/image.sh <directorio>` arma el contexto de `port/web/deploy/Dockerfile`: solo los archivos del programa, con su
+copia Brotli. Sirve HTTP en el puerto 80. El navegador exige HTTPS fuera de `localhost`, así que la publicación necesita un
+proxy con TLS delante, que no debe quitar los headers COOP, COEP ni CSP. La CSP prohíbe cualquier pedido a otro origen.
+
+En `main`, el job `private-deploy` publica la imagen en el registry, la corre por digest en el puerto 8091 del host de testing
+y juega la suite `deploy` contra ella: Pack desde el disco, título y Memory card. Si falla, vuelve a la imagen anterior;
+a mano, `tools/port/web/deploy.sh --rollback`. Esta imagen no sirve el Pack ni recibe sesiones.

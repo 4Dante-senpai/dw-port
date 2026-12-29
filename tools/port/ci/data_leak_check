@@ -5,9 +5,10 @@ from pathlib import Path
 import subprocess
 import sys
 
-if len(sys.argv) != 3:
-    sys.exit('usage: data_leak_check <web-build> <repo>')
-build, root = (Path(p).resolve() for p in sys.argv[1:])
+if len(sys.argv) not in (3, 4):
+    sys.exit('usage: data_leak_check <web-build> <repo> [files served by an image, instead of the program files of the build]')
+build, root = (Path(p).resolve() for p in sys.argv[1:3])
+served = Path(sys.argv[3]).resolve() if len(sys.argv) == 4 else None
 pack = build / 'us.pack'
 if not os.environ.get('DW1_DISC_DIR') or not pack.is_file():
     print('data_leak_check: DW1_DISC_DIR or us.pack missing; skipped')
@@ -32,8 +33,11 @@ try:
     deploy = [build / name for name in (
         'dw1.html', 'dw1.js', 'io_worker.js', 'audio_worklet.js', 'sw.js',
         'dw1_pack.js', 'dw1_pack.wasm', 'us.tsv')]
+    if served:
+        # Without the .br copies: the image check decodes them. dw1.wasm needs the map, in its own scope.
+        deploy = [p for p in served.rglob('*') if p.is_file() and p.suffix != '.br' and p.name != 'dw1.wasm']
     failed = False
-    for name, exceptions, artifacts in [('wasm', game, [build / 'dw1.wasm']),
+    for name, exceptions, artifacts in [('wasm', game, [(served or build) / 'dw1.wasm']),
                                          ('deploy', [], deploy), ('port', [], port), ('tree', source, tree)]:
         print(f'scope={name} exceptions={len(exceptions)} artifacts={len(artifacts)}', flush=True)
         options = ['--wasm-map', str(build / 'dw1.map')] if name == 'wasm' else []
