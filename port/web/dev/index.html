@@ -716,7 +716,7 @@ async function requestPersistence() {
   const warning = document.querySelector('#storage-warning');
   try {
     if (!await navigator.storage.persist()) warning.textContent =
-      'Almacenamiento persistente denegado: el navegador puede borrar los datos. Conviene exportar la Memory card para conservar la partida.';
+      'Almacenamiento persistente denegado: el navegador puede borrar los datos, sobre todo en una ventana privada. Conviene exportar la Memory card para conservar la partida.';
   } catch (error) { warning.textContent = 'No se pudo solicitar almacenamiento persistente: ' + error.message +
       '. Conviene exportar la Memory card para conservar la partida.'; }
 }

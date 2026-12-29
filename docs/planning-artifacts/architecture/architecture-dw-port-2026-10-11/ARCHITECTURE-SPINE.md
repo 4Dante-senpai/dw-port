@@ -313,6 +313,7 @@ le pasa los datos y saca sus resultados (frames, muestras) hacia el Host.
   - Los bytes del disco que reproduce el C de `src/` e `include/` se compilan tal cual en el `.wasm`. No hay paso de borrado ni de restauración.
   - Ningún otro byte del disco entra al repo ni al deploy: nada en `port/` ni `tools/port/`, ningún `.incbin`/`INCLUDE_BIN` de archivos del disco, ningún archivo web fuera del `.wasm`. Lo que el juego lee del disco en runtime sale del Pack (AD-11, AD-12).
   - **Check NFR-4** (`tools/port/ci/data_leak_check`, clase B). Con V(x) = conjunto de ventanas de 64 bytes de x: V(artefacto del deploy) ∩ V(disco) ⊆ V(objetos compilados de `src/`). Los objetos de `port/` dan intersección vacía con V(disco). El mismo check corre sobre el árbol del repo, con V(`src/` + `include/`) como excepción.
+    - Predicado que se aplica (Historia 4.10, aprobado por el dueño): se compara contra el Pack; las ventanas con menos de 5 valores de byte distintos se omiten; la cobertura desde los objetos de `src/` se marca por fragmentos de 16 bytes; los bytes del `.wasm` se atribuyen por el mapa del linker.
 
 ## Consistency Conventions
 
