@@ -942,17 +942,20 @@ para terminar la partida.
 **Then** cumplen el criterio de jugabilidad de esta épica hasta los créditos
 **And** cero eventos de aliasing o lista justificada
 
-### Story 6.7: Partida grabada completa
+### Story 6.7: Partida completa por tramos
 
 Como dueño del proyecto,
-quiero reproducir una partida completa grabada en el port,
-para probar que el Juego se puede terminar y que la lógica es determinista de principio a fin (FR-5).
+quiero reproducir tramos automáticos que cubran el Juego desde New Game hasta los créditos,
+para probar que cada parte se puede jugar y que la lógica es determinista (FR-5).
+
+**Enmienda del dueño, 2026-12-29:** reemplaza la partida continua grabada, que nadie va a jugar hasta el final. No prueba
+una partida seguida de principio a fin.
 
 **Criterios de aceptación:**
 
-**Given** una secuencia de inputs por VBlank de una partida completa, grabada con el grabador de la Historia 6.9 y guardada fuera del repo (en el repo solo su hash); puede ser una cadena de tramos que arrancan de Memory cards sucesivas
-**When** se reproduce en `native-headless` y en `native-asan`
-**Then** la corrida llega a los créditos sin fallos y dos corridas dan el mismo hash de estado en cada punto de control
+**Given** los arranques de `tools/port/scenes/starts.py`, que juntos cargan todos los overlays del Juego y llegan a los créditos
+**When** corren en `native-headless-release` y en `native-asan`
+**Then** cada uno termina sin fallos, y sus dos corridas dan el digest fijado en `starts.digests`; la segunda continúa desde un save state (salvo `vs`, que no tiene un punto seguro)
 **And** si el determinismo falla, la historia documenta la primera divergencia (VBlank, variable, causa) en `docs/port/determinism.md` y sigue abierta
 
 ### Story 6.8: Regresión completa en CI

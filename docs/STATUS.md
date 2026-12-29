@@ -42,8 +42,9 @@
   (7.2, cerrada con el pipeline 257). La
   publicación pública (7.3) necesita la aprobación del dueño. Épica 8: merge con upstream al día (8.3) y registro de
   funciones no verificadas, vacío (8.4).
-- Falta de la Épica 6: 6.8, el pipeline completo verde (255, en curso), y la partida completa grabada (6.7): el dueño no
-  va a jugar hasta el final, así que hay que redefinir el criterio. 6.10 cerrada: el dueño confirmó los fixes 24 y 25.
+- Falta de la Épica 6: 6.8, el pipeline completo verde (255, en curso). 6.7 cerrada con tramos automáticos que cubren
+  los 16 overlays hasta los créditos, dos veces cada uno, en optimizado y ASan (enmienda del dueño, 2026-12-29).
+  6.10 cerrada: el dueño confirmó los fixes 24 y 25.
 - Falta de la 8.2: probar un merge request desde un fork. Las `rules` ya excluyen la clase B; la prueba deja un proyecto
   nuevo en GitLab, así que espera el visto bueno del dueño.
 - Pruebas por capas: `tools/port/quick.sh` para lo que toca un cambio; los pipelines largos con disco corren
