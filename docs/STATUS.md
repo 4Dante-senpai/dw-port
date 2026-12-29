@@ -38,6 +38,9 @@
   opciones de video por defecto y en Firefox (`docs/port/setup.md`).
 - Pedidos del dueño del 2026-12-29: el teclado y el gamepad se leen al final de la espera de cada cuadro, no al
   principio, y las cargas entre zonas ya no esperan los tiempos del lector (AD-8). Quedan los fundidos.
+- Correcciones del 2026-12-29: una entrada dañada de la Memory card da error de lectura en vez de colgar la carga; 18
+  prototipos tienen el tipo de retorno de su definición (triage 44, test `return_types`); `web_state` prueba guardar y
+  cargar a ×2. El pipeline 255 (regresión completa con disco) sigue en curso: de él dependen el cierre de la 6.8 y la 8.2.
 - Épica 7: imagen de producción probada en local (7.1); el job `private-deploy` la publica en el puerto 8091
   (7.2, cerrada con el pipeline 257). La
   publicación pública (7.3) necesita la aprobación del dueño. Épica 8: merge con upstream al día (8.3) y registro de
