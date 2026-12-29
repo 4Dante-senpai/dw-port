@@ -29,11 +29,13 @@
 #include <text/fish/fish.h>
 
 #ifdef DW1_PORT
-/* The game also copies to and from MATRIX.t (three longs) cast to VECTOR (four): same three words, without
- * claiming a VECTOR there, which stops UBSan. */
+/* The game also copies to and from MATRIX.t (three longs) cast to VECTOR (four): same three components, without
+ * claiming a VECTOR there, which stops UBSan. Each side keeps its own type: some copies go VECTOR to SVECTOR. */
 #undef copyVector
+#define VECTOR_AXES(v)	((__typeof__((v)->vx) *)(v))
 #define copyVector(v0, v1) \
-	((long *)(v0))[0] = ((long *)(v1))[0], ((long *)(v0))[1] = ((long *)(v1))[1], ((long *)(v0))[2] = ((long *)(v1))[2]
+	(VECTOR_AXES(v0)[0] = VECTOR_AXES(v1)[0], VECTOR_AXES(v0)[1] = VECTOR_AXES(v1)[1], \
+	 VECTOR_AXES(v0)[2] = VECTOR_AXES(v1)[2])
 #endif
 
 #define FISH_SCRATCH		((FishScratch *)getScratchAddr(0))

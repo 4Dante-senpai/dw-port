@@ -4668,7 +4668,11 @@ int32_t tickMenuInput(MenuCursor *cursor, int32_t which)
 	int32_t hi;
 
 	lo = CHANGED_INPUT & 0xFFFF;
+#ifdef DW1_PORT
+	hi = lo; /* one controller: it also answers for player 2 of the VS mode */
+#else
 	hi = (uint32_t)(CHANGED_INPUT & 0xFFFF0000) >> 0x10;
+#endif
 	input = 0;
 	if (which & 1) {
 		input |= lo;
@@ -4869,7 +4873,11 @@ int32_t tickSelectSlotInput(MenuCursor *cursor, int32_t which)
 	int32_t hi;
 
 	lo = CHANGED_INPUT & 0xFFFF;
+#ifdef DW1_PORT
+	hi = lo; /* one controller: it also answers for player 2 of the VS mode */
+#else
 	hi = (uint32_t)(CHANGED_INPUT & 0xFFFF0000) >> 0x10;
+#endif
 	input = 0;
 	if (which & 1) {
 		input |= lo;

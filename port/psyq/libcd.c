@@ -201,6 +201,51 @@ static uint32_t ps1_address(const void *p)
 	return off < PS1_RAM_SIZE ? 0x80000000u | (uint32_t)off : 0; /* 0: not in PS1 RAM */
 }
 
+/* AD-6 aliasing: the port keeps overlay data in its own sections, so nothing may write to the .data of a loaded
+ * overlay through the PS1 arena. With DW1_ALIAS_CHECK every VBlank compares those bytes with the ones loaded.
+ * Offsets in the REL.BIN of the .data segments (config/us/<ovl>.yaml; the .bss is in the file too). */
+static const struct { uint32_t start, end; } ovl_data[PORT_OVERLAY_COUNT] = {
+	[1] = {0x202CC, 0x2349C}, [2] = {0x26ED4, 0x2D3E8}, [3] = {0xA1F4, 0xD96C}, [4] = {0x3EFC, 0x9008},
+	[5] = {0x7380, 0x101EC}, [6] = {0x1CF48, 0x20788}, [7] = {0x94C, 0x73428}, [8] = {0x1A80, 0xB6EC},
+	[9] = {0x48D4, 0x78AC}, [10] = {0x6850, 0x6BD4}, [12] = {0x14E8, 0x14F8}, [13] = {0x5220, 0x54C0},
+	[14] = {0x1748, 0x2960}, [15] = {0xD98, 0x1534}, [16] = {0x16DC, 0x2054}
+};
+static struct { const uint8_t *at; uint8_t *copy; uint32_t size; } alias_watch[PORT_OVERLAY_COUNT];
+
+/* A CD read over an overlay reuses its memory, as on the console: that overlay is gone, not aliased. */
+static void alias_reused(void)
+{
+	const uint8_t *end = rd.buf + rd.count * rd.size;
+	for (int i = 1; i < PORT_OVERLAY_COUNT; i++)
+		if (alias_watch[i].at && alias_watch[i].at < end && rd.buf < alias_watch[i].at + alias_watch[i].size)
+			alias_watch[i].at = NULL;
+}
+
+static void alias_loaded(int lib)
+{
+	if (!getenv("DW1_ALIAS_CHECK"))
+		return;
+	uint32_t size = ovl_data[lib].end - ovl_data[lib].start;
+	if (!size || !(alias_watch[lib].copy = realloc(alias_watch[lib].copy, size)))
+		return;
+	alias_watch[lib].size = size;
+	alias_watch[lib].at = rd.buf + ovl_data[lib].start;
+	memcpy(alias_watch[lib].copy, alias_watch[lib].at, size);
+}
+
+void port_overlay_alias_tick(void)
+{
+	for (int i = 1; i < PORT_OVERLAY_COUNT; i++) {
+		const uint8_t *at = alias_watch[i].at;
+		if (!at || !memcmp(at, alias_watch[i].copy, alias_watch[i].size))
+			continue;
+		uint32_t n = 0;
+		while (at[n] == alias_watch[i].copy[n]) n++;
+		fprintf(stderr, "aliasing: overlay %d, REL.BIN offset 0x%x, VBlank %u\n", i, ovl_data[i].start + n, clock_vblanks());
+		alias_watch[i].at = NULL; /* once per load */
+	}
+}
+
 /* A read that starts at the LBA of an overlay file and covers it is the load of that overlay:
  * restore its data (AD-6) once and trace where its bytes landed. */
 static void overlay_check(void)
@@ -226,6 +271,7 @@ static void overlay_check(void)
 	for (int i = 0; i < 32; i++)
 		snprintf(hex + i * 2, 3, "%02x", sha[i]);
 	port_trace("overlay %d %s dest=0x%08x sha256=%s", lib, e->path, ps1_address(rd.buf), hex);
+	alias_loaded(lib);
 	if (port_overlay_done)
 		port_overlay_done();
 }
@@ -445,6 +491,7 @@ int CdRead(int sectors, unsigned long *buf, int mode)
 	rd.aborted = 0;
 	rd.size = size;
 	rd.sector_cycles = (mode & CdlModeSpeed) ? CLOCK_CD_SECTOR_2X_CYCLES : CLOCK_CD_SECTOR_1X_CYCLES;
+	alias_reused();
 	rd.retry_deadline = clock_vblank_cycle(clock_vblanks() + CLOCK_CD_READ_RETRY_VBLANKS);
 	schedule_read_start();
     clock_advance_cost(CLOCK_CD_READ_RETURN_CPU_CYCLES, CLOCK_COST_CPU);

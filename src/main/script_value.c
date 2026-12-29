@@ -79,6 +79,12 @@ int32_t getSpeakerName(speakerId, buf)
 
 	if (speakerId < 0xc8) {
 		speakerId = scriptIdToEntityId(speakerId);
+#ifdef DW1_PORT
+		if (speakerId == 0xff) {
+			*buf = 0; /* not on the map: the PS1 reads past ENTITY_TABLE */
+			return 0;
+		}
+#endif
 		speakerId = ENTITY_TABLE[speakerId]->type;
 		goto digimon;
 	}

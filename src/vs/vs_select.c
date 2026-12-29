@@ -277,6 +277,9 @@ void VS__loadTextures(void)
 	int32_t j;
 
 #if VERSION_EQUAL_OR_NEWER(JP_TRIAL)
+#ifdef DW1_PORT
+	if (ENTITY_TABLE[0]) /* from the title menu there is no tamer yet; the PS1 writes to low RAM */
+#endif
 	ENTITY_TABLE[0]->isOnScreen = 0;
 #endif
 	loadTIMFile(VS__PATH_ETCDAT_SYSTEM_W_TIM, GENERAL_BUFFER);
@@ -497,8 +500,16 @@ void VS__tickSelectDigimonPlayer(id)
 	if (id == 1) {
 		input = POLLED_INPUT;
 		previous = POLLED_INPUT_PREVIOUS;
+#ifdef DW1_PORT
+		/* One controller: once player 1 is ready it picks the opponent's team, which then fights on its own. */
+		if (VS__SELECT_DIGIMON_DATA[0].selectionState != 2) {
+			POLLED_INPUT = 0;
+			POLLED_INPUT_PREVIOUS = 0;
+		}
+#else
 		POLLED_INPUT = (POLLED_INPUT >> 16) & 0xffff;
 		POLLED_INPUT_PREVIOUS = (POLLED_INPUT_PREVIOUS >> 16) & 0xffff;
+#endif
 	}
 
 	state = &VS__SELECT_DIGIMON_DATA[id];

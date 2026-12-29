@@ -314,7 +314,11 @@ static void ENDI_releaseParticles(int32_t index)
 
 	ENDI_DATA.base.vx = baseMatrix.t[1];
 	ENDI_DATA.base.vy = baseMatrix.t[2];
+#ifdef DW1_PORT
+	ENDI_DATA.base.vz = 0; /* t[3] is past the matrix; base is subtracted here and added back, so its value cancels */
+#else
 	ENDI_DATA.base.vz = baseMatrix.t[3];
+#endif
 
 	for (i = 0; i < NUM_ENDI_PARTICLES; ++i) {
 		p = &ENDI_PARTICLES[i];

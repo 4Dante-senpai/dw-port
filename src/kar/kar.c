@@ -2039,6 +2039,9 @@ int8_t KAR_tickYesNoPrompt(void)
 	startPos = MAIN_D_80134A18;
 	strs = MAIN_D_80134A20;
 	while (MAIN_D_80135250 < 2) {
+#ifdef DW1_PORT
+		if (strs.text[MAIN_D_80135250]) /* USA: one string holds both lines and the second is NULL */
+#endif
 		drawString(strs.text[MAIN_D_80135250], 0, (MAIN_D_80135250 * 13) + 0xdd);
 		MAIN_D_80135250++;
 		break;

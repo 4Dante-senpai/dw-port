@@ -176,9 +176,18 @@ void renderEntityText(instanceId)
 			break;
 		}
 		/* Each number waits for the one before it to rise a bit. */
+#ifdef DW1_PORT
+		/* The one before it may have just ended (0xFF): the PS1 then reads entry 255, inside
+		 * GENERAL_MESH_BUFFER. Always wait one frame there instead. */
+		if (i != 0 && (slot->activeList[i - 1] == 0xFF ||
+			       slot->entries[slot->activeList[i - 1]].frameId < 11)) {
+			break;
+		}
+#else
 		if (i != 0 && slot->entries[slot->activeList[i - 1]].frameId < 11) {
 			break;
 		}
+#endif
 		if (*frame < 21) {
 			entry->y += ENTITY_TEXT_Y_OFFSETS[*frame];
 		}

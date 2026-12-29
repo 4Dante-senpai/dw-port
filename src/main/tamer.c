@@ -1125,6 +1125,11 @@ int32_t tickLookAtEntity(uint8_t scriptId1, uint8_t scriptId2)
 
 	result = 0;
 #ifdef DW1_PORT
+	uint8_t turning = scriptId1; /* the lookup overwrites it */
+
+	if (getEntityFromScriptId(&turning) == NULL) {
+		return 1; /* nobody to turn; entityId was never set */
+	}
 	switch (*hasRotationData(entityId)) {
 #else
 	switch (HAS_ROTATION_DATA[entityId]) {
@@ -1132,6 +1137,9 @@ int32_t tickLookAtEntity(uint8_t scriptId1, uint8_t scriptId2)
 	case 0:
 		target = getEntityFromScriptId(&scriptId2);
 #ifdef DW1_PORT
+		if (target == NULL) {
+			return 1; /* nobody to look at */
+		}
 		setRotationData(entityId, &target->posData->location);
 		*hasRotationData(entityId) = 1;
 #else
@@ -1329,6 +1337,9 @@ Entity *getEntityFromScriptId(uint8_t *scriptId)
 			return ENTITY_TABLE[i + 2];
 		}
 	}
+#ifdef DW1_PORT
+	return NULL; /* not on the map: the original returns a leftover register */
+#endif
 }
 
 void worldPosToScreenPos2(int16_t *x, int16_t *y, int16_t *z)

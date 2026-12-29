@@ -278,7 +278,11 @@ static void *overworld_sbss_order[] = {
 };
 
 int32_t MAP_OBJECT_MOVE_TO_DATA[10];
+#ifdef DW1_PORT
+LocalMapObject LOCAL_MAP_OBJECTS[256]; /* map 160 loads more than 180 and overruns the original */
+#else
 LocalMapObject LOCAL_MAP_OBJECTS[180];
+#endif
 int16_t NINJAMON_EFFECT_X[41];
 int16_t NINJAMON_EFFECT_Y[41];
 int8_t NINJAMON_EFFECT_X_OFFSET[41];
@@ -457,6 +461,10 @@ void calcMapObjectOrder(LocalMapObjectInstance *instances)
 		if (depth >= 0x1000) {
 			depth = 0xff6;
 		}
+#ifdef DW1_PORT
+		/* An object without sprites (map 33) leaves val at -1 or -2. */
+		if (val >= 0)
+#endif
 		if (LOCAL_MAP_OBJECTS[val].someY == 0x2710) {
 			depth = 0xffe;
 		}
@@ -896,10 +904,17 @@ int32_t tickMoveObjectTo(uint8_t objectIndex, uint8_t moveIndex,
                          int8_t steps, int16_t targetX, int16_t targetY)
 {
 	if (MAP_OBJECT_MOVE_TO_DATA[moveIndex] == 0) {
+#ifdef DW1_PORT
+		MOVE_OBJECT_DELTA_X[moveIndex] =
+			PS1_DIV(targetX - MAP_TILE_DATA.objects[objectIndex].x, steps);
+		MOVE_OBJECT_DELTA_Y[moveIndex] =
+			PS1_DIV(targetY - MAP_TILE_DATA.objects[objectIndex].y, steps);
+#else
 		MOVE_OBJECT_DELTA_X[moveIndex] =
 			(targetX - MAP_TILE_DATA.objects[objectIndex].x) / steps;
 		MOVE_OBJECT_DELTA_Y[moveIndex] =
 			(targetY - MAP_TILE_DATA.objects[objectIndex].y) / steps;
+#endif
 		MAP_OBJECT_MOVE_TO_DATA[moveIndex] = 1;
 	}
 

@@ -7,19 +7,19 @@ src/btl/battle_effect.c	while@BTL_renderRingTube	(EFE_TARGET_ENTITY_INDEX < 10)	
 src/btl/battle_effect.c	while@BTL_renderRingTube	(entry->type != type)	1	4679	no aplica: el loop modifica su propia condición
 src/dget/dget.c	while@tournamentCheckFair	((type = *typePtr++) < 0xfe)	1	349	no aplica: el loop modifica su propia condición
 src/dget/dget.c	while@tournamentCheckEligible	((type = *typePtr++) < 0xfe)	1	447	no aplica: el loop modifica su propia condición
-src/fish/fish.c	do@FISH_allocMarker	(p != pool->next)	1	1771	no aplica: el loop modifica su propia condición
-src/fish/fish.c	do@FISH_allocRipple	(p != pool->next)	1	1937	no aplica: el loop modifica su propia condición
-src/fish/fish.c	do@FISH_allocFish	(p != pool->next)	1	2902	no aplica: el loop modifica su propia condición
+src/fish/fish.c	do@FISH_allocMarker	(p != pool->next)	1	1773	no aplica: el loop modifica su propia condición
+src/fish/fish.c	do@FISH_allocRipple	(p != pool->next)	1	1939	no aplica: el loop modifica su propia condición
+src/fish/fish.c	do@FISH_allocFish	(p != pool->next)	1	2904	no aplica: el loop modifica su propia condición
 src/kar/kar.c	while@KAR_renderAimArrow	((out.vx < -0x2ee) || (out.vx >= 0x2ef))	1	1038	no aplica: el loop modifica su propia condición
-src/kar/kar.c	while@KAR_tickScoreTally	(MAIN_D_80135256 >= 0)	1	2201	no aplica: el loop modifica su propia condición
-src/kar/kar.c	while@KAR_tickScoreTally	(MAIN_D_80135256 >= 0)	2	2227	no aplica: el loop modifica su propia condición
-src/kar/kar.c	do@KAR_findClearShotAngle	(0)	1	2565	no aplica: do-while(0) vacío
-src/kar/kar.c	while@KAR_computeThrowPower	(acc < dist)	1	2719	no aplica: el loop modifica su propia condición
+src/kar/kar.c	while@KAR_tickScoreTally	(MAIN_D_80135256 >= 0)	1	2204	no aplica: el loop modifica su propia condición
+src/kar/kar.c	while@KAR_tickScoreTally	(MAIN_D_80135256 >= 0)	2	2230	no aplica: el loop modifica su propia condición
+src/kar/kar.c	do@KAR_findClearShotAngle	(0)	1	2568	no aplica: do-while(0) vacío
+src/kar/kar.c	while@KAR_computeThrowPower	(acc < dist)	1	2722	no aplica: el loop modifica su propia condición
 src/main/effect_common.c	while@processSomeArenaArrays	(lo < hi)	1	640	no aplica: el loop modifica su propia condición
 src/main/entity_text.c	while@addEntityText	(i < 8)	1	111	no aplica: el loop modifica su propia condición
-src/main/entity_text.c	while@removeEntityText	(i < 8)	1	254	no aplica: el loop modifica su propia condición
-src/main/main_menu.c	while@VERSION_IS	(i < n)	1	4967	no aplica: el loop modifica su propia condición
-src/main/main_menu.c	while@VERSION_IS	(i < 0x28)	1	5143	no aplica: el loop modifica su propia condición
+src/main/entity_text.c	while@removeEntityText	(i < 8)	1	263	no aplica: el loop modifica su propia condición
+src/main/main_menu.c	while@VERSION_IS	(i < n)	1	4975	no aplica: el loop modifica su propia condición
+src/main/main_menu.c	while@VERSION_IS	(i < 0x28)	1	5151	no aplica: el loop modifica su propia condición
 src/main/map.c	while@buildMapPath	(*prefix != '\0')	1	4138	no aplica: el loop modifica su propia condición
 src/main/map.c	while@buildMapPath	(*separator != '\0')	1	4149	no aplica: el loop modifica su propia condición
 src/main/map.c	while@buildMapPath	(*name != '\0')	1	4153	no aplica: el loop modifica su propia condición
@@ -30,15 +30,15 @@ src/main/model.c	while@concatStrings	(*src1 != '\0')	1	3309	no aplica: el loop m
 src/main/model.c	while@concatStrings	(*src2 != '\0')	1	3313	no aplica: el loop modifica su propia condición
 src/main/model.c	while@loadMMD	(NPC_MODEL_TAKEN[k] != 0 && k < 5)	1	3393	no aplica: el loop modifica su propia condición
 src/main/model.c	while@applyMMD	(NPC_MODEL_TAKEN[k] != 0 && k < 5)	1	3666	no aplica: el loop modifica su propia condición
-src/main/overworld.c	while@renderNinjamonEffect	(i < 0x29)	1	844	no aplica: el loop modifica su propia condición
+src/main/overworld.c	while@renderNinjamonEffect	(i < 0x29)	1	852	no aplica: el loop modifica su propia condición
 src/main/script_common.c	while@handleItemLoss	(k < size)	1	1342	no aplica: el loop modifica su propia condición
 src/main/script_common.c	while@handleItemLoss	(k < size)	2	1360	no aplica: el loop modifica su propia condición
 src/main/script_common.c	while@itemMenuCursorUp	(k != 0)	1	2114	no aplica: el loop modifica su propia condición
 src/main/script_common.c	while@padWithSpaces	(used != 0)	1	2926	no aplica: el loop modifica su propia condición
 src/main/script_common.c	while@padWithSpaces	(used != 0)	2	2932	no aplica: el loop modifica su propia condición
 src/main/script_interp.c	while@getScriptSection	(1)	1	713	no aplica: avanza su propio índice y sale con break/return
-src/main/script_interp.c	while@getTriggerOffset	(bit != 0)	1	2713	no aplica: el loop modifica su propia condición
-src/main/script_value.c	while@intToStringSJIS	(digits != 0)	1	107	no aplica: el loop modifica su propia condición
+src/main/script_interp.c	while@getTriggerOffset	(bit != 0)	1	2719	no aplica: el loop modifica su propia condición
+src/main/script_value.c	while@intToStringSJIS	(digits != 0)	1	113	no aplica: el loop modifica su propia condición
 src/main/sound.c	while@concatStrings3	(*src1 != 0)	1	529	no aplica: el loop modifica su propia condición
 src/main/sound.c	while@concatStrings3	(*src2 != 0)	1	532	no aplica: el loop modifica su propia condición
 src/main/sound_async.c	while@concatStrings2	(*s1)	1	88	no aplica: el loop modifica su propia condición
