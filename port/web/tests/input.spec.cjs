@@ -93,6 +93,24 @@ test('a sample reaches PadRead at the first VBlank after it was written', async 
   expect(failures).toEqual([]);
   evidence(info, 'latency', latches.map(latch => latch.vblanks));
 });
+test('VBlanks latch one by one at their wall time, not in a burst per frame', async ({page}, info) => {
+  await running(page);
+  const steps = await page.evaluate(async () => {
+    const channel = new MessageChannel(), result = [];
+    const next = () => new Promise(resolve => { channel.port1.onmessage = resolve; channel.port2.postMessage(0); });
+    let last = Module.input().latchedVblank;
+    for (const end = performance.now() + 3000; performance.now() < end; await next()) {
+      const now = Module.input().latchedVblank;
+      if (now !== last) result.push(now - last);
+      last = now;
+    }
+    return result;
+  });
+  evidence(info, 'steps', steps);
+  // A frame of the game takes two VBlanks or more: a burst would make every step at least 2.
+  expect(steps.length).toBeGreaterThan(100);
+  expect(steps.filter(step => step > 1).length / steps.length).toBeLessThan(0.1);
+});
 test('all standard gamepads combine; other layouts are ignored', async ({page}) => {
   const failures = errors(page);
   await running(page);

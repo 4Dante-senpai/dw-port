@@ -2,7 +2,7 @@
 title: 'Historia 6.10: Partida real en testing y triage de caídas'
 type: 'bugfix'
 created: '2026-11-15'
-status: 'in-progress'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 baseline_commit: 'cc9f2176361d135871281e3d03535836b9d0dbf3'

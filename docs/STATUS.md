@@ -34,13 +34,16 @@
   autosave por copia de memoria, sin Asyncify (`docs/port/save-states.md`), con el mismo digest que nativo en Chromium y
   Firefox. Épica cerrada (`epic-9-retro-2026-12-29.md`). Épica 5 en curso: Renderer WebGL2 idéntico a 1×, resolución
   3D ×1 a ×4 y polígonos sin temblor, y 16:9 en las arenas, elegibles en la Shell (`docs/port/video.md`). 5.6
-  espera que el dueño juegue 10 minutos en Chrome y en Firefox en el hardware de referencia (`docs/port/setup.md`).
+  tiene una sesión larga del dueño en Chrome, a ×2, ×4 de resolución y 16:9, sin quejas de fluidez; falta medir con las
+  opciones de video por defecto y en Firefox (`docs/port/setup.md`).
+- Pedidos del dueño del 2026-12-29: el teclado y el gamepad se leen al final de la espera de cada cuadro, no al
+  principio, y las cargas entre zonas ya no esperan los tiempos del lector (AD-8). Quedan los fundidos.
 - Épica 7: imagen de producción probada en local (7.1); el job `private-deploy` la publica en el puerto 8091
   (7.2, cerrada con el pipeline 257). La
   publicación pública (7.3) necesita la aprobación del dueño. Épica 8: merge con upstream al día (8.3) y registro de
   funciones no verificadas, vacío (8.4).
-- Falta de la Épica 6: 6.8, el pipeline completo verde (255, en curso), y dos cosas del dueño: confirmar los fixes 24 y 25
-  en testing (6.10) y una partida completa (6.7). Testing ya graba cada sesión: alcanza con jugar hasta los créditos.
+- Falta de la Épica 6: 6.8, el pipeline completo verde (255, en curso), y la partida completa grabada (6.7): el dueño no
+  va a jugar hasta el final, así que hay que redefinir el criterio. 6.10 cerrada: el dueño confirmó los fixes 24 y 25.
 - Falta de la 8.2: probar un merge request desde un fork. Las `rules` ya excluyen la clase B; la prueba deja un proyecto
   nuevo en GitLab, así que espera el visto bueno del dueño.
 - Pruebas por capas: `tools/port/quick.sh` para lo que toca un cambio; los pipelines largos con disco corren

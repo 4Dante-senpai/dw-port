@@ -98,8 +98,24 @@ static void compare(long frame)
 }
 static uint32_t wide_frames; /* shown in 16:9, for the tests */
 EMSCRIPTEN_KEEPALIVE uint32_t web_wide_frames(void) { return wide_frames; }
+static int early;
+static void present(long frame);
+void web_present_early(void)
+{
+    if (plat_validation || early) return;
+    present(-1); early = 1;
+}
 void plat_present(long frame)
 {
+    if (!early) present(frame);
+    early = 0;
+    web_pace();
+}
+static void present(long frame)
+{
+    static long count;
+    if (frame < 0) frame = count;
+    count = frame + 1;
     double start = emscripten_get_now();
     if (!context) init();
     /* VRAM is copied at the first frame, whatever the game drew before it. */
@@ -137,7 +153,7 @@ void plat_present(long frame)
     double elapsed = emscripten_get_now() - start;
     w = full * n; h *= n;
     glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, actual);
-    if (!plat_validation) { show(w, h, n); web_pace(); return; }
+    if (!plat_validation) { show(w, h, n); return; }
     PORT_ASSERT(glGetError() == GL_NO_ERROR);
     int different = 0, first = -1;
     if (n == 1 && !bar) for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
@@ -152,5 +168,4 @@ void plat_present(long frame)
         Module.presentations.push({frame:$0, width:$1, height:$2, different:$3, first:$4, ms:$5, pixels:Array.from(HEAPU8.subarray($6, $6 + $1 * $2 * 4))});
     }, (int)frame, w, h, different, first, elapsed, actual);
     show(w, h, n);
-    web_pace();
 }

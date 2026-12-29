@@ -161,6 +161,7 @@ le pasa los datos y saca sus resultados (frames, muestras) hacia el Host.
     - Si el juego llega tarde, se recupera sin pausar. Con más de 4 VBlanks de atraso, se rebasa el deadline y se cuenta una resincronización (métrica de NFR-2); la aceptación de diez minutos exige cero.
     - Al pausar o al ocultar la pestaña (FR-15) se detiene el reloj de pared y, al volver, se rebasa el deadline.
     - **Enmienda del dueño, 2026-11-11 (FR-18, speed-up).** El reloj de pared admite un factor de velocidad: el intervalo real entre VBlanks se divide por ese factor. El tiempo virtual, los costos y el orden de eventos no cambian. Con factor distinto de 1 la contrapresión de audio no espera; el Host acelera o descarta muestras.
+    - **Enmienda del dueño, 2026-12-29 (web, input en vivo).** Cada VBlank espera su hora de pared antes de tomar el input, y el cuadro se muestra en su primer VBlank, antes de esa espera. Los VBlanks en que el Juego está bloqueado en `CdReadSync(0)` no se esperan: las cargas duran lo que tarda la lectura real. El tiempo virtual, los digests y las grabaciones no cambian. Las reproducciones conservan el ritmo anterior.
   - **Input.** El Host lo publica cuando cambia (en web, desde el hilo principal) y el Juego toma el último valor en el latch de cada VBlank.
 
 ### AD-9 — Renderer: una interfaz de comandos GPU; el software es el oráculo

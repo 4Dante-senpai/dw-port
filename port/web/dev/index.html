@@ -576,12 +576,12 @@ function showFrames() {
 // The game thread holds inside VSync while the pause word is 1 (port/host/web/pace.c).
 function pauseControls() {
   // Indices of the enum in port/host/web/pace.c.
-  const words = new Int32Array(HEAPU8.buffer, Module._web_control_address(), 10);
+  const words = new Int32Array(HEAPU8.buffer, Module._web_control_address(), 11);
   const button = document.querySelector('#pause');
   let manual = false;
   Module.control = () => ({pause: Atomics.load(words, 0), held: Atomics.load(words, 1),
     vblanks: Atomics.load(words, 2) >>> 0, resynchronizations: Atomics.load(words, 3), pauses: Atomics.load(words, 4),
-    frames: Atomics.load(words, 7) >>> 0, late: Atomics.load(words, 8) >>> 0, paced: Atomics.load(words, 9) >>> 0});
+    frames: Atomics.load(words, 7) >>> 0, late: Atomics.load(words, 8) >>> 0, paced: Atomics.load(words, 9) >>> 0, loading: Atomics.load(words, 10) >>> 0});
   Module.stall = ms => { Atomics.store(words, 5, ms); Atomics.notify(words, 5); };
   // Scene captures run without wall time, so there is nothing to pause.
   if (Module.arguments.includes('--capture-mark')) return;

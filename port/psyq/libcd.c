@@ -501,6 +501,9 @@ int CdRead(int sectors, unsigned long *buf, int mode)
 	return 1;
 }
 
+/* The game is held in CdReadSync(0): nothing can change on the screen until the read ends. */
+int port_cd_blocking(void) { return rd.polling; }
+
 static int read_finished(void *arg)
 {
 	(void)arg;

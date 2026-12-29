@@ -15,9 +15,9 @@ test('live session uploads and replays with the same digest in native', async ({
   await card(page, 0, starting);
   const second = pattern(9);
   await card(page, 1, second);
-  await page.goto('/?pack=1&frames=0&vblanks=1200&record-inputs=1&digest-sparse=1&cards=1&upload=1');
+  await page.goto('/?pack=1&frames=0&vblanks=3600&record-inputs=1&digest-sparse=1&cards=1&upload=1&audio=1');
   await page.bringToFront();
-  await page.locator('#screen').click();
+  await page.locator('#play').click();
   await expect.poll(() => page.evaluate(() => window.Module?.playtestSnapshot?.vblank || 0), {timeout: 60000}).toBeGreaterThanOrEqual(60);
   const recorded = () => page.evaluate(() => Module.playtestSnapshot.inputs);
   await page.keyboard.down('Enter');
@@ -26,6 +26,11 @@ test('live session uploads and replays with the same digest in native', async ({
   await page.keyboard.down('k');
   await expect.poll(recorded, {timeout: 60000}).toMatch(/ 4000\n/);
   await page.keyboard.up('k');
+  // Start leaves the intro, and the title reads its files while the game waits for the disc.
+  await expect.poll(async () => {
+    await page.keyboard.press('Enter', {delay: 150});
+    return page.evaluate(() => Module.finished === undefined ? Module.control().loading : -1);
+  }, {timeout: 60000, intervals: [1000]}).toBeGreaterThan(100);
   await expect.poll(() => page.evaluate(() => Module.finished), {timeout: 120000}).toBe(0);
   await page.waitForFunction(() => Module.sessionUpload);
   const state = await page.evaluate(async () => {
@@ -35,8 +40,12 @@ test('live session uploads and replays with the same digest in native', async ({
   expect(state.warning).toBe('');
   const directory = path.join(sessions, state.id);
   const meta = JSON.parse(fs.readFileSync(path.join(directory, 'meta.json'), 'utf8'));
+  console.log(JSON.stringify(meta.performance));
   expect(meta).toMatchObject({finished: 0, vblank: state.snapshot.vblank, digest: state.snapshot.digest});
   expect(meta.performance.frames).toBeGreaterThan(100);
+  expect(meta.performance.loading).toBeGreaterThan(100);
+  expect(meta.performance.written).toBeGreaterThan(1000000);
+  expect(meta.performance.underruns).toBe(0);
   expect(meta.performance.late).toBeLessThanOrEqual(meta.performance.frames);
   expect(meta.performance.video).toEqual({resolution: 1, smooth: false, wide: false});
   expect(meta.slots).toEqual([{writable: true, data: true}, {writable: true, data: true}]);

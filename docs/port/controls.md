@@ -66,7 +66,8 @@ corrida no se envían al juego. Con «Stick izquierdo como
 cruceta» (Opciones, desactivada por defecto) el eje izquierdo fuera de la zona muerta de 0,5 actúa como la cruceta. El hilo
 principal publica la máscara en cada evento de teclado y en cada
 `requestAnimationFrame`; el hilo del juego la aplica con `port_pad_latch` en cada
-VBlank (`port/host/web/input.c`). Perder el foco suelta las teclas. Conectar o
+VBlank (`port/host/web/input.c`), que espera antes su hora de pared: así entra el estado más
+reciente y no el del comienzo del cuadro. Perder el foco suelta las teclas. Conectar o
 desconectar mandos no pausa el juego. Las corridas de captura de Escena no aplican
 input en vivo, igual que `native-headless` (el preset `native` con ventana sí lo
 aplica salvo con `--inputs` o `--headless`). Un VBlank en que PsyQ no consulta el pad

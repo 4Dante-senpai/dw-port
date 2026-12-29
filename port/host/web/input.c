@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <errno.h>
 #include "../plat.h"
+#include "pace.h"
 #include "state.h"
 #include "../../psyq/clock.h"
 #include "../../psyq/crt.h"
@@ -29,6 +30,7 @@ static size_t event_count, next_event;
 static int replay, replay_absolute;
 void web_input_replay_absolute(void) { replay_absolute = 1; }
 static uint16_t replay_mask;
+int web_input_live(void) { return !replay && !web_state_replaying() && !port_capture_active(); }
 static int read_events(const char *path)
 {
     FILE *file = fopen(path, "r");
@@ -79,6 +81,7 @@ void plat_input_vblank(void)
     }
     /* Scene captures take no live input, as in native-headless. */
     if (port_capture_active()) return;
+    web_pace_vblank();
     uint32_t seq = atomic_load(&block[SEQ]);
     /* A VBlank whose poll PsyQ skipped keeps the previous packet: that sample was not consumed. */
     int applies = port_pad_latch_applies();
