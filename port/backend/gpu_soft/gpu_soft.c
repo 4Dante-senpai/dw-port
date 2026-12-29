@@ -1,5 +1,6 @@
 /* Adapted from DW2-PC (CC0): backend/psxgpu.c @ 816ed0d */
 #include "../gpu.h"
+#include "../gpu_shadow.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -11,13 +12,13 @@ typedef struct {
     int dither, draw_disp, flip_x, flip_y;
     int tw_mask_x, tw_mask_y, tw_off_x, tw_off_y, set_mask, check_mask;
 } GpuState;
-typedef struct { int x, y, r, g, b, u, v; } GpuVertex;
-typedef struct { int mode, tx, ty, cx, cy, raw; } GpuTexture;
 static uint64_t pixels_written;
 
 static uint16_t vram[GPU_VRAM_H][GPU_VRAM_W];
 
 static GpuState st;
+static const GpuShadow *shadow;
+void gpu_set_shadow(const GpuShadow *next) { shadow = next; }
 
 static struct {
     int x, y, w, h, rgb24, on;
@@ -156,6 +157,23 @@ static void shade(int x, int y, const Tex *t, int u, int v, int r, int g, int b,
 
 /* ---- primitives ---- */
 
+/* Bounds in p, before clipping. Returns 0 when nothing falls in the draw area. */
+static int clip(GpuPrimitive *p) {
+    if (p->x0 < st.clip_x0) p->x0 = st.clip_x0;
+    if (p->y0 < st.clip_y0) p->y0 = st.clip_y0;
+    if (p->x1 > st.clip_x1) p->x1 = st.clip_x1;
+    if (p->y1 > st.clip_y1) p->y1 = st.clip_y1;
+    return p->x0 <= p->x1 && p->y0 <= p->y1;
+}
+
+static void tell(GpuPrimitive *p) {
+    p->flip_x = st.flip_x; p->flip_y = st.flip_y;
+    p->tw_mask_x = st.tw_mask_x; p->tw_mask_y = st.tw_mask_y;
+    p->tw_off_x = st.tw_off_x; p->tw_off_y = st.tw_off_y;
+    p->set_mask = st.set_mask; p->check_mask = st.check_mask;
+    shadow->primitive(p);
+}
+
 static long long edge(const Vtx *a, const Vtx *b, int px, int py) {
     return (long long)(b->x - a->x) * (py - a->y) - (long long)(b->y - a->y) * (px - a->x);
 }
@@ -208,7 +226,8 @@ static GpuTextureRow texture_row(const Vtx *a, const Vtx *b, const Vtx *c, int y
     return row;
 }
 
-static void triangle(const Vtx *v0, const Vtx *v1, const Vtx *v2, int gouraud, const Tex *t, int semi, int abr) {
+/* Returns whether it could draw anything. */
+static int triangle(const Vtx *v0, const Vtx *v1, const Vtx *v2, int gouraud, const Tex *t, int semi, int abr, int join, const Vtx *corner) {
     int dith = st.dither && (gouraud || (t != NULL && !t->raw));
     long long area, du_dx = 0, dv_dx = 0;
     int minx, maxx, miny, maxy;
@@ -224,11 +243,20 @@ static void triangle(const Vtx *v0, const Vtx *v1, const Vtx *v2, int gouraud, c
     maxy = v0->y > v1->y ? v0->y : v1->y;
     maxy = v2->y > maxy ? v2->y : maxy;
     if (maxx - minx >= 1024 || maxy - miny >= 512) {
-        return;
+        return 0;
+    }
+    GpuPrimitive p = {.kind = GPU_TRIANGLE, .x0 = minx, .y0 = miny, .x1 = maxx, .y1 = maxy, .texture = t,
+                      .gouraud = gouraud, .semi = semi, .abr = abr, .dither = dith, .join = join, .corner = corner};
+    if (!clip(&p)) return 0;
+    minx = p.x0; miny = p.y0; maxx = p.x1; maxy = p.y1;
+    if (shadow && v0->precise.z > 0) { /* even without area: it may have some between the pixels */
+        GpuVertex v[] = {*v0, *v1, *v2};
+        p.v = v;
+        tell(&p);
     }
     area = edge(v0, v1, v2->x, v2->y);
     if (area == 0) {
-        return;
+        return shadow && v0->precise.z > 0;
     }
     if (area < 0) {
         const Vtx *s = v1;
@@ -236,16 +264,17 @@ static void triangle(const Vtx *v0, const Vtx *v1, const Vtx *v2, int gouraud, c
         v2 = s;
         area = -area;
     }
-    if (minx < st.clip_x0) minx = st.clip_x0;
-    if (miny < st.clip_y0) miny = st.clip_y0;
-    if (maxx > st.clip_x1) maxx = st.clip_x1;
-    if (maxy > st.clip_y1) maxy = st.clip_y1;
     tl0 = top_left(v1, v2);
     tl1 = top_left(v2, v0);
     tl2 = top_left(v0, v1);
     if (t != NULL) {
         du_dx = uv_gradient(v0, v1, v2, area, 0);
         dv_dx = uv_gradient(v0, v1, v2, area, 1);
+    }
+    if (shadow && v0->precise.z <= 0) {
+        GpuVertex v[] = {*v0, *v1, *v2};
+        p.v = v; p.du = du_dx; p.dv = dv_dx;
+        tell(&p);
     }
     for (y = miny; y <= maxy; y++) {
         GpuTextureRow row = {0, 0, 0};
@@ -275,6 +304,7 @@ static void triangle(const Vtx *v0, const Vtx *v1, const Vtx *v2, int gouraud, c
             shade(x, y, t, u, v, r, g, b, semi, abr, dith);
         }
     }
+    return 1;
 }
 
 static void make_tex(Tex *t, uint32_t tpage, uint32_t clut, int raw) {
@@ -296,6 +326,8 @@ static void polygon(const uint32_t *w, int op) {
     int gouraud = op & 0x10;
     int nv = quad ? 4 : 3;
     Vtx v[4];
+    int precise = 0; /* vertices with a precise position */
+    float nearest = 0;
     uint32_t clut = 0;
     uint32_t tpage = st.tpage;
     uint32_t col = w[0];
@@ -312,6 +344,13 @@ static void polygon(const uint32_t *w, int op) {
         v[k].b = (col >> 16) & 0xFF;
         v[k].x = sign11(w[i] & 0xFFFF) + st.ofs_x;
         v[k].y = sign11(w[i] >> 16) + st.ofs_y;
+        if (shadow) {
+            v[k].precise = precise_find(&w[i], w[i]);
+            v[k].precise.x += st.ofs_x;
+            v[k].precise.y += st.ofs_y;
+            precise += v[k].precise.z > 0;
+            if (v[k].precise.z > 0 && (nearest == 0 || v[k].precise.z < nearest)) nearest = v[k].precise.z;
+        } else v[k].precise.z = 0;
         i++;
         v[k].u = v[k].v = 0;
         if (textured) {
@@ -325,14 +364,29 @@ static void polygon(const uint32_t *w, int op) {
             i++;
         }
     }
+    /* A model whose last vertex left the range of the GTE keeps the others, to meet the polygons next to it. */
+    for (k = 0; k < nv; k++) {
+        if (precise < nv - 1) v[k].precise.z = 0;
+        else if (v[k].precise.z == 0) v[k].precise = (Precise){v[k].x, v[k].y, nearest};
+    }
     if (textured) {
         /* A textured polygon's page becomes the current draw mode page (GPUSTAT bits 0-8, 11). */
         st.tpage = (st.tpage & ~0x9FFu) | (tpage & 0x9FF);
         make_tex(&tex, tpage, clut, op & 0x01);
     }
-    triangle(&v[0], &v[1], &v[2], gouraud, textured ? &tex : NULL, semi, (tpage >> 5) & 3);
+    int join = GPU_JOIN_NONE;
     if (quad) {
-        triangle(&v[1], &v[2], &v[3], gouraud, textured ? &tex : NULL, semi, (tpage >> 5) & 3);
+        double a = edge(&v[1], &v[2], v[0].x, v[0].y), b = edge(&v[1], &v[2], v[3].x, v[3].y);
+        if (v[0].precise.z > 0) {
+            const Precise *q = &v[1].precise, *r = &v[2].precise, *s = &v[0].precise, *e = &v[3].precise;
+            a = (r->x - q->x) * (s->y - q->y) - (r->y - q->y) * (s->x - q->x);
+            b = (r->x - q->x) * (e->y - q->y) - (r->y - q->y) * (e->x - q->x);
+        }
+        if ((a < 0 && b > 0) || (a > 0 && b < 0)) join = GPU_JOIN_FIRST;
+    }
+    if (!triangle(&v[0], &v[1], &v[2], gouraud, textured ? &tex : NULL, semi, (tpage >> 5) & 3, join, &v[3])) join = GPU_JOIN_NONE;
+    if (quad) {
+        triangle(&v[1], &v[2], &v[3], gouraud, textured ? &tex : NULL, semi, (tpage >> 5) & 3, join ? GPU_JOIN_SECOND : GPU_JOIN_NONE, NULL);
     }
 }
 
@@ -360,6 +414,12 @@ static void rectangle(const uint32_t *w, int op) {
         rh = (w[i] >> 16) & 0x1FF;
     } else {
         rw = rh = size;
+    }
+    if (shadow) {
+        GpuVertex v = {.x = x0, .y = y0, .r = r, .g = g, .b = b, .u = u0, .v = v0};
+        GpuPrimitive p = {.kind = GPU_RECTANGLE, .x0 = x0, .y0 = y0, .x1 = x0 + rw - 1, .y1 = y0 + rh - 1, .v = &v,
+                          .texture = textured ? &tex : NULL, .semi = semi, .abr = (st.tpage >> 5) & 3};
+        if (clip(&p)) tell(&p);
     }
     for (y = 0; y < rh; y++) {
         int py = y0 + y;
@@ -391,6 +451,7 @@ static void soft_fill(int x, int y, int w, int h, uint32_t rgb24) {
             pixels_written++;
         }
     }
+    if (shadow) shadow->transfer(x, y, w, h);
 }
 
 static void soft_load(int x, int y, int w, int h, const uint16_t *src) {
@@ -407,6 +468,7 @@ static void soft_load(int x, int y, int w, int h, const uint16_t *src) {
             }
         }
     }
+    if (shadow) shadow->transfer(x, y, w, h);
 }
 
 static void soft_store(int x, int y, int w, int h, uint16_t *dst) {
@@ -443,6 +505,7 @@ static void soft_move(int sx, int sy, int dx, int dy, int w, int h) {
             }
         }
     }
+    if (shadow) shadow->transfer(dx, dy, w, h);
 }
 
 /* Line from a to b (psx-spx "Line Drawing"): both end points drawn, colour interpolated along the
@@ -459,6 +522,12 @@ static void line_seg(const Vtx *a, const Vtx *b, int gouraud, int semi, int abr)
 
     if (adx >= 1024 || ady >= 512) {
         return;
+    }
+    if (shadow) {
+        GpuVertex v[] = {*a, *b};
+        GpuPrimitive p = {.kind = GPU_LINE, .x0 = dx < 0 ? b->x : a->x, .y0 = dy < 0 ? b->y : a->y, .x1 = dx < 0 ? a->x : b->x,
+                          .y1 = dy < 0 ? a->y : b->y, .v = v, .gouraud = gouraud, .semi = semi, .abr = abr, .dither = dith};
+        if (clip(&p)) tell(&p);
     }
     for (i = 0; i <= n; i++) {
         /* 16.16 fixed point, rounded to the nearest pixel */
@@ -487,7 +556,7 @@ static void line(const uint32_t *w, int op) {
     int semi = op & 0x02;
     int abr = (st.tpage >> 5) & 3;
     uint32_t col = w[0];
-    Vtx v[2];
+    Vtx v[2] = {0};
     int i = 1, k = 0;
 
     for (;;) {
@@ -686,6 +755,12 @@ int gpu_read_display(uint32_t *out, int *pw, int *ph) {
     *pw = w;
     *ph = h;
     return 1;
+}
+
+int gpu_display_origin(int *x, int *y) {
+    *x = disp.x;
+    *y = disp.y;
+    return disp.on && !disp.rgb24;
 }
 
 void gpu_draw_area_size(int *w, int *h) {

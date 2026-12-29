@@ -423,7 +423,7 @@ long RotTransPers(SVECTOR *v, long *sxy, long *p, long *flag)
 {
     clock_psyq_entry();
     port_gte_ldv0(v); gte_command(GTE_CMD_RTPS);
-    *sxy = (int32_t)gte_mfc2(GTE_SXY2); *p = (int32_t)gte_mfc2(GTE_IR0);
+    port_gte_stsxy(sxy); *p = (int32_t)gte_mfc2(GTE_IR0);
     *flag = (int32_t)gte_cfc2(GTE_FLAG);
     return gte_mfc2(GTE_SZ3) >> 2;
 }
@@ -444,7 +444,7 @@ long RotTransPers4(SVECTOR *a, SVECTOR *b, SVECTOR *c, SVECTOR *d,
     port_gte_ldv3(a, b, c); gte_command(GTE_CMD_RTPT); port_gte_stsxy3(x, y, z);
     uint32_t f = gte_cfc2(GTE_FLAG);
     port_gte_ldv0(d); gte_command(GTE_CMD_RTPS);
-    *w = (int32_t)gte_mfc2(GTE_SXY2); *p = (int32_t)gte_mfc2(GTE_IR0);
+    port_gte_stsxy(w); *p = (int32_t)gte_mfc2(GTE_IR0);
     *flag = (int32_t)(f | gte_cfc2(GTE_FLAG));
     return gte_mfc2(GTE_SZ3) >> 2;
 }
@@ -474,7 +474,7 @@ long RotNclip4(SVECTOR *a, SVECTOR *b, SVECTOR *c, SVECTOR *d,
     if (result > 0) {
         port_gte_stsxy3(x, y, z);
         port_gte_ldv0(d); gte_command(GTE_CMD_RTPS);
-        *w = (int32_t)gte_mfc2(GTE_SXY2); *p = (int32_t)gte_mfc2(GTE_IR0);
+        port_gte_stsxy(w); *p = (int32_t)gte_mfc2(GTE_IR0);
         *otz = gte_mfc2(GTE_SZ3) >> 2;
         /* DW1 overwrites v0 with the combined flags on the visible path. */
         result = (int32_t)(f | gte_cfc2(GTE_FLAG)); *flag = result;

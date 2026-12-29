@@ -9,6 +9,7 @@
 #include "../backend/gte.h"
 #include <stdint.h>
 #include <stdio.h>
+#include <stddef.h>
 #include <string.h>
 
 PACKET *GsOUT_PACKET_P;
@@ -375,16 +376,18 @@ void GsLinkObject4(unsigned long base,GsDOBJ2 *obj,int n)
 typedef struct {
     SVECTOR v;
     uint32_t uv, color, screen, z;
+    Precise precise; /* only for the Renderer: not part of the RCpoly vertex */
 } TmdVertex;
-_Static_assert(sizeof(TmdVertex)==24,"RCpoly vertex layout");
+#define TMD_VERTEX_SIZE 24
+_Static_assert(offsetof(TmdVertex,precise)==TMD_VERTEX_SIZE,"RCpoly vertex layout");
 
 static void tmd_project3(TmdVertex *v)
 {
     port_gte_ldv3(&v[0].v,&v[1].v,&v[2].v);gte_command(GTE_CMD_RTPT);
-    for(int i=0;i<3;i++) {v[i].screen=gte_mfc2(GTE_SXY0+i);v[i].z=gte_mfc2(GTE_SZ1+i);}
+    for(int i=0;i<3;i++) {v[i].screen=gte_mfc2(GTE_SXY0+i);v[i].z=gte_mfc2(GTE_SZ1+i);v[i].precise=gte_precise(GTE_SXY0+i);}
 }
 static void tmd_project1(TmdVertex *v)
-{port_gte_ldv0(&v->v);gte_command(GTE_CMD_RTPS);v->screen=gte_mfc2(GTE_SXY2);v->z=gte_mfc2(GTE_SZ3);}
+{port_gte_ldv0(&v->v);gte_command(GTE_CMD_RTPS);v->screen=gte_mfc2(GTE_SXY2);v->z=gte_mfc2(GTE_SZ3);v->precise=gte_precise(GTE_SXY2);}
 static PACKET *tmd_emit(PACKET *pk,const TmdVertex *v,int count,int texture,int gouraud,
                         unsigned long *tag,uint32_t color)
 {
@@ -393,7 +396,7 @@ static PACKET *tmd_emit(PACKET *pk,const TmdVertex *v,int count,int texture,int 
     unsigned off=4;
     for(int i=0;i<count;i++) {
         if(!i||gouraud) {put(pk+off,i?v[i].color:color);off+=4;}
-        put(pk+off,v[i].screen);off+=4;
+        put(pk+off,v[i].screen);precise_store(pk+off,v[i].screen,v[i].precise);off+=4;
         if(texture) {put(pk+off,v[i].uv);off+=4;}
     }
     return pk+off;
@@ -532,7 +535,7 @@ static PACKET *tmd_div(void *prim,SVECTOR *verts,SVECTOR *norms,PACKET *pk,unsig
         }
         unsigned index=(z-ot->offset)>>(shift&31);unsigned long *tag=(unsigned long *)ot->org+index;
         scratch[3]=half(p+6)|(unsigned)half(p+10)<<16;scratch[4]=color;scratch[5]=(uintptr_t)tag;
-        memcpy((char *)scratch+24,v,count*sizeof(*v));
+        for(int i=0;i<count;i++) memcpy((char *)scratch+24+i*TMD_VERTEX_SIZE,&v[i],TMD_VERTEX_SIZE);
         PORT_ASSERT(scratch[0]>0&&scratch[0]<=7);
         pk=tmd_subdivide(pk,v,0,scratch[0],count,gouraud,tag,color,half(p+6),half(p+10),scratch[1],scratch[2]);
     }

@@ -4,6 +4,7 @@
  * Projection vectors use an identity rotation: M=(V+TR)*4096, then psx-spx UNR,
  * saturation and FLAG rules. Matrix/color vectors use the explicit matrices below. */
 #include <signal.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -437,6 +438,35 @@ static void command_aborts(uint32_t op)
     CHECK(WIFSIGNALED(status) && WTERMSIG(status) == SIGABRT);
 }
 
+/* Story 5.3. A model that turns slowly in front of a still camera: whole pixels jump, the precise position follows it. */
+static void precise_positions(void)
+{
+    scenario = "precise positions";
+    struct { short m[3][3]; int t[3]; } matrix = {{{4096, 0, 0}, {0, 4096, 0}, {0, 0, 4096}}, {0, 0, 1000}};
+    float last = 0, widest = 0, error = 0;
+    uint32_t word, moved = 0, previous = 0;
+    gte_ctc2(GTE_H, 512); gte_ctc2(GTE_OFX, 160 << 16); gte_ctc2(GTE_OFY, 120 << 16);
+    precise_enable(1);
+    for (int i = 0; i < 1000; i++) {
+        double angle = i * 0.0005, x = 300 * cos(angle), z = 300 * sin(angle);
+        short vertex[4] = {(short)lround(x), 50, (short)lround(z), 0};
+        port_gte_SetRotMatrix(&matrix); port_gte_SetTransMatrix(&matrix);
+        port_gte_ldv0(vertex); port_gte_rtps(); port_gte_stsxy(&word);
+        Precise p = precise_find(&word, word);
+        CHECK(p.z == 1000 + vertex[2]);
+        CHECK((int)floorf(p.x) == (short)word && (int)floorf(p.y) == (short)(word >> 16));
+        error = fmaxf(error, fabsf(p.x - (float)(160 + 512.0 * vertex[0] / (1000 + vertex[2]))));
+        if (i) { widest = fmaxf(widest, fabsf(p.x - last)); moved += word != previous; }
+        last = p.x; previous = word;
+    }
+    CHECK(moved > 10);      /* the vertex did cross pixels */
+    CHECK(widest < 1);      /* and never by a whole one at once */
+    CHECK(error < 0.05f);
+    CHECK(precise_find(&word, word + 1).z == 0); /* another value there: not that vertex */
+    precise_enable(0);
+    CHECK(precise_find(&word, word).z == 0);
+}
+
 int main(void)
 {
     uint64_t before = clock_now();
@@ -446,6 +476,7 @@ int main(void)
     nclip_avsz();
     mvmva_vectors();
     color_vectors();
+    precise_positions();
     scenario = "unsupported commands and MVMVA selectors abort";
     command_aborts(0x4A000000); command_aborts(0x4AC8041E); /* NCS */
     command_aborts(0x4B90003D); command_aborts(0x4AE80413); /* GPF, NCDS */

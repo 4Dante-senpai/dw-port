@@ -2,6 +2,8 @@
 #include <string.h>
 
 #include "gte.h"
+#include "precise.h"
+#include <math.h>
 #include "../psyq/port.h"
 
 /* Hardware rules: https://psx-spx.consoledev.net/geometrytransformationenginegte/.
@@ -93,6 +95,8 @@ static int32_t sat_sxy(int32_t v, uint32_t f) {
     return v;
 }
 
+static Precise precise_[3]; /* of SXY0 to SXY2 */
+
 static void push_sxy(int32_t x, int32_t y) {
     d_[GTE_SXY0] = d_[GTE_SXY1];
     d_[GTE_SXY1] = d_[GTE_SXY2];
@@ -179,13 +183,19 @@ static void op_rtps(int vertex, int sf, int lm, int depth_cue) {
     }
     push_sz(m[2] >> 12);
     q = unr_divide((uint16_t)c_[GTE_H], (uint32_t)d_[GTE_SZ3]);
+    precise_[0] = precise_[1];
+    precise_[1] = precise_[2];
     s = (s64)q * (int16_t)d_[GTE_IR1] + c_[GTE_OFX];
     set_mac0(s);
     {
-        int32_t x = sat_sxy((int32_t)(s >> 16), F_SX2);
+        int32_t x = sat_sxy((int32_t)(s >> 16), F_SX2), y;
+        float px = (float)s / 65536;
         s = (s64)q * (int16_t)d_[GTE_IR2] + c_[GTE_OFY];
         set_mac0(s);
-        push_sxy(x, sat_sxy((int32_t)(s >> 16), F_SY2));
+        y = sat_sxy((int32_t)(s >> 16), F_SY2);
+        push_sxy(x, y);
+        /* A saturated vertex has no position of its own: z 0. */
+        precise_[2] = (Precise){px, (float)s / 65536, (int32_t)floorf(px) == x && (s >> 16) == y && q < 0x1FFFF ? (float)d_[GTE_SZ3] : 0};
     }
     /* RTPT updates depth cueing only for V2, including its overflow flags. */
     if (!depth_cue) return;
@@ -367,6 +377,7 @@ void gte_ctc2(int reg, uint32_t value) {
     }
 }
 
+Precise gte_precise(int reg) { return precise_[reg - GTE_SXY0]; }
 uint32_t gte_cfc2(int reg) { return (uint32_t)c_[reg]; }
 
 static void gte_lwc2(int reg, const void *addr) {
@@ -378,6 +389,7 @@ static void gte_lwc2(int reg, const void *addr) {
 static void gte_swc2(int reg, void *addr) {
     uint32_t w = gte_mfc2(reg);
     memcpy(addr, &w, 4);
+    if (reg >= GTE_SXY0 && reg <= GTE_SXY2) precise_store(addr, w, precise_[reg - GTE_SXY0]);
 }
 
 /* Register sequences from include/gcc/inline_n.h; memcpy permits unaligned operands. */

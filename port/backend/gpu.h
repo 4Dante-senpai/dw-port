@@ -16,5 +16,7 @@ void gpu_set_display(int x, int y, int w, int h, int rgb24);
 void gpu_set_display_enable(int on);
 /* Decode display into caller storage (up to 640 x 480), 0x00RRGGBB; 0 when disabled. */
 int gpu_read_display(uint32_t *out, int *w, int *h);
+/* Origin of the display in VRAM; 0 when it is off or shows 24-bit pixels. */
+int gpu_display_origin(int *x, int *y);
 void gpu_draw_area_size(int *w, int *h);
 #endif

@@ -19,7 +19,7 @@ if len(sys.argv) == 2 and sys.argv[1] == 'playtest':
     sys.argv[1:] = [str(root / 'build/port/web'), 'playtest']
 build = Path(sys.argv[1]).resolve()
 suite = sys.argv[2] if len(sys.argv) > 2 else 'boot'
-if suite in ('title', 'title_audio', 'disc_real', 'cards_real', 'cards_redux', 'offline_real', 'long', 'playtest', 'battle', 'starts', 'state', 'speed', 'session') and not (os.environ.get('DW1_DISC_DIR') or (suite == 'title' and os.environ.get('DW1_WEB_URL'))):
+if suite in ('title', 'title_audio', 'disc_real', 'cards_real', 'cards_redux', 'offline_real', 'long', 'playtest', 'battle', 'starts', 'state', 'video', 'speed', 'session') and not (os.environ.get('DW1_DISC_DIR') or (suite == 'title' and os.environ.get('DW1_WEB_URL'))):
     print(f'web_{"scene_title" if suite == "title" else suite}: DW1_DISC_DIR not set; skipped')
     sys.exit(77)
 if suite in ('io', 'launcher', 'shell', 'cards'):
@@ -36,6 +36,16 @@ if suite in ('io', 'launcher', 'shell', 'cards'):
     corrupt[16:48] = hashlib.sha256((root / 'tools/port/manifest/us.tsv').read_bytes()).digest()
     corrupt[64 + 80] ^= 1
     (build / 'bad-index.pack').write_bytes(corrupt)
+
+def native_build():
+    """Preset of the native build that gives the reference; it reads the Pack next to it, which a CI job only has here."""
+    for name in ('native-headless-release', 'native-headless'):
+        directory = root / 'build/port' / name
+        if (directory / 'dw1').is_file():
+            if not (directory / 'us.pack').exists():
+                (directory / 'us.pack').symlink_to(build / 'us.pack')
+            return name
+    sys.exit(f'web_{suite}: build native-headless-release or native-headless first')
 
 if suite == 'playtest':
     # Same seed and frame0 prefix as native smoke; no external card fixture.
@@ -61,13 +71,11 @@ if suite == 'battle':
     os.environ['DW1_PLAYTEST_VBLANKS'] = '119000'
     os.environ['DW1_PLAYTEST_DIGEST'] = regress.with_suffix('.digest').read_text().strip()
 
-if suite in ('starts', 'state'):
+if suite in ('starts', 'state', 'video'):
     # Cards from a native new game; DW1_STARTS names the starts (default: all).
-    native = next((b for b in ('native-headless-release', 'native-headless') if (root / 'build/port' / b / 'dw1').is_file()), None)
-    if not native:
-        sys.exit('web_starts: build native-headless-release or native-headless first')
+    native = native_build()
     result = subprocess.run([sys.executable, '-I', '-B', str(root / 'tools/port/scenes/starts.py'), str(root / 'build/port' / native / 'dw1'),
-        str(build / 'starts'), '--web', *(('trn', 'std') if suite == 'state' else os.environ.get('DW1_STARTS', '').split())])
+        str(build / 'starts'), '--web', *(('trn', 'std') if suite == 'state' else ('trn',) if suite == 'video' else os.environ.get('DW1_STARTS', '').split())])
     if result.returncode: sys.exit(result.returncode)
 
 if suite == 'speed':
@@ -75,9 +83,7 @@ if suite == 'speed':
     spec = importlib.util.spec_from_file_location('starts', root / 'tools/port/scenes/starts.py')
     starts = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(starts)
-    native = next((b for b in ('native-headless-release', 'native-headless') if (root / 'build/port' / b / 'dw1').is_file()), None)
-    if not native:
-        sys.exit('web_speed: build native-headless-release or native-headless first')
+    native = native_build()
     work = build / 'speed-native'; work.mkdir(exist_ok=True)
     inputs = starts.NEWGAME.replace(',', '\n') + '\n'
     (build / 'starts').mkdir(exist_ok=True)
@@ -98,7 +104,7 @@ server = None
 if suite == 'long' and not (build / 'us.pack').is_file():
     print('web_long: us.pack missing; skipped')
     sys.exit(77)
-if suite in ('title', 'title_audio', 'disc_real', 'cards_real', 'cards_redux', 'offline_real', 'long', 'playtest', 'battle', 'starts', 'state', 'speed', 'session') and not env.get('DW1_WEB_URL'):
+if suite in ('title', 'title_audio', 'disc_real', 'cards_real', 'cards_redux', 'offline_real', 'long', 'playtest', 'battle', 'starts', 'state', 'video', 'speed', 'session') and not env.get('DW1_WEB_URL'):
     with (build / 'us.pack').open('rb') as pack_file:
         (build / 'us.pack.sha256').write_text(hashlib.file_digest(pack_file, 'sha256').hexdigest() + '\n')
 if suite.startswith('offline'):

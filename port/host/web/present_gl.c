@@ -1,4 +1,4 @@
-/* Software display -> RGBA texture, at 1x, on the game thread's OffscreenCanvas. The game thread
+/* Software display -> RGBA texture, or the WebGL2 Renderer's own VRAM, at the resolution it has, on the game thread's OffscreenCanvas. The game thread
  * never returns to its event loop, so the browser would not compose that canvas, and an ImageBitmap
  * sent to another thread is never freed (Chromium releases it on the sender's loop): each frame is
  * read back to shared memory and the main thread paints the newest one (showFrames in
@@ -11,17 +11,24 @@
 #include <string.h>
 #include "../plat.h"
 #include "../../backend/gpu.h"
+#include "../../backend/gpu_gl/gpu_gl.h"
 #include "../../psyq/port.h"
 #include "pace.h"
-extern int plat_pattern, plat_validation;
+extern int plat_pattern, plat_validation, plat_renderer_check;
+extern _Atomic int plat_renderer_scale, plat_renderer_smooth;
+/* The Shell, from the main thread, at any moment: scale 0 is the software Renderer. */
+EMSCRIPTEN_KEEPALIVE void web_renderer_set(int scale, int smooth) { plat_renderer_scale = scale; plat_renderer_smooth = smooth; }
 static EMSCRIPTEN_WEBGL_CONTEXT_HANDLE context;
 static uint32_t display[640 * 480];
-static unsigned char rgba[640 * 480 * 4], actual[640 * 480 * 4];
+/* Output pixels: the largest display the game uses, 320 x 240, at every scale; a larger one, beyond this, falls back to 1x. */
+#define PIXELS (320 * GPU_GL_SCALES * 240 * GPU_GL_SCALES)
+static unsigned char rgba[640 * 480 * 4], *actual;
 /* Painted by showFrames at each animation frame: seq is odd while the frame is being written. */
 static struct {
     _Atomic uint32_t seq;
     uint32_t width, height;
-    unsigned char pixels[640 * 480 * 4];
+    unsigned char *pixels; /* set with the first frame */
+    uint32_t detail; /* output pixels per console pixel on each axis */
 } shown;
 static GLuint texture, program;
 static GLuint shader(GLenum type, const char *source)
@@ -45,27 +52,54 @@ static void init(void)
         "in vec2 uv;uniform sampler2D image;out vec4 color;void main(){color=texture(image,uv);}");
     program = glCreateProgram(); glAttachShader(program, vs); glAttachShader(program, fs);
     glLinkProgram(program); GLint ok; glGetProgramiv(program, GL_LINK_STATUS, &ok); PORT_ASSERT(ok);
-    glDeleteShader(vs); glDeleteShader(fs); glUseProgram(program);
+    glDeleteShader(vs); glDeleteShader(fs);
     glGenTextures(1, &texture); glBindTexture(GL_TEXTURE_2D, texture);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     glDisable(GL_DITHER);
+    /* Heap: static data must stay below 16 MB (psyq/crt.c). */
+    actual = malloc(PIXELS * 4); shown.pixels = malloc(PIXELS * 4); PORT_ASSERT(actual && shown.pixels);
 }
 EMSCRIPTEN_KEEPALIVE void *web_frame_address(void) { return &shown; }
 /* actual holds the frame as glReadPixels returns it, bottom row first. */
-static void show(int w, int h)
+static void show(int w, int h, int detail)
 {
     atomic_fetch_add(&shown.seq, 1);
-    shown.width = w; shown.height = h;
+    shown.width = w; shown.height = h; shown.detail = detail;
     for (int y = 0; y < h; y++) memcpy(&shown.pixels[4 * y * w], &actual[4 * (h - 1 - y) * w], 4 * w);
     atomic_fetch_add(&shown.seq, 1);
+}
+static int asked_scale, asked_smooth; /* the last request; what is in use can be less (gpu_gl_enable) */
+void web_renderer_reload(void)
+{
+    asked_scale = plat_renderer_scale; asked_smooth = plat_renderer_smooth;
+    if (context) gpu_gl_enable(asked_scale, asked_smooth);
+}
+/* --renderer-check: the whole VRAM of both Renderers. Differences stay in it, so not every frame needs a look. */
+static void compare(long frame)
+{
+    static uint16_t *vram;
+    if (!vram) vram = malloc(GPU_VRAM_W * GPU_VRAM_H * 2);
+    PORT_ASSERT(vram);
+    int different = 0, first = -1;
+    gpu_gl_read(vram);
+    for (int i = 0; i < GPU_VRAM_W * GPU_VRAM_H; i++) if (vram[i] != gpu_vram()[i] && !different++) first = i;
+    MAIN_THREAD_EM_ASM({
+        const check = (Module.rendererCheck = Module.rendererCheck || ({frames: 0, different: []}));
+        check.frames++;
+        if ($1) check.different.push([$0, $1, $2 % 1024, $2 >> 10]);
+    }, (int)frame, different, first);
+    if (different) web_renderer_reload();
 }
 void plat_present(long frame)
 {
     double start = emscripten_get_now();
     if (!context) init();
+    /* VRAM is copied at the first frame, whatever the game drew before it. */
+    if (plat_renderer_scale != asked_scale || plat_renderer_smooth != asked_smooth) web_renderer_reload();
+    if (plat_renderer_check && gpu_gl_scale() && frame % 10 == 0) compare(frame);
     if (plat_pattern) {
         static uint16_t pattern[320 * 240];
         for (int y = 0; y < 240; y++) for (int x = 0; x < 320; x++)
@@ -81,16 +115,23 @@ void plat_present(long frame)
         rgba[4*i] = display[i] >> 16; rgba[4*i+1] = display[i] >> 8;
         rgba[4*i+2] = display[i]; rgba[4*i+3] = 255;
     }
-    PORT_ASSERT(emscripten_set_canvas_element_size("#canvas", w, h) == EMSCRIPTEN_RESULT_SUCCESS);
-    glViewport(0, 0, w, h);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
-    glDrawArrays(GL_TRIANGLES, 0, 3);
+    int x, y, gl = gpu_gl_scale() && gpu_display_origin(&x, &y) && w * h * gpu_gl_scale() * gpu_gl_scale() <= PIXELS;
+    int n = gl ? gpu_gl_scale() : 1;
+    PORT_ASSERT(emscripten_set_canvas_element_size("#canvas", w * n, h * n) == EMSCRIPTEN_RESULT_SUCCESS);
+    if (gl) gpu_gl_display(x, y, w, h);
+    else {
+        glViewport(0, 0, w, h);
+        glUseProgram(program); glBindTexture(GL_TEXTURE_2D, texture);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+        glDrawArrays(GL_TRIANGLES, 0, 3);
+    }
     double elapsed = emscripten_get_now() - start;
+    w *= n; h *= n;
     glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, actual);
-    if (!plat_validation) { show(w, h); web_pace(); return; }
+    if (!plat_validation) { show(w, h, n); web_pace(); return; }
     PORT_ASSERT(glGetError() == GL_NO_ERROR);
     int different = 0, first = -1;
-    for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+    if (n == 1) for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
         int i = y*w+x, j = (h-1-y)*w+x;
         if (actual[4*j] != rgba[4*i] || actual[4*j+1] != rgba[4*i+1] ||
             actual[4*j+2] != rgba[4*i+2] || actual[4*j+3] != rgba[4*i+3]) {
@@ -101,6 +142,6 @@ void plat_present(long frame)
     MAIN_THREAD_EM_ASM({
         Module.presentations.push({frame:$0, width:$1, height:$2, different:$3, first:$4, ms:$5, pixels:Array.from(HEAPU8.subarray($6, $6 + $1 * $2 * 4))});
     }, (int)frame, w, h, different, first, elapsed, actual);
-    show(w, h);
+    show(w, h, n);
     web_pace();
 }

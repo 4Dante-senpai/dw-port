@@ -194,8 +194,9 @@ endif()
 
 # Hardware models (CD over the Pack and GTE).
 add_library(dw1_backend STATIC port/backend/cdrom.c port/backend/gte.c port/backend/spu.c port/backend/xa.c port/backend/mdec.c
-  port/backend/gpu_soft/gpu_soft.c)
+  port/backend/gpu_soft/gpu_soft.c port/backend/precise.c)
 target_link_libraries(dw1_backend PUBLIC dw1_pack_lib)
+target_link_libraries(dw1_backend PUBLIC m)
 target_compile_options(dw1_backend PRIVATE -Wall -Wextra -Werror)
 if(EMSCRIPTEN)
   # Mixing and decoding share the game's real-time budget. Keep debug asserts,
@@ -858,7 +859,7 @@ if(EMSCRIPTEN)
   configure_file(port/web/audio_worklet.js ${CMAKE_BINARY_DIR}/audio_worklet.js COPYONLY)
   configure_file(port/web/io_worker.js ${CMAKE_BINARY_DIR}/io_worker.js COPYONLY)
   configure_file(port/web/dev/index.html ${CMAKE_BINARY_DIR}/dw1.html COPYONLY)
-  add_executable(dw1 port/host/web/main.c port/host/web/present_gl.c port/host/web/pace.c port/host/web/input.c port/host/web/audio.c port/host/web/card.c port/host/web/state.c
+  add_executable(dw1 port/host/web/main.c port/host/web/present_gl.c port/host/web/pace.c port/host/web/input.c port/host/web/audio.c port/host/web/card.c port/host/web/state.c port/backend/gpu_gl/gpu_gl.c
     ${DW1_PSYQ_STUBS} $<TARGET_OBJECTS:dw1_game_objs>)
   target_link_libraries(dw1 dw1_runtime dw1_web_audio_rate)
   set_property(TARGET dw1 APPEND PROPERTY LINK_DEPENDS
@@ -867,8 +868,16 @@ if(EMSCRIPTEN)
   target_link_options(dw1 PRIVATE -Wl,--Map=${CMAKE_BINARY_DIR}/dw1.map -Wl,--fatal-warnings -sINITIAL_MEMORY=67108864 -sALLOW_MEMORY_GROWTH=0
     -sEMULATE_FUNCTION_POINTER_CASTS=1 -sOFFSCREENCANVAS_SUPPORT=1 -sPTHREAD_POOL_SIZE=5 -sEXIT_RUNTIME=0
     --pre-js ${CMAKE_SOURCE_DIR}/port/web/thread_storage_guard.js
-    -sEXPORTED_FUNCTIONS=_main,_io_mailbox_address,_web_control_address,_web_input_address,_web_frame_address,_web_audio_address,_web_audio_delivery_address,_web_audio_enable,_web_card_address,_web_card_attach,_web_state_address,_web_state_buffer,_card_image_data -sEXPORTED_RUNTIME_METHODS=callMain
+    -sEXPORTED_FUNCTIONS=_main,_io_mailbox_address,_web_control_address,_web_input_address,_web_frame_address,_web_audio_address,_web_audio_delivery_address,_web_audio_enable,_web_card_address,_web_card_attach,_web_state_address,_web_state_buffer,_web_renderer_set,_card_image_data -sEXPORTED_RUNTIME_METHODS=callMain
     -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sGL_ASSERTIONS=1)
+  # test_gpu.html: the GPU cases on the WebGL2 Renderer (suite gpu).
+  add_executable(test_gpu port/backend/tests/test_gpu.c port/backend/gpu_gl/gpu_gl.c)
+  set_target_properties(test_gpu PROPERTIES SUFFIX .html)
+  target_link_libraries(test_gpu dw1_backend)
+  target_compile_options(test_gpu PRIVATE -Wall -Wextra -Werror)
+  target_link_options(test_gpu PRIVATE -sINITIAL_MEMORY=67108864 -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sEXIT_RUNTIME=1)
+  add_test(NAME web_gpu COMMAND python3 -I -B ${CMAKE_SOURCE_DIR}/port/web/tests/run.py ${CMAKE_BINARY_DIR} gpu)
+  set_tests_properties(web_gpu PROPERTIES TIMEOUT 600)
   add_custom_command(TARGET dw1 POST_BUILD
     BYPRODUCTS ${CMAKE_BINARY_DIR}/dw1.map
     COMMAND python3 -I -B ${CMAKE_SOURCE_DIR}/tools/port/savestate/ranges.py ${CMAKE_BINARY_DIR}/dw1.map ${CMAKE_BINARY_DIR}/dw1.wasm ${CMAKE_BINARY_DIR}/dw1.ranges ${CMAKE_BINARY_DIR}/dw1.js)
@@ -973,6 +982,12 @@ if(EMSCRIPTEN)
   add_test(NAME web_state COMMAND python3 -I -B
     ${CMAKE_SOURCE_DIR}/port/web/tests/run.py ${CMAKE_BINARY_DIR} state)
   set_tests_properties(web_state PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 5400 RUN_SERIAL TRUE FIXTURES_REQUIRED disc_pack)
+  add_test(NAME web_video COMMAND python3 -I -B
+    ${CMAKE_SOURCE_DIR}/port/web/tests/run.py ${CMAKE_BINARY_DIR} video)
+  # Both Renderers side by side in a map and in a battle (story 5.1).
+  add_test(NAME web_renderer COMMAND ${CMAKE_COMMAND} -E env DW1_RENDERER=1 "DW1_STARTS=trn std" python3 -I -B
+    ${CMAKE_SOURCE_DIR}/port/web/tests/run.py ${CMAKE_BINARY_DIR} starts)
+  set_tests_properties(web_video web_renderer PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 7200 RUN_SERIAL TRUE FIXTURES_REQUIRED disc_pack)
   # The scene_starts cards and digests in both browsers (stories 6.2 to 6.6).
   add_test(NAME web_starts COMMAND python3 -I -B
     ${CMAKE_SOURCE_DIR}/port/web/tests/run.py ${CMAKE_BINARY_DIR} starts)

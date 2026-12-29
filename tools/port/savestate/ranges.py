@@ -11,8 +11,9 @@ objects whose data points to the heap or to an open file.
 import hashlib, json, re, sys
 from pathlib import Path
 
-# Pack handle, boot copies of the overlays, trace FILE, and the Memory cards (they belong to the host).
-LEFT_OUT = ('cdrom.c', 'overlay.c', 'stub.c', 'card_image.c')
+# Pack handle, boot copies of the overlays, trace FILE, the Memory cards (they belong to the host), and the positions
+# only the image uses.
+LEFT_OUT = ('cdrom.c', 'overlay.c', 'stub.c', 'card_image.c', 'precise.c')
 # "ADDRESS OFFSET SIZE OBJECT:(SECTION)" from wasm-ld, " SECTION ADDRESS SIZE OBJECT" from GNU ld.
 GNU = re.compile(r' (\S+)\s+0x([0-9a-f]+)\s+0x([0-9a-f]+) (\S.*)$')
 INPUT = re.compile(r'\s*([0-9a-f]+)\s+([0-9a-f]+)\s+([0-9a-f]+)\s+(\S+):\(([^)]+)\)$')

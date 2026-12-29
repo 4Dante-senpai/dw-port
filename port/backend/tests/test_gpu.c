@@ -8,6 +8,14 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef __EMSCRIPTEN__
+/* The same cases on the WebGL2 Renderer: its VRAM must be the software one after each of them (story 5.1). */
+#include <emscripten/html5.h>
+#include "../gpu_gl/gpu_gl.h"
+#include "../precise.h"
+#include <GLES3/gl3.h>
+#include <math.h>
+#endif
 static const char *scenario;
 static int failures;
 #define CHECK(c) do { if (!(c)) { fprintf(stderr,"FAIL %s:%d [%s] %s\n",__FILE__,__LINE__,scenario,#c); failures++; } } while (0)
@@ -18,8 +26,24 @@ static void reset(const char *name)
 {
     scenario=name; gpu_reset(1); gpu_fill(0,0,1024,512,0);
 }
+static void same(void)
+{
+#ifdef __EMSCRIPTEN__
+    static uint16_t gl[1024*512];
+    int different=0, first=-1;
+    if (!gpu_gl_scale()) return;
+    gpu_gl_read(gl);
+    for (int i=0;i<1024*512;i++) if (gl[i]!=gpu_vram()[i] && !different++) first=i;
+    if (different) {
+        fprintf(stderr,"FAIL [%s] WebGL2 at %dx differs in %d pixels, first (%d,%d): %04x, expected %04x\n",scenario,gpu_gl_scale(),different,
+                first%1024,first/1024,gl[first],gpu_vram()[first]);
+        failures++; gpu_gl_enable(gpu_gl_scale(),0);
+    }
+#endif
+}
 static void hash(void)
 {
+    same();
     static const struct { const char *name, *digest; } baselines[] = {
         {"GT3-interpolation", "8906980db9a995808ab1d7a0770fc9bf4c19d18b6bc231250835b7e267c5379d"},
         {"GT4-interpolation", "82dfca3ebbe48cf69fb0742fec478a53fbf59901954a81d8ee24d43cc0d4480a"},
@@ -232,9 +256,107 @@ static void clipping_and_display(void)
     uint32_t truncated[]={0x20808080}; CHECK(gpu_gp0(truncated,1).pixels==0);
     uint32_t ignored[]={0xc0000000,0,xy(1,1)};CHECK(gpu_gp0(ignored,3).pixels==0);
 }
+static uint32_t seed=1;
+static uint32_t rnd(uint32_t n) { seed=seed*1103515245u+12345u; return (seed>>8)%n; }
+/* Every kind of command, reading what the others drew. Compared, not pinned. Each one draws in one half of VRAM with
+ * texels and CLUT from the other: a primitive that samples its own pixels has no defined result (the console has a
+ * texture cache), and only there do the two Renderers differ. */
+static void random_commands(int rounds)
+{
+    char name[32]; static uint16_t noise[256*256];
+    for(int round=0;round<rounds && failures<10;round++) {
+        snprintf(name,sizeof(name),"random %d",round); seed=round*7919+1; reset(name);
+        for(int i=0;i<256*256;i++) noise[i]=rnd(4)?(uint16_t)rnd(65536):0;
+        gpu_load(0,0,256,256,noise); gpu_load(rnd(1024),rnd(512),256,200,noise);
+        for(int n=0;n<60;n++) {
+            uint32_t p[16]; int i=1, spread=round%3==0?1023:round%3==1?300:40, op=0x20+rnd(0x60), half=rnd(2);
+            uint32_t clut=rnd(64)|(rnd(256)|(uint32_t)!half<<8)<<6, page=!half<<4;
+            cmd(0xe1000000u|(rnd(0x4000)&~16u)|page); cmd(0xe2000000u|(rnd(3)?0:rnd(1<<20))); cmd(0xe6000000u|(rnd(4)?0:rnd(4)));
+            uint32_t x0=rnd(200),y0=rnd(200); cmd(0xe3000000u|x0|(half*256+y0)<<10); cmd(0xe4000000u|(x0+rnd(800))|(half*256+y0+rnd(256-y0))<<10);
+            cmd(0xe5000000u|rnd(64)|(half*256+rnd(64))<<11);
+            p[0]=(uint32_t)op<<24|rnd(1<<24);
+            #define POINT xy((int)rnd(spread+64)-64,(int)rnd((spread&511)+64)-64)
+            if(op<0x40) {
+                for(int k=0,nv=op&8?4:3;k<nv;k++) {
+                    if(k&&(op&16)) p[i++]=rnd(1<<24);
+                    p[i++]=POINT;
+                    if(op&4) p[i++]=rnd(65536)|(k==1?(rnd(0x200)&~16u)|page:clut)<<16;
+                }
+            } else if(op<0x60) {
+                int nv=op&8?4:2;
+                for(int k=0;k<nv;k++) { if(k&&(op&16)) p[i++]=rnd(1<<24); p[i++]=POINT; }
+                if(op&8) p[i++]=0x55555555;
+            } else {
+                p[i++]=POINT; if(op&4) p[i++]=rnd(65536)|clut<<16;
+                if(!((op>>3)&3)) p[i++]=xy(rnd(spread),rnd(200));
+            }
+            gpu_gp0(p,i);
+            if(!rnd(12)) gpu_move(rnd(1024),rnd(512),rnd(1024),rnd(512),1+rnd(200),1+rnd(200));
+            if(!rnd(12)) gpu_fill(rnd(1024),rnd(512),1+rnd(200),1+rnd(200),rnd(1<<24));
+        }
+        same();
+    }
+}
+#ifdef __EMSCRIPTEN__
+/* A right triangle whose corners fall between pixels, against its own edge equations: no pixel is off by more than the
+ * rounding of a vertex. Drawn over the display, which is what a player sees at each scale. */
+static void precise_triangle(int scale)
+{
+    static uint8_t out[64*4*64*4*4];
+    uint32_t p[]={0x200000ff,xy(8,8),xy(40,8),xy(8,40)};
+    const float x[]={8.3f,40.7f,8.3f}, y[]={8.6f,8.6f,40.2f};
+    int wrong=0, covered=0, n=64*scale;
+    reset("precise triangle"); gpu_gl_enable(scale,1);
+    for(int k=0;k<3;k++) precise_store(&p[1+k],p[1+k],(Precise){x[k],y[k],100});
+    gpu_gp0(p,4);
+    emscripten_set_canvas_element_size("#canvas",n,n);
+    gpu_gl_display(0,0,64,64);
+    glReadPixels(0,0,n,n,GL_RGBA,GL_UNSIGNED_BYTE,out);
+    for(int j=0;j<n;j++) for(int i=0;i<n;i++) {
+        float px=(i+.5f)/scale, py=(j+.5f)/scale, slack=.1f/scale;
+        float inside=fminf(fminf(px-x[0],py-y[0]),1-(px-x[0])/(x[1]-x[0])-(py-y[0])/(y[2]-y[0]));
+        int red=out[4*((n-1-j)*n+i)]>0; covered+=red;
+        if(fabsf(inside)>slack && red!=(inside>0)) wrong++;
+    }
+    CHECK(wrong==0); CHECK(covered>400*scale*scale);
+    /* Texture with perspective: one corner four times farther. u/z and 1/z are linear on the screen. Then Gouraud. */
+    static uint16_t tex[256*256]; for(int i=0;i<256*256;i++) tex[i]=(uint16_t)(1+(i&255));
+    static uint16_t got[1024*512];
+    for(int smooth=0;smooth<2;smooth++) {
+        const float z[]={100,400,100};
+        reset("perspective"); gpu_gl_enable(scale,1); gpu_load(256,0,256,256,tex);
+        uint32_t t[]={0x25808080,xy(0,0),0,xy(128,0),0x01040000|255,xy(0,128),0xff00};
+        for(int k=0;k<3;k++) precise_store(&t[1+2*k],t[1+2*k],(Precise){k==1?128:0,k==2?128:0,smooth?z[k]:100});
+        gpu_gp0(t,7); gpu_gl_read(got);
+        /* gpu_gl_read takes the middle of each block (its corner at 1x is the middle too). */
+        for(int j=8;j<100;j+=13) for(int i=4;i+j<120;i+=9) {
+            float at=scale==1||scale==3?.5f:(scale/2+.5f)/scale, x=(i+at)/128, y=(j+at)/128, far=smooth?z[1]:100;
+            float u=255*x/far/((1-x-y)/100+x/far+y/100);
+            CHECK(abs(got[j*1024+i]-1-(int)u)<=1);
+        }
+    }
+    reset("precise Gouraud"); gpu_gl_enable(scale,1);
+    uint32_t g[]={0x300000ff,xy(0,0),0x0000ff00,xy(64,0),0x00ff0000,xy(0,64)};
+    for(int k=0;k<3;k++) precise_store(&g[1+2*k],g[1+2*k],(Precise){k==1?64:0,k==2?64:0,100});
+    gpu_gp0(g,6); gpu_gl_read(got);
+    int c=got[16*1024+16]; /* half red, a quarter of the others */
+    CHECK(abs((c&31)-15)<=1); CHECK(abs((c>>5&31)-8)<=1); CHECK(abs((c>>10&31)-8)<=1);
+    gpu_gl_enable(scale,0);
+}
+#endif
 int main(void)
 {
-    title_columns(); primitives(); interpolation(); joint_interpolation(); blending(); dithering(); textures(); masks_and_transfers(); clipping_and_display();
+#ifdef __EMSCRIPTEN__
+    EmscriptenWebGLContextAttributes a; emscripten_webgl_init_context_attributes(&a); a.majorVersion=2;
+    if (emscripten_webgl_make_context_current(emscripten_webgl_create_context("#canvas",&a))!=EMSCRIPTEN_RESULT_SUCCESS) return 2;
+    for(int scale=1;scale<=GPU_GL_SCALES;scale++) {
+        gpu_gl_enable(scale,0); /* 2D: whole blocks, so the same VRAM at any scale */
+        title_columns(); primitives(); interpolation(); joint_interpolation(); blending(); dithering(); textures(); masks_and_transfers(); clipping_and_display(); random_commands(scale==1?200:20);
+        precise_triangle(scale);
+    }
+    gpu_gl_enable(0,0);
+#endif
+    title_columns(); primitives(); interpolation(); joint_interpolation(); blending(); dithering(); textures(); masks_and_transfers(); clipping_and_display(); random_commands(200);
     if(failures) fprintf(stderr,"gpu: %d failures\n",failures); else puts("gpu: exact pixels and VRAM hashes passed");
     return failures?1:0;
 }
