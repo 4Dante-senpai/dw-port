@@ -48,7 +48,11 @@ void readFile(char *path, void *dest);
 #endif
 void setPosDataPolyFT4(POLY_FT4 *prim, int32_t posX, int32_t posY, int32_t width, int32_t height);
 void setUVDataPolyFT4(POLY_FT4 *prim, int32_t uvX, int32_t uvY, int32_t width, int32_t height);
+#ifdef DW1_PORT
+void VS__tickVSInput(int32_t instanceId);
+#else
 void VS__tickVSInput(void);
+#endif
 void VS_resetMatchState(void);
 void VS_loadVSAssets(int32_t arena);
 void VS_addInputObjects(void);

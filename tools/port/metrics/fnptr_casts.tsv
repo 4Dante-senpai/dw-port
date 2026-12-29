@@ -119,18 +119,16 @@ callback	src/vs/vs_camera.c	640	22	(TickFunction)VS_tickCameraChase, NULL);	EMUL
 callback	src/vs/vs_camera.c	702	22	(TickFunction)VS_tickCameraIntro, NULL);	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
 callback	src/vs/vs_camera.c	823	23	(TickFunction)VS_tickFighterCounter, (RenderFunction)VS_renderFighterCounter);	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
 callback	src/vs/vs_camera.c	823	60	(RenderFunction)VS_renderFighterCounter);	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
-callback	src/vs/vs_combat.c	1440	28	(RenderFunction)VS__renderTimeoutText);	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
+callback	src/vs/vs_combat.c	1445	28	(RenderFunction)VS__renderTimeoutText);	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
 callback	src/vs/vs_effect.c	1882	22	(TickFunction)VS_tickEFEEngine, (RenderFunction)VS_renderEFEEngine);	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
 callback	src/vs/vs_effect.c	1882	54	(RenderFunction)VS_renderEFEEngine);	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
 callback	src/vs/vs_effect.c	5294	43	(RenderFunction)VS_renderPoisonEffect);	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
-callback	src/vs/vs_scene.c	1190	22	(TickFunction)VS__tickVSInput, NULL);	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
-callback	src/vs/vs_scene.c	1191	22	(TickFunction)VS__tickVSInput, NULL);	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
-callback	src/vs/vs_scene.c	1194	22	(TickFunction)VS_tickPlaytime, NULL);	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
-callback	src/vs/vs_scene.c	1591	22	(TickFunction)VS_tickVersusIntro, (RenderFunction)VS_renderVersusIntro);	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
-callback	src/vs/vs_scene.c	1591	56	(RenderFunction)VS_renderVersusIntro);	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
-callback	src/vs/vs_scene.c	1710	29	(RenderFunction)VS_renderArenaViewLeft);	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
-callback	src/vs/vs_scene.c	1713	29	(RenderFunction)VS_renderArenaViewRight);	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
-callback	src/vs/vs_scene.c	1716	29	(RenderFunction)VS_renderArenaViewFull);	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
+callback	src/vs/vs_scene.c	1198	22	(TickFunction)VS_tickPlaytime, NULL);	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
+callback	src/vs/vs_scene.c	1595	22	(TickFunction)VS_tickVersusIntro, (RenderFunction)VS_renderVersusIntro);	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
+callback	src/vs/vs_scene.c	1595	56	(RenderFunction)VS_renderVersusIntro);	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
+callback	src/vs/vs_scene.c	1714	29	(RenderFunction)VS_renderArenaViewLeft);	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
+callback	src/vs/vs_scene.c	1717	29	(RenderFunction)VS_renderArenaViewRight);	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
+callback	src/vs/vs_scene.c	1720	29	(RenderFunction)VS_renderArenaViewFull);	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
 non-prototype	src/btl/battle_effect.c	2158	14	(0x500, 0);	DW1_PORT direct ABI correction
 non-prototype	src/btl/battle_effect.c	2726	8	(prim->p, src, 0x20);	C default argument promotions; direct ABI checked by wasm-ld
 non-prototype	src/btl/battle_effect.c	4902	100	(pc[1] + (int32_t)EFE_CURRENT_DATA_SEGMENT);	C default argument promotions; direct ABI checked by wasm-ld
@@ -972,18 +970,18 @@ non-prototype	src/trn2/trn2_reward.c	98	18	(&PARTNER_ENTITY.digimonEntity.entity
 non-prototype	src/vs/vs_camera.c	353	14	(0x1a8, 0);	DW1_PORT direct ABI correction
 non-prototype	src/vs/vs_camera.c	751	14	(0x1ad, 0);	DW1_PORT direct ABI correction
 non-prototype	src/vs/vs_camera.c	856	15	(0x1ac, 0);	DW1_PORT direct ABI correction
-non-prototype	src/vs/vs_combat.c	1126	30	((int16_t)fighterId, array);	C default argument promotions; direct ABI checked by wasm-ld
-non-prototype	src/vs/vs_combat.c	1135	31	((int16_t)fighterId, array);	C default argument promotions; direct ABI checked by wasm-ld
-non-prototype	src/vs/vs_combat.c	1398	14	(0x1a3, 0);	DW1_PORT direct ABI correction
-non-prototype	src/vs/vs_combat.c	1399	14	(0x1a3, 1);	DW1_PORT direct ABI correction
-non-prototype	src/vs/vs_combat.c	1521	12	(VS__STR_DEALT, 6, 0);	C default argument promotions; direct ABI checked by wasm-ld
-non-prototype	src/vs/vs_combat.c	1522	12	(STR_DAMAGE, 0, 12);	C default argument promotions; direct ABI checked by wasm-ld
-non-prototype	src/vs/vs_combat.c	1523	12	(fighter1->name, (120 - (strlen(fighter1->name) * 6)) / 2, 24);	C default argument promotions; direct ABI checked by wasm-ld
-non-prototype	src/vs/vs_combat.c	1523	43	(fighter1->name) * 6)) / 2, 24);	C default argument promotions; direct ABI checked by wasm-ld
-non-prototype	src/vs/vs_combat.c	1524	12	(fighter2->name, (120 - (strlen(fighter2->name) * 6)) / 2, 36);	C default argument promotions; direct ABI checked by wasm-ld
-non-prototype	src/vs/vs_combat.c	1524	43	(fighter2->name) * 6)) / 2, 36);	C default argument promotions; direct ABI checked by wasm-ld
-non-prototype	src/vs/vs_combat.c	1526	14	(0x1a2, 0);	DW1_PORT direct ABI correction
-non-prototype	src/vs/vs_combat.c	1905	24	(fighterId, tech);	C default argument promotions; direct ABI checked by wasm-ld
+non-prototype	src/vs/vs_combat.c	1131	30	((int16_t)fighterId, array);	C default argument promotions; direct ABI checked by wasm-ld
+non-prototype	src/vs/vs_combat.c	1140	31	((int16_t)fighterId, array);	C default argument promotions; direct ABI checked by wasm-ld
+non-prototype	src/vs/vs_combat.c	1403	14	(0x1a3, 0);	DW1_PORT direct ABI correction
+non-prototype	src/vs/vs_combat.c	1404	14	(0x1a3, 1);	DW1_PORT direct ABI correction
+non-prototype	src/vs/vs_combat.c	1526	12	(VS__STR_DEALT, 6, 0);	C default argument promotions; direct ABI checked by wasm-ld
+non-prototype	src/vs/vs_combat.c	1527	12	(STR_DAMAGE, 0, 12);	C default argument promotions; direct ABI checked by wasm-ld
+non-prototype	src/vs/vs_combat.c	1528	12	(fighter1->name, (120 - (strlen(fighter1->name) * 6)) / 2, 24);	C default argument promotions; direct ABI checked by wasm-ld
+non-prototype	src/vs/vs_combat.c	1528	43	(fighter1->name) * 6)) / 2, 24);	C default argument promotions; direct ABI checked by wasm-ld
+non-prototype	src/vs/vs_combat.c	1529	12	(fighter2->name, (120 - (strlen(fighter2->name) * 6)) / 2, 36);	C default argument promotions; direct ABI checked by wasm-ld
+non-prototype	src/vs/vs_combat.c	1529	43	(fighter2->name) * 6)) / 2, 36);	C default argument promotions; direct ABI checked by wasm-ld
+non-prototype	src/vs/vs_combat.c	1531	14	(0x1a2, 0);	DW1_PORT direct ABI correction
+non-prototype	src/vs/vs_combat.c	1910	24	(fighterId, tech);	C default argument promotions; direct ABI checked by wasm-ld
 non-prototype	src/vs/vs_effect.c	1894	14	(0x500, 0);	DW1_PORT direct ABI correction
 non-prototype	src/vs/vs_effect.c	2467	8	(prim->p, src, 0x20);	C default argument promotions; direct ABI checked by wasm-ld
 non-prototype	src/vs/vs_effect.c	4676	99	(pc[1] + (int32_t)EFE_CURRENT_DATA_SEGMENT);	C default argument promotions; direct ABI checked by wasm-ld
@@ -1025,15 +1023,15 @@ non-prototype	src/vs/vs_main.c	553	14	(stat, value, 0x3e7);	C default argument p
 non-prototype	src/vs/vs_main.c	563	18	(0, 1, &attack->position, entity, 0x11);	C default argument promotions; direct ABI checked by wasm-ld
 non-prototype	src/vs/vs_main.c	662	20	(0, 2, &attack.position, entity, 0x11);	C default argument promotions; direct ABI checked by wasm-ld
 non-prototype	src/vs/vs_main.c	821	22	((int16_t)((&digimon->entity == ENTITY_TABLE[1]) ? 0 : 1), tech);	C default argument promotions; direct ABI checked by wasm-ld
-non-prototype	src/vs/vs_scene.c	1278	14	(0xfb9, 0);	DW1_PORT direct ABI correction
-non-prototype	src/vs/vs_scene.c	1280	14	(0x1b2, 0);	DW1_PORT direct ABI correction
-non-prototype	src/vs/vs_scene.c	1281	14	(0x1b2, 1);	DW1_PORT direct ABI correction
-non-prototype	src/vs/vs_scene.c	1371	18	((char *)name) / 2;	C default argument promotions; direct ABI checked by wasm-ld
-non-prototype	src/vs/vs_scene.c	1567	12	(VS_STR_WIN, 0, 0);	C default argument promotions; direct ABI checked by wasm-ld
-non-prototype	src/vs/vs_scene.c	1568	12	(VS_STR_LOSE, 0, 0xc);	C default argument promotions; direct ABI checked by wasm-ld
-non-prototype	src/vs/vs_scene.c	1569	12	(MAIN_D_80124C54, 0, 0xf0);	C default argument promotions; direct ABI checked by wasm-ld
-non-prototype	src/vs/vs_scene.c	1598	14	(0x19d, 0);	DW1_PORT direct ABI correction
-non-prototype	src/vs/vs_scene.c	1812	14	(0x1a7, 0);	DW1_PORT direct ABI correction
+non-prototype	src/vs/vs_scene.c	1282	14	(0xfb9, 0);	DW1_PORT direct ABI correction
+non-prototype	src/vs/vs_scene.c	1284	14	(0x1b2, 0);	DW1_PORT direct ABI correction
+non-prototype	src/vs/vs_scene.c	1285	14	(0x1b2, 1);	DW1_PORT direct ABI correction
+non-prototype	src/vs/vs_scene.c	1375	18	((char *)name) / 2;	C default argument promotions; direct ABI checked by wasm-ld
+non-prototype	src/vs/vs_scene.c	1571	12	(VS_STR_WIN, 0, 0);	C default argument promotions; direct ABI checked by wasm-ld
+non-prototype	src/vs/vs_scene.c	1572	12	(VS_STR_LOSE, 0, 0xc);	C default argument promotions; direct ABI checked by wasm-ld
+non-prototype	src/vs/vs_scene.c	1573	12	(MAIN_D_80124C54, 0, 0xf0);	C default argument promotions; direct ABI checked by wasm-ld
+non-prototype	src/vs/vs_scene.c	1602	14	(0x19d, 0);	DW1_PORT direct ABI correction
+non-prototype	src/vs/vs_scene.c	1816	14	(0x1a7, 0);	DW1_PORT direct ABI correction
 non-prototype	src/vs/vs_select.c	362	14	(0x1a0, 0);	DW1_PORT direct ABI correction
 non-prototype	src/vs/vs_select.c	363	14	(0x1a0, 1);	DW1_PORT direct ABI correction
 non-prototype	src/vs/vs_select.c	417	13	(VS__STR_PRESS_START, 0, 0);	C default argument promotions; direct ABI checked by wasm-ld

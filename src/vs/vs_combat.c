@@ -129,8 +129,13 @@ int32_t VS__combatMain(void);
 void VS__renderTimeoutText(void);
 void VS__renderTimeoutWindow(int32_t id);
 void VS__renderPlayerMarker(int32_t id);
+#ifdef DW1_PORT
+void VS___tickVSInput(int32_t player);
+void VS__tickVSInput(int32_t instanceId);
+#else
 void VS___tickVSInput();
 void VS__tickVSInput(void);
+#endif
 void VS__tickDigimonP1(int32_t instanceId);
 void VS__tickDigimonP2(int32_t instanceId);
 
@@ -2593,12 +2598,22 @@ void VS__renderPlayerMarker(id)
 }
 
 #if VERSION_IS(US)
+#ifdef DW1_PORT
+/* The object's instance is the player; on the PS1 it reaches the callee because nothing touches a0. */
+void VS__tickVSInput(int32_t instanceId)
+{
+	if (GAME_STATE == 4) {
+		VS___tickVSInput(instanceId);
+	}
+}
+#else
 void VS__tickVSInput(void)
 {
 	if (GAME_STATE == 4) {
 		VS___tickVSInput();
 	}
 }
+#endif
 
 void VS___tickVSInput(int32_t player)
 {

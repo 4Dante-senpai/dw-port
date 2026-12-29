@@ -300,3 +300,6 @@ determinar su relación con la historia. El incidente queda pendiente.
 - source_spec: `docs/implementation-artifacts/spec-6-16-bot-con-objetivos.md`
   summary: Los modos `battle`, `menus`, `care` y `npc` del bot no tienen una prueba que confirme su efecto en el juego real.
   evidence: `playtest_bot` fuerza `explore` y los tests L1 comparan contra las constantes del propio bot; un botón mal asignado pasaría todas las pruebas. `docs/port/playtest.md` marca esos controles como hipótesis. Lo resolvería un escenario determinista por modo que compruebe el efecto (menú abierto, ítem usado, combate terminado).
+- source_spec: `docs/implementation-artifacts/spec-6-18-dibujo-del-companero-en-combate.md`
+  summary: `renderCardCount` y `renderEvoChartDetail` (`src/main/game_menu.c`) llaman a `renderString` sin el noveno argumento (la sombra del texto); en el port vale lo que haya en la pila.
+  evidence: Escaneo de todas las llamadas del AST del 2026-12-29 (12.497): son las únicas que quedan con argumentos de menos. En la PS1, `renderCardCount` guarda `ra` en ese lugar de la pila (distinto de cero: con sombra). Solo cambia el dibujo de esos textos.
