@@ -132,7 +132,7 @@ test('starting the game waits for an import already started in the Shell', async
   expect(await page.evaluate(() => window.gameCard)).toBeUndefined();
   await page.evaluate(() => finishImport());
   await expect.poll(() => page.evaluate(() => window.gameCard?.length)).toBe(131072);
-  expect(await page.evaluate(() => window.gameArguments)).toEqual(['--frames', '0', '--pack', 'dw1/us.pack', '--record-inputs', 'record.txt', '--digest', 'digest.txt', '--digest-sparse']);
+  expect(await page.evaluate(() => window.gameArguments)).toEqual(['--frames', '0', '--pack', 'dw1/us.pack', '--record-inputs', 'record.txt', '--digest', 'digest.txt', '--digest-sparse', '--state-ranges', 'dw1.ranges']);
   expect(Buffer.from(await page.evaluate(() => window.gameCard))).toEqual(h.pattern(11));
   expect(await h.card(page)).toEqual(h.pattern(11));
 });
@@ -145,7 +145,7 @@ test('v1 database migrates without changing PortSettings; newer database is prot
   expect(await h.card(page)).toBeNull();
   await page.goto('/seed.html');
   await page.evaluate(() => new Promise((resolve, reject) => {
-    const open = indexedDB.open('dw1', 3);
+    const open = indexedDB.open('dw1', 4);
     open.onerror = () => reject(open.error);
     open.onsuccess = () => {open.result.close(); resolve();};
   }));

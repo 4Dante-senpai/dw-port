@@ -481,8 +481,9 @@ web, con y sin ventana.
 4. ¿JSPI está estable en Firefox? Si sí, puede evitar COOP/COEP (ver
    `docs/research/web-constraints.md`).
 5. ¿El contenido de `SHOP_REL.BIN` se usa en USA? (hipótesis en `docs/research/overlays.md`).
-6. ¿Qué mecanismo de save states es viable (reproducción determinista de inputs o Asyncify en el
-   hilo del Juego)? Lo responde el spike de la Historia 9.3 (FR-19).
+6. ~~¿Qué mecanismo de save states es viable?~~ Respondida por el spike de la Historia 9.3 (2026-12-29): copia de la
+   memoria en un punto seguro del bucle principal más los inputs desde ahí, sin Asyncify
+   (`docs/port/save-states.md`). Recomendación aplicada en la Historia 9.4; pendiente de confirmación del dueño.
 
 ## 11. Índice de supuestos
 

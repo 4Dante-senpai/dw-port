@@ -613,7 +613,7 @@ La Shell ofrece dos ranuras antes de «Jugar». Importa `.mcd` y `.mcr` crudos d
 131.072 bytes; rechaza cabeceras VGS y otros tamaños. Reemplazar una entrada existente,
 incluso ilegible, requiere confirmación. Exporta `digimon-world-card-<n>.mcd`.
 Si se pulsa «Jugar» durante una importación, el arranque espera a que esta termine.
-«Borrar datos» elimina únicamente el Pack. Si el navegador deniega persistencia,
+«Borrar datos» elimina el Pack y los save states; las Memory cards y las opciones quedan. Si el navegador deniega persistencia,
 conviene exportar la Memory card para conservar la partida.
 
 `dw1` v2 agrega el almacén `cards` sin modificar `settings`. La carga ocurre antes de

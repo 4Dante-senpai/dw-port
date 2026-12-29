@@ -1,5 +1,6 @@
 /* Port runtime start (replaces src/main/_psstart.c, CodeWarrior's crt; AD-1, AD-5, AD-6). */
 #include <pthread.h>
+#include <setjmp.h>
 #include <stdint.h>
 #include <stdatomic.h>
 #include <stdio.h>
@@ -27,6 +28,7 @@
 #include "overlay.h"
 #include "port.h"
 #include "ps1mem.h"
+#include "savestate.h"
 
 /* The CodeWarrior linker words of __rts_info_t__.h, with their PS1 values (initializeHeap). */
 unsigned long dw1_rts_end = DW1_RTS_END;
@@ -62,6 +64,14 @@ static uint32_t mark_vblank;
 static FILE *clock_trace;
 static uint32_t frame0_vblank;
 static int have_frame0;
+
+void port_crt_state(PortStateVisit visit)
+{
+	visit(&frames, sizeof(frames));
+	visit(&watchdog_frames, sizeof(watchdog_frames));
+	visit(&frame0_vblank, sizeof(frame0_vblank));
+	visit(&have_frame0, sizeof(have_frame0));
+}
 
 void port_scene_mark(const char *name)
 {
@@ -227,6 +237,16 @@ static void watchdog(void *arg)
 	clock_schedule((uint64_t)WATCHDOG_SECONDS * CLOCK_HZ, watchdog, NULL);
 }
 
+static jmp_buf restart;
+/* The game keeps nothing on its stack that a loaded state needs, so any nesting can be dropped. */
+_Noreturn void port_state_restart(void) { longjmp(restart, 1); }
+/* On its own: Clang rejects setjmp next to EM_ASM. */
+static __attribute__((noinline)) void run_game(void)
+{
+	setjmp(restart);
+	dw1_game_main();
+}
+
 static void *game_thread(void *arg)
 {
 	(void)arg;
@@ -256,7 +276,7 @@ static void *game_thread(void *arg)
 	}
 	clock_set_vblank_observer(capture_vblank);
 	clock_schedule((uint64_t)WATCHDOG_SECONDS * CLOCK_HZ, watchdog, NULL);
-	dw1_game_main();
+	run_game();
 	fprintf(stderr, "port: the game's main returned\n");
 	exit(1);
 }
@@ -272,6 +292,7 @@ int port_run_game(long frame_count, int until_overlay, const PortCapture *config
 	port_playtest_prepare(&capture_config);
 	port_scene_prepare(&capture_config);
 	port_overlay_snapshot_all();
+	if (port_state_prepare(&capture_config.state)) return 1;
 	/* Every object an OT can point to must be in the 16 MB window (AD-5); fatal in any build. */
 	if (!ps1_in_window(game_stack) || !ps1_in_window(game_stack + GAME_STACK_SIZE - 1) ||
 	    !ps1_in_window(Ps1_Ram) || !ps1_in_window(Ps1_Ram + PS1_RAM_SIZE - 1) ||

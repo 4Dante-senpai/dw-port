@@ -5,7 +5,7 @@ const {errors, store} = require('./storage.cjs');
 const {padRead, input, running, expectLatched, fakePad, setPad} = require('./input_helpers.cjs');
 const CROSS = 1 << 14, CIRCLE = 1 << 13, SQUARE = 1 << 15;
 // docs/port/controls.md, as PortSettings v5.
-const DEFAULTS = {schema_version: 5, volume: 1, scale: 1, speed: 1, stick_dpad: false, controls: {
+const DEFAULTS = {schema_version: 6, volume: 1, scale: 1, speed: 1, autosave: 60, stick_dpad: false, controls: {
   keyboard: {select: ['Backspace'], start: ['Enter'], up: ['ArrowUp', 'KeyW'], right: ['ArrowRight', 'KeyD'],
     down: ['ArrowDown', 'KeyS'], left: ['ArrowLeft', 'KeyA'], l2: ['Digit1'], r2: ['Digit3'], l1: ['KeyQ'],
     r1: ['KeyE'], triangle: ['KeyI'], circle: ['KeyL'], cross: ['KeyK'], square: ['KeyJ'], fast: ['KeyF']},
@@ -43,7 +43,7 @@ test('a reassigned key survives a reload and reaches PadRead', async ({page}, in
   await page.locator('#options summary').click();
   await expect(cell(page, 'cross', 'keys')).toHaveText('KeyZ');
   const stored = await record(page);
-  expect(stored.schema_version).toBe(5);
+  expect(stored.schema_version).toBe(6);
   expect(stored.controls.keyboard.cross).toEqual(['KeyZ']);
   await running(page);
   await expectKey(page, 'z', CROSS);
@@ -247,7 +247,7 @@ test('a schema_version 1 record migrates without losing data', async ({page}, in
   await expect(cell(page, 'cross', 'keys')).toHaveText('KeyZ');
   await expect(page.locator('#stick-dpad')).toBeChecked();
   const migrated = await record(page);
-  expect(migrated).toEqual({schema_version: 5, volume: 1, scale: 1, speed: 1, stick_dpad: true, unknown_future_field: {kept: [1, 2, 3]},
+  expect(migrated).toEqual({schema_version: 6, volume: 1, scale: 1, speed: 1, autosave: 60, stick_dpad: true, unknown_future_field: {kept: [1, 2, 3]},
     controls: {keyboard: {...Object.fromEntries(Object.keys(DEFAULTS.controls.keyboard).map(b => [b, []])),
       cross: ['KeyZ'], circle: ['KeyX'], start: ['Enter'], fast: ['KeyF']}, gamepad: DEFAULTS.controls.gamepad}});
   await running(page);
@@ -278,7 +278,7 @@ for (const [name, value, text] of [['newer', {schema_version: 99, anything: true
     // The change lives in memory for this session, and the next one starts from the defaults.
     await page.evaluate(() => boot(['--frames', '0']));
     // A live game, unlike the test URLs, always records and hashes few screens.
-    expect(await page.evaluate(() => Module.arguments)).toEqual(expect.arrayContaining(['--record-inputs', '--digest-sparse']));
+    expect(await page.evaluate(() => Module.arguments)).toEqual(expect.arrayContaining(['--record-inputs', '--digest-sparse', '--state-ranges', 'dw1.ranges']));
     await expect.poll(() => page.evaluate(() => window.Module?.control?.().vblanks ?? 0), {timeout: 30000}).toBeGreaterThan(120);
     await expectKey(page, 'z', CROSS);
     expect(await record(page)).toEqual(value);
@@ -384,7 +384,7 @@ test('fast forward does not take a key that the player already uses', async ({pa
   await options(page);
   await expect(cell(page, 'fast', 'keys')).toHaveText('—');
   const migrated = await record(page);
-  expect(migrated).toEqual({...v4, schema_version: 5, speed: 1, controls: {
+  expect(migrated).toEqual({...v4, schema_version: 6, speed: 1, autosave: 60, controls: {
     keyboard: {...v4.controls.keyboard, fast: []}, gamepad: {...v4.controls.gamepad, fast: [11]}}});
   expect(failures).toEqual([]);
 });

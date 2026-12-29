@@ -104,13 +104,13 @@ test('v2 migration preserves extras; volume persists; restore only restores cont
   await page.locator('#restore-defaults').click();
   await expect.poll(() => store(page)).toBeTruthy();
   const previous = await store(page);
-  delete previous.volume; delete previous.scale; delete previous.speed;
+  delete previous.volume; delete previous.scale; delete previous.speed; delete previous.autosave;
   delete previous.controls.keyboard.fast; delete previous.controls.gamepad.fast; previous.schema_version = 2; previous.extra = {kept: [1, 2]};
   previous.controls.extra = 'kept';
   await store(page, previous); await page.reload();
   await expect(page.locator('#launcher')).toBeVisible();
   const migrated = await store(page);
-  expect(migrated).toEqual({...previous, schema_version: 5, volume: 1, scale: 1, speed: 1,
+  expect(migrated).toEqual({...previous, schema_version: 6, volume: 1, scale: 1, speed: 1, autosave: 60,
     controls: {...previous.controls, keyboard: {...previous.controls.keyboard, fast: ['KeyF']},
       gamepad: {...previous.controls.gamepad, fast: [11]}}});
   await page.locator('#options summary').click();

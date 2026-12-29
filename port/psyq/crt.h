@@ -1,6 +1,8 @@
 #ifndef PORT_CRT_H
 #define PORT_CRT_H
 
+#include "savestate.h"
+
 typedef struct {
 	const char *mark;
 	unsigned long vblank;
@@ -20,6 +22,7 @@ typedef struct {
 	int digest_sparse; /* hash the screen only on multiples of digest_every */
 	unsigned long vblank_limit; /* Stop N VBlanks after frame 0; independent of capture. */
 	int state_fd, input_fd; /* Live playtest channel (native only); -1 = none. */
+	PortStateConfig state;
 } PortCapture;
 
 /* Starts the game on its own thread (static stack in the OT window) and waits. With

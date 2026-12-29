@@ -233,6 +233,9 @@ static void alias_loaded(int lib)
 	memcpy(alias_watch[lib].copy, alias_watch[lib].at, size);
 }
 
+/* A loaded save state brings the watches of another run, whose copies are not in this heap. */
+void port_overlay_alias_drop(void) { memset(alias_watch, 0, sizeof(alias_watch)); }
+
 void port_overlay_alias_tick(void)
 {
 	for (int i = 1; i < PORT_OVERLAY_COUNT; i++) {

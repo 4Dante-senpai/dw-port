@@ -2,6 +2,7 @@
  * Observation never calls a timed PsyQ API or writes VRAM. */
 #include "playtest.h"
 #include "clock.h"
+#include "savestate.h"
 #include "../backend/gpu.h"
 #include "../host/pack/sha256.h"
 #include <stdio.h>
@@ -65,6 +66,15 @@ void port_playtest_pad(uint16_t mask)
         ring_mask[ring_total++ % PORT_PLAYTEST_RING] = mask;
     }
     pad = mask;
+}
+void port_playtest_state(PortStateVisit visit)
+{
+    visit(&origin, sizeof(origin)); visit(&last, sizeof(last)); visit(&overlay, sizeof(overlay));
+    visit(&rand_count, sizeof(rand_count)); visit(&rand_last, sizeof(rand_last)); visit(&pad, sizeof(pad));
+    visit(&started, sizeof(started)); visit(&sampled, sizeof(sampled));
+    visit(&pending, sizeof(pending)); visit(&pending_k, sizeof(pending_k));
+    visit(chain, sizeof(chain)); visit(digest_text, sizeof(digest_text)); visit(display_text, sizeof(display_text));
+    visit(ring_k, sizeof(ring_k)); visit(ring_mask, sizeof(ring_mask)); visit(&ring_total, sizeof(ring_total));
 }
 unsigned port_playtest_recent(unsigned n, uint32_t *k, uint16_t *mask)
 {

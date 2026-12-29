@@ -34,6 +34,7 @@ static int usage(const char *argv0)
 	                "  --capture-mark NAME --capture-vblank K --capture FILE  capture after mark + K VBlanks\n"
 	                "  --digest FILE --digest-every N --record-inputs FILE  playtest observation\n"
 		                "  --digest-sparse  hash the screen only every --digest-every VBlanks\n"
+	                "  --state-ranges FILE [--save-state FILE --save-state-vblank K] [--load-state FILE]  save states\n"
 	                "  --state-fd N [--input-fd M]  write one state record per VBlank to fd N; with M, lockstep masks\n"
 	                "  --death-file FILE  on death, write state, recent inputs and frames to FILE\n"
 	                "  --clock-trace FILE  write deterministic clock events\n"
@@ -107,6 +108,15 @@ int native_cli_parse(int argc, char **argv, NativeCli *options)
                 if (death_fd >= 0 || !*path) return usage(argv[0]);
                 death_fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0600);
                 if (death_fd < 0) { perror("dw1: death file"); return usage(argv[0]); }
+                continue;
+            }
+            if (!strcmp(argv[i], "--state-ranges")) { config.state.ranges = argv[++i]; continue; }
+            if (!strcmp(argv[i], "--load-state")) { config.state.load = argv[++i]; continue; }
+            if (!strcmp(argv[i], "--save-state")) { config.state.save = argv[++i]; continue; }
+            if (!strcmp(argv[i], "--save-state-vblank")) {
+                char *end; const char *value = argv[++i]; errno = 0;
+                config.state.save_vblank = strtoul(value, &end, 10);
+                if (errno || *value < '0' || *value > '9' || *end) return usage(argv[0]);
                 continue;
             }
             if (!strcmp(argv[i], "--digest")) { config.digest = argv[++i]; continue; }

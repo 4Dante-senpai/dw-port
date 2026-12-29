@@ -181,6 +181,10 @@ void fillEFEXTable(void);
 void initializeFadeData(void);
 int32_t loadTIMFile(char *path, void *buffer);
 
+#if defined(DW1_PORT) && !defined(DW1_ABI_AUDIT)
+int port_state_pending(void);
+void port_state_point(void);
+#endif
 int32_t main(void);
 void applyDrawOffset(int32_t offset);
 void pollInputGame(void);
@@ -3408,6 +3412,13 @@ int32_t main(void)
 #if VERSION_REGION_IS(PAL)
 	SetVideoMode(MODE_PAL);
 #endif
+#if defined(DW1_PORT) && !defined(DW1_ABI_AUDIT)
+	/* A save state replaces everything below: go straight to the frame loop. */
+	if (port_state_pending()) {
+		MAIN_STATE = 0;
+		goto port_resume;
+	}
+#endif
 	initializeHeap();
 	SsInit();
 	ResetCallback();
@@ -3547,7 +3558,13 @@ int32_t main(void)
 #if VERSION_EQUAL_OR_NEWER(US)
 		recalculatePPandArena();
 #endif
+#if defined(DW1_PORT) && !defined(DW1_ABI_AUDIT)
+port_resume:
+#endif
 		while (MAIN_STATE != 3) {
+#if defined(DW1_PORT) && !defined(DW1_ABI_AUDIT)
+			port_state_point();
+#endif
 			gameLoop();
 		}
 		cleanupGame();

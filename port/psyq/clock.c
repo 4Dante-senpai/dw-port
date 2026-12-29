@@ -65,6 +65,13 @@ static void check_thread(void)
 	CLOCK_FATAL(pthread_equal(owner, pthread_self()), "used from a second thread");
 }
 
+/* After a save state is loaded: the saved owner is the thread of another run. */
+void clock_adopt_thread(void)
+{
+	owner = pthread_self();
+	has_owner = 1;
+}
+
 uint64_t clock_vblank_cycle(uint32_t k)
 {
 	/* Split the period, not k: a large rational denominator otherwise overflows

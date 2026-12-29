@@ -149,7 +149,7 @@ web-disc:
     - cmake --build --preset native-asan
     - cmake --preset web-release
     - cmake --build --preset web-release
-    - tools/port/ci/ctest_no_skip.sh --preset web-release --output-on-failure -R "^(web_playtest|web_battle|web_starts|web_speed|web_session)$"
+    - tools/port/ci/ctest_no_skip.sh --preset web-release --output-on-failure -R "^(web_playtest|web_battle|web_starts|web_speed|web_state|web_session)$"
 
 native-disc:
   extends: .disc_suite

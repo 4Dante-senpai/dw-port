@@ -7,6 +7,8 @@
 #include <stdio.h>
 #include "../../psyq/clock.h"
 #include "../../psyq/crt.h"
+#include "../../psyq/savestate.h"
+#include "state.h"
 
 /* i32 words shared with the Shell (pauseControls in port/web/dev/index.html uses these indices):
  * pause (main thread: 1 = hold at the next VSync), held (1 while the game thread waits), VBlanks
@@ -36,8 +38,16 @@ void web_pace_hold(void)
     deadline = now_ns();
     remainder = 0;
 }
+/* After a load the VBlank count jumps: anchor again at the next frame. */
+void web_pace_restart(void) { anchored = 0; remainder = 0; }
 void web_pace(void)
 {
+    if (port_state_pending()) port_state_restart();
+    if (web_state_replaying()) {
+        web_pace_restart();
+        if (atomic_load(&control[PAUSE])) web_pace_hold();
+        return;
+    }
     if (port_capture_active()) return;
     uint32_t stall = atomic_exchange(&control[STALL], 0);
     for (double until = emscripten_get_now() + stall, left; stall && (left = until - emscripten_get_now()) > 0;)
@@ -69,4 +79,5 @@ void web_pace(void)
     while ((now = now_ns()) < deadline && !atomic_load(&control[PAUSE]))
         emscripten_futex_wait((void *)&control[PAUSE], 0, (deadline - now) / 1e6);
     if (atomic_load(&control[PAUSE])) web_pace_hold();
+    if (port_state_pending()) port_state_restart();
 }

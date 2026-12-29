@@ -14,6 +14,9 @@
   <canvas id="screen" width="320" height="240"></canvas>
   <button id="pause" hidden>Pausa</button>
   <button id="fullscreen">Pantalla completa</button>
+  <button id="save-state" hidden>Guardar estado</button>
+  <button id="load-state" hidden disabled>Cargar estado</button>
+  <span id="state-status" role="status"></span>
   <button id="record-inputs" hidden>Descargar inputs</button>
 </div>
 <p id="audio-warning" role="status"></p>
@@ -39,12 +42,19 @@
   <p id="settings-warning"></p>
   <button id="load-pack" hidden disabled>Cargar Pack</button>
   <button id="play" disabled>Jugar</button>
+  <button id="continue" hidden>Continuar donde estaba</button>
+  <button id="continue-previous" hidden>Continuar la partida anterior</button>
+  <button id="continue-saved" hidden>Continuar desde el estado guardado</button>
+  <p id="state-warning" role="status"></p>
   <details id="options">
     <summary>Opciones</summary>
     <label><input id="stick-dpad" type="checkbox"> Stick izquierdo como cruceta</label>
     <label id="volume-control">Volumen <input id="volume" type="range" min="0" max="100" value="100"><output id="volume-value">100 %</output></label>
     <button id="scale"></button>
     <button id="speed"></button>
+    <label>Guardado automático <select id="autosave">
+      <option value="0">No</option><option value="30">Cada 30 s</option><option value="60">Cada minuto</option><option value="300">Cada 5 minutos</option>
+    </select></label>
     <table id="controls">
       <thead><tr><th>PlayStation</th><th>Teclado</th><th>Gamepad</th><th></th></tr></thead>
       <tbody></tbody>
@@ -119,6 +129,7 @@ async function start() {
   volumeControls();
   scaleControls();
   speedControls();
+  autosaveControls();
   if (!location.search) { launch(); return; }
   const args = ['--frames', query.get('frames') || '1', ...(query.get('pattern') === '1' ? ['--pattern'] : []),
     ...(query.get('validate') === '1' ? ['--validate'] : [])];
@@ -133,6 +144,7 @@ async function start() {
   if (query.has('digest') || query.has('record-inputs')) args.push('--digest', 'digest.txt', '--digest-every', query.get('digest-every') || '60');
   if (query.has('digest-sparse')) args.push('--digest-sparse');
   if (query.has('record-inputs')) args.push('--record-inputs', 'record.txt');
+  if (query.has('states')) args.push('--state-ranges', 'dw1.ranges');
   if (query.has('audio-ramp')) args.push('--audio-ramp');
   if (query.get('audio') === '1') {
     const play = document.querySelector('#play');
@@ -200,6 +212,11 @@ function speedControls() {
   button.onclick = () => { portSettings.speed = 3 - portSettings.speed; render(); saveSettings(); button.blur(); };
   render();
 }
+function autosaveControls() {
+  const select = document.querySelector('#autosave');
+  select.value = portSettings.autosave;
+  select.onchange = () => { portSettings.autosave = Number(select.value); saveSettings(); };
+}
 async function setupAudio(context) {
   const address = Module._web_audio_address();
   const words = new Int32Array(HEAPU8.buffer, address + 8192 * 4, 4);
@@ -245,10 +262,10 @@ async function setupAudio(context) {
     context.suspend().catch(() => {});
   }
 }
-function boot(args, audioContext) {
+function boot(args, audioContext, resume = query.get('continue')) {
   // Live sessions keep a replay and a digest snapshot at the same VBlank. Hashing every screen would leave a slow
   // machine without time for x2, so only the snapshot's screens count.
-  if (!location.search) args.push('--record-inputs', 'record.txt', '--digest', 'digest.txt', '--digest-sparse');
+  if (!location.search) args.push('--record-inputs', 'record.txt', '--digest', 'digest.txt', '--digest-sparse', '--state-ranges', 'dw1.ranges');
   const download = document.querySelector('#record-inputs');
   download.hidden = !args.includes('--record-inputs');
   download.onclick = () => {
@@ -298,6 +315,10 @@ function boot(args, audioContext) {
         if (!response.ok) throw Error('Replay HTTP ' + response.status);
         FS.writeFile('replay.txt', await response.text());
       }
+      if (args.includes('--state-ranges')) {
+        FS.writeFile('dw1.ranges', dw1State);
+        await saveStates(resume);
+      }
       mainStarted = true;
       Module.callMain(Module.arguments);
     } catch (error) { Module.printErr(error.message); Module.finished = 1; Module.onFinished?.(); }
@@ -311,13 +332,139 @@ function boot(args, audioContext) {
     Atomics.store(Module.ioShutdown, 0, 1);
     Atomics.notify(new Int32Array(HEAPU8.buffer, Module._io_mailbox_address(), 1), 0);
   }
-  addEventListener('beforeunload', () => { Module.cards?.flush(); closeIO(); });
-  addEventListener('pagehide', () => { Module.cards?.flush(); closeIO(); });
+  addEventListener('beforeunload', () => { Module.cards?.flush(); Module.states?.leave(); closeIO(); });
+  addEventListener('pagehide', () => { Module.cards?.flush(); Module.states?.leave(); closeIO(); });
   addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
   const script = document.createElement('script');
   script.src = '/dw1.js' + (query.has('poison') ? '?poison=1' : '');
   script.onerror = () => { status.textContent = 'No se pudo descargar el juego. Recargá la página para reintentar.'; };
   document.head.append(script);
+}
+// Save states (docs/port/save-states.md): "auto" and "manual" in the store "states". Each one is a copy of the game's
+// memory ("<name>-copy", ArrayBuffer) and a small record with the inputs from that copy to the VBlank of the save.
+const stateBuild = text => /build ([0-9a-f]{64})/.exec(text)?.[1];
+function readState(name) { return dwStore('states', 'readonly', store => store.get(name)); }
+async function saveStates(resume) {
+  // Indices of the enum in port/host/web/state.c.
+  const words = new Int32Array(HEAPU8.buffer, Module._web_state_address(), 7);
+  const [COPIES, BASE_VBLANK, BASE_ADDRESS, SIZE, VBLANK, LOAD, UNTIL] = words.keys();
+  const read = index => Atomics.load(words, index) >>> 0;
+  const build = stateBuild(dw1State);
+  const save = document.querySelector('#save-state'), load = document.querySelector('#load-state');
+  const message = document.querySelector('#state-status');
+  const copies = {}; // the copy each stored record belongs to
+  let loading;
+  const busy = () => loading || read(VBLANK) < read(UNTIL);
+  // Recorded inputs up to a VBlank, and after it. The cut is near the end, whatever the length of the game.
+  const split = (text, vblank) => {
+    let end = text.length;
+    while (end) {
+      const line = text.lastIndexOf('\n', end - 2) + 1;
+      if (parseInt(text.slice(line, end), 10) <= vblank) break;
+      end = line;
+    }
+    return [text.slice(0, end), text.slice(end)];
+  };
+  const record = copy => {
+    // The game publishes a VBlank after recording its inputs, so the VBlank is read first.
+    const until = read(VBLANK);
+    return {build, copy, until, inputs: split(split(Module.recordedInputs || '', until)[0], copy.vblank)[1], saved: Date.now()};
+  };
+  let own = false; // the stored "auto" belongs to this page's game
+  // Resolves to false when there is nothing to save yet (title, new game before the first map).
+  async function store(name) {
+    if (busy() || Module.finished !== undefined) return false;
+    const taken = read(COPIES);
+    if (!taken) return false;
+    const vblank = read(BASE_VBLANK), address = read(BASE_ADDRESS);
+    const data = HEAPU8.slice(address, address + read(SIZE)).buffer;
+    // The game writes the other buffer next, so this one was whole unless two more copies started.
+    if (read(COPIES) !== taken) return store(name);
+    const copy = {id: crypto.randomUUID(), vblank}, value = record(copy);
+    const inputs = split(Module.recordedInputs || '', vblank)[0];
+    const previous = copies[name], rotate = name === 'auto' && !own;
+    // Before the transaction ends: leave() queues its record behind this one.
+    copies[name] = copy;
+    if (rotate) own = true;
+    try {
+      await dwStore('states', 'readwrite', states => {
+        const write = () => { states.put({id: copy.id, data, inputs}, name + '-copy'); return states.put(value, name); };
+        if (!rotate) return write();
+        // «Jugar» instead of «Continuar» must not cost the last game: its autosave moves to "previous".
+        const old = states.get('auto'), oldCopy = states.get('auto-copy');
+        oldCopy.onsuccess = () => {
+          if (old.result && oldCopy.result) { states.put(old.result, 'previous'); states.put(oldCopy.result, 'previous-copy'); }
+          write();
+        };
+        return oldCopy;
+      }, undefined, !rotate);
+    } catch (error) {
+      if (copies[name] === copy) copies[name] = previous;
+      if (rotate) own = false;
+      throw error;
+    }
+    return true;
+  }
+  // Leaves the load requested; the promise in `finished` resolves when the game has the saved memory.
+  async function request(name) {
+    if (Module.finished !== undefined) throw Error('el juego terminó');
+    if (busy()) throw Error('ya hay una carga en curso');
+    const [state, copy] = await Promise.all([readState(name), readState(name + '-copy')]);
+    if (!state || state.build !== build) throw Error('el estado es de otra versión del port');
+    if (copy?.id !== state.copy.id) throw Error('el estado guardado está incompleto');
+    // The line before the cut holds the buttons that were down at the copy.
+    const down = copy.inputs.slice(copy.inputs.lastIndexOf('\n', copy.inputs.length - 2) + 1);
+    FS.writeFile('state.txt', down + state.inputs);
+    HEAPU8.set(new Uint8Array(copy.data), Module._web_state_buffer(copy.data.byteLength));
+    loading = {before: copy.inputs, vblank: state.copy.vblank};
+    const finished = new Promise(resolve => { loading.done = resolve; });
+    Atomics.store(words, UNTIL, state.until);
+    Atomics.store(words, LOAD, 1);
+    // Any other stored copy belongs to the game being abandoned.
+    for (const other in copies) delete copies[other];
+    copies[name] = state.copy;
+    own = name === 'auto';
+    return {finished};
+  }
+  Module.states = {
+    store, restore: async name => (await request(name)).finished, copies: () => read(COPIES), vblank: () => read(VBLANK), replaying: () => busy(),
+    // Called by the game thread once its memory is the saved one.
+    loaded() {
+      Module.recordedInputs = loading.before; // the replay records the rest again
+      Module.continued = loading.vblank;
+      loading.done(); loading = undefined;
+    },
+    // The page is going away: only the inputs since the stored copy fit in what is left of it.
+    leave() {
+      if (portSettings.autosave && copies.auto && !busy() && Module.finished === undefined)
+        dwStore('states', 'readwrite', states => states.put(record(copies.auto), 'auto'), {durability: 'strict'}).catch(() => {});
+    }
+  };
+  const report = async (action, done) => {
+    try { const text = await action(); message.textContent = text ?? done; }
+    catch (error) { message.textContent = 'Estado: ' + error.message + '.'; }
+  };
+  save.onclick = () => {
+    save.blur();
+    report(async () => { if (!await store('manual')) return 'Todavía no hay partida para guardar.'; load.disabled = false; }, 'Estado guardado.');
+  };
+  load.onclick = () => { load.blur(); report(async () => { const {finished} = await request('manual'); Module.resume?.(); await finished; }, 'Estado cargado.'); };
+  save.hidden = load.hidden = false;
+  load.disabled = (await readState('manual').catch(() => null))?.build !== build;
+  let last = performance.now();
+  setInterval(() => {
+    save.disabled = busy();
+    if (busy()) message.textContent = 'Recuperando la partida…';
+    else if (message.textContent === 'Recuperando la partida…') message.textContent = '';
+    if (!portSettings.autosave || performance.now() - last < portSettings.autosave * 1000) return;
+    last = performance.now();
+    store('auto').catch(error => { message.textContent = 'No se pudo guardar el estado: ' + error.message + '.'; });
+  }, 500);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden' && portSettings.autosave) { Module.states.leave(); store('auto').catch(() => {}); }
+  });
+  // A failed load stops here: starting a new game instead would look like a lost one.
+  if (resume) await request(resume);
 }
 // Story 6.19: the testing Shell sends the recording, starting cards, log and errors to /sessions/<id>/
 // every 30 s and at the end or on a crash. It never blocks the game: it runs on the main thread, async.
@@ -343,7 +490,7 @@ function sessionUpload() {
     const list = {'meta.json': JSON.stringify({id, commit, userAgent: navigator.userAgent, started,
       slots: cards.map(slot => ({writable: slot.writable, data: !!slot.data})),
       finished: Module.finished ?? null, vblank: snapshot?.vblank ?? null, digest: snapshot?.digest ?? null,
-      digest_sparse: Module.arguments.includes('--digest-sparse'), errors}, null, 1),
+      digest_sparse: Module.arguments.includes('--digest-sparse'), continued: Module.continued, errors}, null, 1),
       'log.txt': status.textContent};
     // meta.json goes last, so the server never holds a meta newer than the inputs it describes.
     const first = {};
@@ -425,6 +572,7 @@ function pauseControls() {
     } else publish(0);
   }
   Module.onFinished = apply;
+  Module.resume = () => { manual = false; apply(); };
   // A clicked button keeps the focus, and inputControls leaves focused controls their keys.
   button.onclick = () => { manual = !manual; apply(); button.blur(); };
   document.addEventListener('visibilitychange', apply);
@@ -440,11 +588,11 @@ const LABELS = {select: 'Select', start: 'Start', up: 'Arriba', right: 'Derecha'
   fast: 'Avance rápido'};
 const FAST_FORWARD = 4;
 // PortSettings (AD-13): JSON with snake_case keys in IndexedDB "dw1", store "settings", key "port_settings".
-const SETTINGS_VERSION = 5;
+const SETTINGS_VERSION = 6;
 let portSettings, settingsWritable = false, cancelRemap;
 // The default mapping of docs/port/controls.md: keyboard codes and W3C standard gamepad indices.
 function defaultSettings() {
-  return {schema_version: SETTINGS_VERSION, stick_dpad: false, volume: 1, scale: 1, speed: 1, controls: {
+  return {schema_version: SETTINGS_VERSION, stick_dpad: false, volume: 1, scale: 1, speed: 1, autosave: 60, controls: {
     keyboard: {select: ['Backspace'], start: ['Enter'], up: ['ArrowUp', 'KeyW'], right: ['ArrowRight', 'KeyD'],
       down: ['ArrowDown', 'KeyS'], left: ['ArrowLeft', 'KeyA'], l2: ['Digit1'], r2: ['Digit3'], l1: ['KeyQ'],
       r1: ['KeyE'], triangle: ['KeyI'], circle: ['KeyL'], cross: ['KeyK'], square: ['KeyJ'], fast: ['KeyF']},
@@ -469,11 +617,12 @@ const MIGRATIONS = {
     return {...rest, schema_version: 5, speed: 1, controls: {...controls,
       keyboard: {...controls.keyboard, fast: free(controls.keyboard, 'KeyF')},
       gamepad: {...controls.gamepad, fast: free(controls.gamepad, 11)}}};
-  }
+  },
+  5: value => ({...value, schema_version: 6, autosave: 60})
 };
 // Keep the ready connection so pagehide can start its transaction synchronously.
 let dwDatabase;
-function dwStore(name, mode, action, options) {
+function dwStore(name, mode, action, options, commit = true) {
   return new Promise((resolve, reject) => {
     function run(db) {
       try {
@@ -482,16 +631,17 @@ function dwStore(name, mode, action, options) {
         tx.oncomplete = () => resolve(request.result);
         tx.onerror = tx.onabort = () => reject(tx.error || Error('IndexedDB transaction aborted'));
         // pagehide may destroy the document before automatic commit's next event-loop turn.
-        if (mode === 'readwrite') tx.commit();
+        if (mode === 'readwrite' && commit) tx.commit();
       } catch (e) { reject(e); }
     }
     if (dwDatabase) { run(dwDatabase); return; }
-    const open = indexedDB.open('dw1', 2);
+    const open = indexedDB.open('dw1', 3);
     let abandoned = false;
     open.onupgradeneeded = event => {
       if (abandoned) { open.transaction.abort(); return; }
       if (event.oldVersion < 1) open.result.createObjectStore('settings');
       if (event.oldVersion < 2) open.result.createObjectStore('cards');
+      if (event.oldVersion < 3) open.result.createObjectStore('states');
     };
     open.onerror = () => reject(open.error);
     open.onblocked = () => { abandoned = true; reject(Error('IndexedDB blocked by another connection')); };
@@ -630,7 +780,7 @@ function validSettings(value) {
   };
   return value && typeof value === 'object' && typeof value.stick_dpad === 'boolean' &&
     typeof value.volume === 'number' && Number.isFinite(value.volume) && value.volume >= 0 && value.volume <= 1 &&
-    [1, 2, 3, 4].includes(value.scale) && [1, 2].includes(value.speed) &&
+    [1, 2, 3, 4].includes(value.scale) && [1, 2].includes(value.speed) && [0, 30, 60, 300].includes(value.autosave) &&
     lists(value.controls?.keyboard, c => typeof c === 'string' && c !== '') &&
     lists(value.controls?.gamepad, i => Number.isInteger(i) && i >= 0);
 }
@@ -866,6 +1016,8 @@ async function launch() {
     busy(true);
     try {
       await request({type:'clear'});
+      await dwStore('states', 'readwrite', states => states.clear());
+      for (const id of ['#continue', '#continue-previous', '#continue-saved']) document.querySelector(id).hidden = true;
       packSha256 = '';
       available = false; state.textContent = 'Pack ausente'; warning.textContent = '';
     } catch (e) { status.textContent = e.message; }
@@ -919,6 +1071,7 @@ async function launch() {
     const audio = createAudio();
     boot(['--frames', '0', '--pack', 'dw1/us.pack'], audio);
   };
+  offerStates();
   load.onclick = () => {
     busy(true);
     const worker = new Worker('/seed_worker.js');
@@ -943,6 +1096,29 @@ async function launch() {
     worker.postMessage({url:'/__fixture/us.pack', sha256:expected});
   };
   registerOffline(metadata);
+}
+// «Continuar» appears next to «Jugar» when this build can load the stored state.
+async function offerStates() {
+  try {
+    const states = [['auto', '#continue'], ['previous', '#continue-previous'], ['manual', '#continue-saved']];
+    const records = await Promise.all(states.map(([name]) => readState(name)));
+    if (!records.some(Boolean)) return;
+    const build = stateBuild(await (await fetch('/dw1.js')).text());
+    states.forEach(([name, id], i) => {
+      const button = document.querySelector(id), record = records[i];
+      if (!record) return;
+      if (record.build !== build) {
+        document.querySelector('#state-warning').textContent = 'Hay un estado guardado con otra versión del port, que ya no se puede cargar. La partida de la Memory card sigue disponible.';
+        return;
+      }
+      button.textContent += ' (' + new Date(record.saved).toLocaleString('es') + ')';
+      button.onclick = () => boot(['--frames', '0', '--pack', 'dw1/us.pack'], createAudio(), name);
+      button.hidden = false;
+      const follow = () => { button.disabled = document.querySelector('#play').disabled; };
+      new MutationObserver(follow).observe(document.querySelector('#play'), {attributeFilter: ['disabled']});
+      follow();
+    });
+  } catch (error) { console.warn('states: ' + error.message); }
 }
 async function registerOffline(metadata) {
   const notice = document.querySelector('#update-status');
