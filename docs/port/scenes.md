@@ -230,6 +230,8 @@ renacimiento (`DOOA`, `DOO2`), vida perdida por enfermedad (`MURD`), modo VS, y 
 `BTL`, `ENDI`). `MOV` corre en todos. Cada uno juega su escena: compra,
 entrena, compite en curling, lanza la caña y un pez se lleva la carnada, pelea hasta el resultado. El digest final está
 fijado en `starts.digests` después de mirar capturas y es el mismo en release, ASan y web (`web_starts`).
+Las dos ranuras llevan siempre una card (vacía si no hay otra), como en la web: con una ranura ausente el juego la detecta
+y su estado ya difiere.
 
 Cada corrida activa el detector de aliasing de AD-6 (`DW1_ALIAS_CHECK=1`): avisa si algo escribe por la arena PS1 en los
 datos de un overlay cargado. Una lectura de CD encima no cuenta: es la reutilización normal de esa memoria.

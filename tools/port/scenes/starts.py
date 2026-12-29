@@ -129,7 +129,7 @@ def play(build, directory, inputs, vblanks, card=None, card2=False):
     if card2:
         (directory / "card2.mcd").write_bytes(card)
     result = subprocess.run([str(build), "--headless", "--pack", str(build.parent / "us.pack"), "--card1", "card1.mcd",
-                             *(["--card2", "card2.mcd"] if card2 else []),
+                             "--card2", "card2.mcd",  # both slots always hold a card, blank if new, as in the browser
                              "--inputs", "inputs.txt", "--inputs-from", "frame0", "--vblanks", str(vblanks),
                              "--digest", "digest.txt", "--digest-every", "60"],
                             cwd=directory, env=dict(os.environ, DW1_ALIAS_CHECK="1"), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=6000)
