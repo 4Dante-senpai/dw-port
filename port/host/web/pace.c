@@ -14,8 +14,8 @@
  * pause (main thread: 1 = hold at the next VSync), held (1 while the game thread waits), VBlanks
  * since the anchor, resynchronizations, pauses taken, and stall (main thread, tests only:
  * milliseconds the next frame takes on the wall, to exercise the late path), speed (main thread), and the
- * frames paced at normal speed with how many of them were not ready at their VBlank (NFR-2). */
-enum { PAUSE, HELD, VBLANKS, RESYNCHRONIZATIONS, PAUSES, STALL, SPEED, FRAMES, LATE, WORDS };
+ * frames paced at normal speed, the VBlanks they took, and the VBlanks they were late by (NFR-2). */
+enum { PAUSE, HELD, VBLANKS, RESYNCHRONIZATIONS, PAUSES, STALL, SPEED, FRAMES, LATE, PACED, WORDS };
 static _Atomic uint32_t control[WORDS];
 static uint64_t deadline, remainder;
 static uint32_t anchor_vblank, last_vblank;
@@ -61,12 +61,14 @@ void web_pace(void)
         anchor_vblank = last_vblank = vblank;
         deadline = now;
     } else {
-        remainder += (uint64_t)(vblank - last_vblank) * CLOCK_VBLANK_NUM * 1000000000ull;
+        uint32_t took = vblank - last_vblank;
+        remainder += (uint64_t)took * CLOCK_VBLANK_NUM * 1000000000ull;
         last_vblank = vblank;
         deadline += remainder / CLOCK_VBLANK_DEN / speed; remainder %= CLOCK_VBLANK_DEN;
         if (speed == 1 && previous_speed == 1) {
             atomic_fetch_add(&control[FRAMES], 1);
-            if (now > deadline) atomic_fetch_add(&control[LATE], 1);
+            atomic_fetch_add(&control[PACED], took);
+            if (now > deadline) atomic_fetch_add(&control[LATE], 1 + (uint32_t)((now - deadline) * CLOCK_VBLANK_DEN / 1000000000ull / CLOCK_VBLANK_NUM));
         }
         if (now > deadline && now - deadline > 4ull * CLOCK_VBLANK_NUM * 1000000000ull / CLOCK_VBLANK_DEN) {
             /* Fast forward asks for more than some machines give: running late is expected there. */

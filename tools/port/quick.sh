@@ -21,7 +21,7 @@ in_port 6 'for p in native-headless native-headless-release native-asan; do
 
 names=() pids=()
 run() { local name=$1; shift; "$@" >"$logs/$name.log" 2>&1 & names+=("$name"); pids+=($!); }
-run checks in_port 1 'ctest --preset native-headless --output-on-failure -R "^(scene_suite|scene_runner|status_table_repo|fnptr_inventory|playtest_unit|pre_commit|preproc_check)$"'
+run checks env -u DW1_DISC_DIR DW_CPUS=4 DW_IMAGE="$DW_IMAGE" tools/port/docker_run.sh bash -c 'ctest --preset native-headless --output-on-failure --parallel 4 -E "_compare$|^reference_(title|card|naming|map|movie|xa)|^test_preproc_check$"'
 run web in_port 2 'cmake --preset web >/dev/null && cmake --build --preset web'
 run matching env DW_IMAGE=dw-build:latest DW_CPUS=1 tools/port/docker_run.sh sh -c 'make && make compare'
 if [ ${#starts[@]} -gt 0 ]; then

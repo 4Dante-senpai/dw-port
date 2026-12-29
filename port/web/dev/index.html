@@ -291,7 +291,6 @@ async function setupAudio(context) {
     context.suspend().catch(() => {});
   }
 }
-let testingHost = Promise.resolve(false);
 function boot(args, audioContext, resume = query.get('continue')) {
   // Live sessions keep a replay and a digest snapshot at the same VBlank. Hashing every screen would leave a slow
   // machine without time for x2, so only the snapshot's screens count.
@@ -326,8 +325,8 @@ function boot(args, audioContext, resume = query.get('continue')) {
       await setupAudio(audioContext);
       pauseControls();
       // Only testing hosts, which serve the Pack, collect sessions: elsewhere nothing leaves the browser (NFR-4).
-      if (query.get('upload') === '1') sessionUpload();
-      else if (!location.search) testingHost.then(testing => testing && sessionUpload());
+      if (!location.search || query.get('upload') === '1')
+        fetch('/__fixture/us.pack.sha256', {method: 'HEAD'}).then(r => r.ok && sessionUpload(), () => {});
       showFrames();
       inputControls();
       if (args.includes('--pack') || query.has('io-test')) {
@@ -577,12 +576,12 @@ function showFrames() {
 // The game thread holds inside VSync while the pause word is 1 (port/host/web/pace.c).
 function pauseControls() {
   // Indices of the enum in port/host/web/pace.c.
-  const words = new Int32Array(HEAPU8.buffer, Module._web_control_address(), 9);
+  const words = new Int32Array(HEAPU8.buffer, Module._web_control_address(), 10);
   const button = document.querySelector('#pause');
   let manual = false;
   Module.control = () => ({pause: Atomics.load(words, 0), held: Atomics.load(words, 1),
     vblanks: Atomics.load(words, 2) >>> 0, resynchronizations: Atomics.load(words, 3), pauses: Atomics.load(words, 4),
-    frames: Atomics.load(words, 7) >>> 0, late: Atomics.load(words, 8) >>> 0});
+    frames: Atomics.load(words, 7) >>> 0, late: Atomics.load(words, 8) >>> 0, paced: Atomics.load(words, 9) >>> 0});
   Module.stall = ms => { Atomics.store(words, 5, ms); Atomics.notify(words, 5); };
   // Scene captures run without wall time, so there is nothing to pause.
   if (Module.arguments.includes('--capture-mark')) return;
@@ -1102,7 +1101,6 @@ async function launch() {
       } catch (_) { /* The fixture is optional on the user's host. */ }
       if (!gameStarted) { load.disabled = working || !expected; play.disabled = working || !available; }
     })();
-    testingHost = metadata.then(() => !!expected);
   } catch (e) { status.textContent = e.message; }
   busy(false);
   // "Jugar" is the only gesture: the AudioContext is created inside it and the game starts on this

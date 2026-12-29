@@ -287,6 +287,7 @@ testing-rollback:
 # Story 7.2: the image a player would use, on a private port of the deploy host. Public exposure is the owner's decision (7.3).
 private-deploy:
   extends: .testing_base
+  stage: testing
   resource_group: dw1-private
   timeout: 2h
   needs: [testing]

@@ -34,7 +34,7 @@ try:
         'dw1.html', 'dw1.js', 'io_worker.js', 'audio_worklet.js', 'sw.js',
         'dw1_pack.js', 'dw1_pack.wasm', 'us.tsv')]
     if served:
-        # Without the .br copies: the image check decodes them. dw1.wasm needs the map, in its own scope.
+        # Without the .br copies, compressed from these (deploy.spec.cjs compares both). dw1.wasm needs the map, in its own scope.
         deploy = [p for p in served.rglob('*') if p.is_file() and p.suffix != '.br' and p.name != 'dw1.wasm']
     failed = False
     for name, exceptions, artifacts in [('wasm', game, [(served or build) / 'dw1.wasm']),

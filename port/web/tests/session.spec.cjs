@@ -27,6 +27,7 @@ test('live session uploads and replays with the same digest in native', async ({
   await expect.poll(recorded, {timeout: 60000}).toMatch(/ 4000\n/);
   await page.keyboard.up('k');
   await expect.poll(() => page.evaluate(() => Module.finished), {timeout: 120000}).toBe(0);
+  await page.waitForFunction(() => Module.sessionUpload);
   const state = await page.evaluate(async () => {
     await Module.sessionUpload.flush();
     return {id: Module.sessionUpload.id, snapshot: Module.playtestSnapshot, warning: document.querySelector('#upload-warning').textContent};

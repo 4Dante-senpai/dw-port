@@ -267,6 +267,8 @@ add_test(NAME scene_timing_unit COMMAND python3 -I -B
   ${CMAKE_SOURCE_DIR}/tools/port/scenes/test_timing.py)
 add_test(NAME perf_report_unit COMMAND python3 -I -B
   ${CMAKE_SOURCE_DIR}/tools/port/perf/test_run_l4.py)
+add_test(NAME web_deploy_unit COMMAND python3 -I -B
+  ${CMAKE_SOURCE_DIR}/tools/port/web/test_deploy.py)
 foreach(suite spu xa mdec libpress libspu libsnd cd_stream card)
   if(suite STREQUAL "spu" OR suite STREQUAL "xa" OR suite STREQUAL "mdec")
     set(test_source port/backend/tests/test_${suite}.c)

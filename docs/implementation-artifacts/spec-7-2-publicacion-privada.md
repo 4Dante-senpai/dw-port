@@ -4,7 +4,7 @@ type: 'feature'
 created: '2026-12-29'
 status: 'in-progress'
 route: 'oneshot'
-review_loop_iteration: 0
+review_loop_iteration: 1
 context: ['docs/port/setup.md']
 ---
 
@@ -25,4 +25,4 @@ context: ['docs/port/setup.md']
 
 ## Review Triage Log
 
-- Revisión en curso.
+- Junto con la 7.1; el registro está en su spec.

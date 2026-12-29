@@ -35,6 +35,22 @@ test('isolated page, headers, Brotli and nothing else served', async ({page, req
   expect((await request.put('/sessions/x/meta.json', {data: 'x'})).status()).toBeGreaterThanOrEqual(400);
   expect(failures).toEqual([]); expect(requests).toEqual([]);
 });
+test.describe(() => {
+  test.use({serviceWorkers: 'allow'});
+  test('the service worker installs and serves the page offline', async ({page, context}) => {
+    const failures = errors(page);
+    await page.goto('/');
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await page.reload();
+    await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+    await context.setOffline(true);
+    await page.reload();
+    expect(await page.evaluate(() => crossOriginIsolated)).toBe(true);
+    await expect(page.locator('#pack-status')).toHaveText('Pack ausente');
+    await context.setOffline(false);
+    expect(failures).toEqual([]);
+  });
+});
 test('own disc to Pack, title, and a saved Memory card', async ({page}) => {
   test.skip(!process.env.DW1_DISC_DIR, 'needs the disc');
   test.setTimeout(3000000);

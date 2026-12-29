@@ -221,7 +221,8 @@ class PortDisplayTests(unittest.TestCase):
             library = Path(directory) / "gpu.so"
             subprocess.run(["cc", *(["-m32"] if ctypes.sizeof(ctypes.c_void_p) == 4 else []),
                             "-shared", "-fPIC", "-O2", "-o", str(library),
-                            str(capture.ROOT / "port/backend/gpu_soft/gpu_soft.c")], check=True,
+                            str(capture.ROOT / "port/backend/gpu_soft/gpu_soft.c"),
+                            str(capture.ROOT / "port/backend/precise.c")], check=True,
                            capture_output=True)
             gpu = ctypes.CDLL(str(library))
             class Work(ctypes.Structure):

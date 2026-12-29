@@ -30,20 +30,21 @@ def browser(agent):
 def measure(meta):
     """Row of the report, or None if the session does not count: too short, other options, no audio."""
     p = meta.get('performance') or {}
-    if p.get('video') != ORIGINAL or 'underruns' not in p or p.get('vblanks', 0) < 600 * RATE or not p.get('frames'):
+    if p.get('video') != ORIGINAL or 'underruns' not in p or not p.get('written') or p.get('paced', 0) < 600 * RATE:
         return None
     name, version = browser(meta['userAgent'])
-    on_time = 100 * (1 - p['late'] / p['frames'])
-    return {'browser': name, 'version': version, 'session': meta['id'], 'commit': meta['commit'][:12], 'minutes': p['vblanks'] / RATE / 60,
-            'on_time': on_time, 'underruns': p['underruns'], 'resynchronizations': p['resynchronizations'],
-            'ok': on_time >= 99 and p['underruns'] == 0}
+    on_time = 100 * max(0, 1 - p['late'] / p['frames'])
+    painted = 100 * p['shown'] / p['presented']
+    return {'browser': name, 'version': version, 'session': meta['id'], 'commit': meta['commit'][:12], 'minutes': p['paced'] / RATE / 60,
+            'on_time': on_time, 'painted': painted, 'underruns': p['underruns'], 'resynchronizations': p['resynchronizations'],
+            'ok': on_time >= 99 and painted >= 99 and p['underruns'] == 0 and p['resynchronizations'] == 0}
 
 
 def report(rows, machine):
     lines = ['# L4: rendimiento en el hardware de referencia', '', f'Equipo: {machine}. Renderer software a 1×.', '',
-             '| Navegador | Commit | Sesión | Minutos | Frames a tiempo | Underruns | Resincronizaciones | Cumple |', '|---|---|---|---|---|---|---|---|']
+             '| Navegador | Commit | Sesión | Minutos | Frames a tiempo | Pintados | Underruns | Resincronizaciones | Cumple |', '|---|---|---|---|---|---|---|---|---|']
     for r in rows:
-        lines.append(f"| {r['browser']} {r['version']} | {r['commit']} | {r['session']} | {r['minutes']:.1f} | {r['on_time']:.2f} % | "
+        lines.append(f"| {r['browser']} {r['version']} | {r['commit']} | {r['session']} | {r['minutes']:.1f} | {r['on_time']:.2f} % | {r['painted']:.2f} % | "
                      f"{r['underruns']} | {r['resynchronizations']} | {'sí' if r['ok'] else 'no'} |")
     return '\n'.join(lines) + '\n'
 
