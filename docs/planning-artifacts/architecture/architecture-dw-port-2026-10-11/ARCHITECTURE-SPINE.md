@@ -171,6 +171,7 @@ le pasa los datos y saca sus resultados (frames, muestras) hacia el Host.
   - La Capa PsyQ (`DrawOTag`, `LoadImage`, `StoreImage`, `MoveImage`, `PutDispEnv`/`PutDrawEnv`, `ClearImage`) habla con el Backend solo por `port/backend/gpu.h`: paquetes GP0/GP1, transferencias de VRAM y estado de display.
   - El Renderer software (VRAM 1024×512×16, fiel a PS1, partiendo de `dw2-pc/backend/psxgpu.c`) implementa `gpu.h` y es la referencia de fidelidad.
   - El Renderer WebGL2 (M5) implementa la misma interfaz. Las mejoras reciben un canal lateral opcional del GTE: por vértice, x/y subpíxel, z y 1/w, asociados al paquete. Sin el canal, el resultado es idéntico al Renderer software.
+  - **Enmienda (historia 5.1, 2026-12-29).** El Renderer software corre siempre, porque sus píxeles cuentan para el tiempo virtual (AD-8) y su VRAM es estado del Juego. El WebGL2 no implementa `gpu.h`: recibe de él las primitivas decodificadas (`gpu_shadow.h`) y mantiene una VRAM propia, solo para la imagen.
   - **Contexto GL en web.** El contexto WebGL2 vive en el hilo del juego, sobre un `OffscreenCanvas` transferido desde la Shell web (soportado en Chrome y en Firefox 105+). El Renderer software se presenta como textura en ese mismo contexto.
   - **Presentación.** Todo pasa por un único punto, `plat_present(frame)`, en el hilo del juego. El spike de M4 solo mide rendimiento; no reabre la decisión.
 

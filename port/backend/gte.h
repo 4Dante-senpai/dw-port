@@ -3,6 +3,7 @@
 #define PORT_BACKEND_GTE_H
 
 #include <stdint.h>
+#include "precise.h"
 
 /* C model of the PS1 GTE (COP2), shared by the port PsyQ functions and inline macros.
  * The 32 data and 32 control registers keep their hardware view: a write stores
@@ -45,6 +46,8 @@ uint32_t gte_mfc2(int reg);
 void gte_ctc2(int reg, uint32_t value);
 uint32_t gte_cfc2(int reg);
 void gte_command(uint32_t op);
+/* Position of SXY0 to SXY2 before the cut, for code that moves the word itself instead of using port_gte_stsxy. */
+Precise gte_precise(int reg);
 
 /* Memory operands may have any alignment. These inline operations do not advance time. */
 void port_gte_ldv0(const void *v0);

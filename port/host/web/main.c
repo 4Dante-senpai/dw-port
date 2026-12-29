@@ -11,12 +11,15 @@
 #include "input.h"
 #include <errno.h>
 #include "../../backend/cdrom.h"
+#include "../../backend/gpu_gl/gpu_gl.h"
 #include "../../psyq/libgte.h"
 #include "../pack/pack.h"
 #include <string.h>
 #include "../../psyq/crt.h"
 int plat_pattern;
 int plat_validation;
+_Atomic int plat_renderer_scale, plat_renderer_smooth;
+int plat_renderer_check;
 static const char *pack_path;
 static int io_test;
 static unsigned card_test;
@@ -101,6 +104,12 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--capture-vblank") && i + 1 < argc) config.vblank = strtoul(argv[++i], NULL, 10);
         else if (!strcmp(argv[i], "--digest-sparse")) config.digest_sparse = 1;
         else if (!strcmp(argv[i], "--pattern")) plat_pattern = 1;
+        else if (!strcmp(argv[i], "--renderer-gl") && i + 1 < argc) {
+            plat_renderer_scale = atoi(argv[++i]);
+            if (plat_renderer_scale < 1 || plat_renderer_scale > GPU_GL_SCALES) return 2;
+        }
+        else if (!strcmp(argv[i], "--renderer-smooth")) plat_renderer_smooth = 1;
+        else if (!strcmp(argv[i], "--renderer-check")) plat_renderer_check = 1;
         else if (!strcmp(argv[i], "--card-test") && i + 1 < argc) {
             char *end;
             const char *value = argv[++i];

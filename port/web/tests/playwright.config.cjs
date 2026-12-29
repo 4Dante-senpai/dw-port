@@ -10,7 +10,7 @@ module.exports = defineConfig({
   projects: [
     {name: 'chromium', use: {browserName: 'chromium',
       // The pinned headless shell does not expose OPFS on allowlisted HTTP origins.
-      channel: process.env.DW1_WEB_INSECURE_ORIGIN || /disc|cards|offline|starts|state/.test(process.env.DW1_WEB_SUITE || '') ? 'chromium' : undefined, launchOptions: {args: ['--no-sandbox', '--explicitly-allowed-ports=9', '--autoplay-policy=document-user-activation-required', '--enable-unsafe-swiftshader', '--enable-blink-features=ForceEagerMeasureMemory', ...(process.env.DW1_WEB_INSECURE_ORIGIN ?
+      channel: process.env.DW1_WEB_INSECURE_ORIGIN || /disc|cards|offline|starts|state|video/.test(process.env.DW1_WEB_SUITE || '') ? 'chromium' : undefined, launchOptions: {args: ['--no-sandbox', '--explicitly-allowed-ports=9', '--autoplay-policy=document-user-activation-required', '--enable-unsafe-swiftshader', '--enable-blink-features=ForceEagerMeasureMemory', ...(process.env.DW1_WEB_INSECURE_ORIGIN ?
       ['--unsafely-treat-insecure-origin-as-secure=' + new URL(process.env.DW1_WEB_INSECURE_ORIGIN).origin] : [])]}}},
     {name: 'firefox', use: {browserName: 'firefox', headless: false, launchOptions: {firefoxUserPrefs: {
       // Let the negative network test reach the request layer on the prescribed port.

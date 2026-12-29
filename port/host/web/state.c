@@ -39,6 +39,7 @@ void plat_state_point(void)
         if (!loading || loading_size != port_state_size()) { fprintf(stderr, "savestate: wrong size\n"); exit(1); }
         port_state_get(loading);
         web_audio_bind();
+        web_renderer_reload();
         web_input_load("state.txt");
         web_pace_restart();
         web_state_vblank();
