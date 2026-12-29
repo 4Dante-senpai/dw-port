@@ -45,11 +45,11 @@
 - Falta de la Épica 6: 6.8, el pipeline completo verde (255, en curso). 6.7 cerrada con tramos automáticos que cubren
   los 16 overlays hasta los créditos, dos veces cada uno, en optimizado y ASan (enmienda del dueño, 2026-12-29).
   6.10 cerrada: el dueño confirmó los fixes 24 y 25.
-- Pipeline 255 (`DW1_FULL=1`): `web-disc` falló por un error de `web_video` en Firefox, no del Juego (triage 41, corregido).
-  Se repite solo ese test con `DW1_FOCUS="web-release ctest ^web_video"`. Siguen `native-disc` y `native-asan-disc`.
-- Falta de la 8.2: probar un merge request desde un fork. El dueño lo aprobó (2026-12-29), pero el token del MCP de
-  GitLab no puede crear forks. Las `rules` aceptaban un push hecho dentro de un fork, porque el runner es de instancia;
-  corregido en `8082a8c`.
+- Pipeline 255 (`DW1_FULL=1`): `web-disc` pasó todo menos `web_video` en Firefox, un error del test (triage 41), que pasa
+  en el pipeline 262. Faltan `native-disc` y `native-asan-disc`; con ellos cierran la 6.8 y la 8.2.
+- 8.2: merge request desde un fork probado (`evidence/story-8-2/fork-2026-12-29.md`): ningún job de clase B. Antes las `rules`
+  aceptaban un push hecho dentro de un fork; corregido en `8082a8c` y `dc963a2`. Pendiente del dueño: asignar el runner
+  `dw1-data` solo a este proyecto y borrar el fork de prueba.
 - Pruebas por capas: `tools/port/quick.sh` para lo que toca un cambio; los pipelines largos con disco corren
   solo programados o con `DW1_FULL=1`, y `DW1_FOCUS` corre tests puntuales (`docs/port/testing-env.md`).
 - Partida del dueño: `memory_cards/nunemon.mcd` (privada, fuera de Git).
