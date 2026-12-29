@@ -55,7 +55,7 @@ test('own disc to Pack, title, and a saved Memory card', async ({page}) => {
   test.skip(!process.env.DW1_DISC_DIR, 'needs the disc');
   test.setTimeout(3000000);
   const failures = errors(page), requests = await foreignRequests(page), uploads = [];
-  page.on('request', r => { if (r.method() !== 'GET') uploads.push(`${r.method()} ${r.url()}`); });
+  page.on('request', r => { if (!['GET', 'HEAD'].includes(r.method())) uploads.push(`${r.method()} ${r.url()}`); });
   const disc = process.env.DW1_DISC_DIR;
   await page.goto('/');
   await expect(page.locator('#disc')).toBeEnabled();

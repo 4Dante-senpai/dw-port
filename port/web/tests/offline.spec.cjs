@@ -220,6 +220,42 @@ for (const state of ['previous', 'leftovers']) test('recovers interrupted replac
   expect(await o.opfs(page, 'read')).toEqual(before);
   expect(await h.entries(page)).toEqual(['us.pack', 'us.pack.sha256']);
 });
+// The tab dies right after each rename of a first build (2) and of a replacement (3): the Pack and its hash must agree.
+for (const [kind, moves] of [['build', 2], ['replacement', 3]]) for (let cut = 1; cut <= moves; cut++)
+  test(`recovers a ${kind} cut after rename ${cut} of ${moves}`, async ({page, context}) => {
+    const stored = () => page.evaluate(async () => {
+      const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('dw1');
+      const file = async name => (await dir.getFileHandle(name)).getFile();
+      const digest = await crypto.subtle.digest('SHA-256', await (await file('us.pack')).arrayBuffer());
+      return {pack: [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join(''), sidecar: (await (await file('us.pack.sha256')).text()).trim()};
+    });
+    test.setTimeout(60000);
+    // Without a service worker: it would serve io_worker.js from its cache, not the one that stops.
+    await context.addInitScript(() => Object.defineProperty(navigator, 'serviceWorker', {value: undefined}));
+    await page.goto('/'); await expect(page.locator('#disc')).toBeEnabled();
+    await page.locator('#disc').setInputFiles([h.bin(h.disc())]); await o.ready(page);
+    const {pack} = await stored(), names = await h.entries(page);
+    if (kind === 'build') { await page.locator('#clear').click(); await expect(page.locator('#pack-status')).toHaveText('Pack ausente'); }
+    else {
+      await o.opfs(page, 'version', 0);
+      await page.evaluate(async () => { // the hash of the old Pack is another one
+        const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('dw1');
+        const out = await (await dir.getFileHandle('us.pack.sha256')).createWritable(); await out.write('a'.repeat(64)); await out.close();
+      });
+    }
+    const worker = path.join(site.dir, 'io_worker.js'), script = fs.readFileSync(worker, 'utf8');
+    const dying = await context.newPage();
+    fs.writeFileSync(worker, `let moves = 0; const move = FileSystemFileHandle.prototype.move;
+      FileSystemFileHandle.prototype.move = async function (...a) { await move.apply(this, a); if (++moves === ${cut}) { console.log('CUT'); await new Promise(() => {}); } };\n` + script);
+    const reached = dying.waitForEvent('console', {predicate: m => m.text() === 'CUT', timeout: 60000});
+    await page.close(); await dying.goto('/');
+    if (kind === 'build') { await expect(dying.locator('#disc')).toBeEnabled(); await dying.locator('#disc').setInputFiles([h.bin(h.disc())]); }
+    await reached;
+    page = await context.newPage(); await dying.close(); fs.writeFileSync(worker, script);
+    await page.goto('/'); await o.ready(page);
+    expect(await stored()).toEqual({pack, sidecar: pack});
+    expect(await h.entries(page)).toEqual(names);
+  });
 for (const mode of ['absent', 'reject', 'undefined']) test('works without service worker: ' + mode, async ({page}) => {
   await page.addInitScript(mode => {
     if (mode === 'absent') Object.defineProperty(navigator, 'serviceWorker', {value:undefined});

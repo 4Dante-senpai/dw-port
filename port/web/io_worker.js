@@ -199,14 +199,11 @@ async function build(data) {
   }
 }
 
-// Keep the previous file until both new names have committed. No Pack bytes are copied.
+// Keep the previous file until both new names have committed. No Pack bytes are copied. The hash is written first: a
+// us.pack.sha256.tmp without a us.pack.tmp means that us.pack is already the new one (see recoverPack).
 async function commitPack(dir, tmp, sha256) {
   let previous, moved = false, replaced = false;
   try {
-    try { previous = await dir.getFileHandle('us.pack'); }
-    catch (e) { if (e.name !== 'NotFoundError') throw e; }
-    if (previous) { await previous.move('us.pack.previous'); moved = true; }
-    await tmp.move('us.pack'); replaced = true;
     const file = await dir.getFileHandle('us.pack.sha256.tmp', {create:true});
     const sidecar = await file.createSyncAccessHandle();
     try {
@@ -215,6 +212,10 @@ async function commitPack(dir, tmp, sha256) {
       if (sidecar.write(bytes) !== bytes.length) throw Error('short sidecar write');
       sidecar.flush();
     } finally { sidecar.close(); }
+    try { previous = await dir.getFileHandle('us.pack'); }
+    catch (e) { if (e.name !== 'NotFoundError') throw e; }
+    if (previous) { await previous.move('us.pack.previous'); moved = true; }
+    await tmp.move('us.pack'); replaced = true;
     await file.move('us.pack.sha256');
   } catch (e) {
     if (replaced) await dir.removeEntry('us.pack');
@@ -251,6 +252,9 @@ async function recoverPack(dir) {
   };
   pack = await get('us.pack'); previous = await get('us.pack.previous');
   if (!pack && previous) await previous.move('us.pack');
+  const sidecar = await get('us.pack.sha256.tmp');
+  if (pack && sidecar && !await get('us.pack.tmp') && /^[a-f0-9]{64}\s*$/.test(await (await sidecar.getFile()).text()))
+    await sidecar.move('us.pack.sha256'); // interrupted between the two renames
   for (const name of ['us.pack.previous', 'us.pack.tmp', 'us.pack.sha256.tmp']) {
     try { await dir.removeEntry(name); }
     catch (e) { if (!['NotFoundError', 'NoModificationAllowedError'].includes(e.name)) throw e; }
