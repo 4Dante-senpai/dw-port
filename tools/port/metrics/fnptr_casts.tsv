@@ -20,8 +20,8 @@ callback	src/eab/eab.c	672	23	(TickFunction)EAB_tickBuildup, (RenderFunction)EAB
 callback	src/eab/eab.c	672	54	(RenderFunction)EAB_renderBuildup);	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
 callback	src/eab/eab.c	700	38	(RenderFunction)EAB_renderSpawn);	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
 callback	src/evl/evl.c	1360	50	(RenderFunction)EVL_renderEvoSequence);	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
-callback	src/fish/fish.c	1383	22	(TickFunction)FISH_tickBaitMenu, (RenderFunction)FISH_renderBaitMenu);	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
-callback	src/fish/fish.c	1537	20	(TickFunction)FISH_tickTextBox, (RenderFunction)FISH_renderTextBox);	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
+callback	src/fish/fish.c	1391	22	(TickFunction)FISH_tickBaitMenu, (RenderFunction)FISH_renderBaitMenu);	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
+callback	src/fish/fish.c	1545	20	(TickFunction)FISH_tickTextBox, (RenderFunction)FISH_renderTextBox);	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
 callback	src/main/battle_ui.c	294	65	(RenderFunction)renderBitBox);	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
 callback	src/main/battle_ui.c	544	8	(RenderFunction)renderPostBattleStatsBox);	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
 callback	src/main/buff_model.c	92	5	(RenderFunction)renderBuffModel);	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
@@ -210,20 +210,20 @@ non-prototype	src/evl/evl.c	588	17	(&PARTNER_ENTITY.digimonEntity.entity, 0xb);	
 non-prototype	src/evl/evl.c	596	16	(0x80a, instanceId);	DW1_PORT direct ABI correction
 non-prototype	src/evl/evl.c	885	16	(0x607, i);	DW1_PORT direct ABI correction
 non-prototype	src/evl/evl.c	898	15	(0x604, id);	DW1_PORT direct ABI correction
-non-prototype	src/fish/fish.c	1241	15	(ITEM_NAME(item), rect.x, rect.y);	C default argument promotions; direct ABI checked by wasm-ld
-non-prototype	src/fish/fish.c	1524	14	(view->lines[i], 0, i * 0xc);	C default argument promotions; direct ABI checked by wasm-ld
-non-prototype	src/fish/fish.c	3764	16	(&TAMER_ENTITY.entity, 0);	C default argument promotions; direct ABI checked by wasm-ld
-non-prototype	src/fish/fish.c	3797	16	(&TAMER_ENTITY.entity, 0x1b);	C default argument promotions; direct ABI checked by wasm-ld
-non-prototype	src/fish/fish.c	3820	16	(&TAMER_ENTITY.entity, 0x1c);	C default argument promotions; direct ABI checked by wasm-ld
-non-prototype	src/fish/fish.c	3862	16	(&TAMER_ENTITY.entity, 0x1d);	C default argument promotions; direct ABI checked by wasm-ld
-non-prototype	src/fish/fish.c	3891	16	(&TAMER_ENTITY.entity, 0x1e);	C default argument promotions; direct ABI checked by wasm-ld
-non-prototype	src/fish/fish.c	3969	18	(&TAMER_ENTITY.entity, 0x20);	C default argument promotions; direct ABI checked by wasm-ld
-non-prototype	src/fish/fish.c	4012	17	(&TAMER_ENTITY.entity, 0x1f);	C default argument promotions; direct ABI checked by wasm-ld
-non-prototype	src/fish/fish.c	4117	18	(&TAMER_ENTITY.entity, 0x22);	C default argument promotions; direct ABI checked by wasm-ld
-non-prototype	src/fish/fish.c	4150	18	(&TAMER_ENTITY.entity, 0x21);	C default argument promotions; direct ABI checked by wasm-ld
-non-prototype	src/fish/fish.c	4312	16	(&TAMER_ENTITY.entity, 0x1c);	C default argument promotions; direct ABI checked by wasm-ld
-non-prototype	src/fish/fish.c	4574	17	(&TAMER_ENTITY.entity, 0);	C default argument promotions; direct ABI checked by wasm-ld
-non-prototype	src/fish/fish.c	4643	14	(0x3001, 0);	DW1_PORT direct ABI correction
+non-prototype	src/fish/fish.c	1249	15	(ITEM_NAME(item), rect.x, rect.y);	C default argument promotions; direct ABI checked by wasm-ld
+non-prototype	src/fish/fish.c	1532	14	(view->lines[i], 0, i * 0xc);	C default argument promotions; direct ABI checked by wasm-ld
+non-prototype	src/fish/fish.c	3780	16	(&TAMER_ENTITY.entity, 0);	C default argument promotions; direct ABI checked by wasm-ld
+non-prototype	src/fish/fish.c	3813	16	(&TAMER_ENTITY.entity, 0x1b);	C default argument promotions; direct ABI checked by wasm-ld
+non-prototype	src/fish/fish.c	3836	16	(&TAMER_ENTITY.entity, 0x1c);	C default argument promotions; direct ABI checked by wasm-ld
+non-prototype	src/fish/fish.c	3878	16	(&TAMER_ENTITY.entity, 0x1d);	C default argument promotions; direct ABI checked by wasm-ld
+non-prototype	src/fish/fish.c	3907	16	(&TAMER_ENTITY.entity, 0x1e);	C default argument promotions; direct ABI checked by wasm-ld
+non-prototype	src/fish/fish.c	3985	18	(&TAMER_ENTITY.entity, 0x20);	C default argument promotions; direct ABI checked by wasm-ld
+non-prototype	src/fish/fish.c	4028	17	(&TAMER_ENTITY.entity, 0x1f);	C default argument promotions; direct ABI checked by wasm-ld
+non-prototype	src/fish/fish.c	4133	18	(&TAMER_ENTITY.entity, 0x22);	C default argument promotions; direct ABI checked by wasm-ld
+non-prototype	src/fish/fish.c	4166	18	(&TAMER_ENTITY.entity, 0x21);	C default argument promotions; direct ABI checked by wasm-ld
+non-prototype	src/fish/fish.c	4328	16	(&TAMER_ENTITY.entity, 0x1c);	C default argument promotions; direct ABI checked by wasm-ld
+non-prototype	src/fish/fish.c	4590	17	(&TAMER_ENTITY.entity, 0);	C default argument promotions; direct ABI checked by wasm-ld
+non-prototype	src/fish/fish.c	4659	14	(0x3001, 0);	DW1_PORT direct ABI correction
 non-prototype	src/kar/kar.c	1953	17	(ENTITY_TABLE[0], 0x23);	C default argument promotions; direct ABI checked by wasm-ld
 non-prototype	src/kar/kar.c	1955	17	(ENTITY_TABLE[MAIN_D_80135248], 0x1c);	C default argument promotions; direct ABI checked by wasm-ld
 non-prototype	src/kar/kar.c	2024	17	(ENTITY_TABLE[0], 0x24);	C default argument promotions; direct ABI checked by wasm-ld

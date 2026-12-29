@@ -7,9 +7,9 @@ src/btl/battle_effect.c	while@BTL_renderRingTube	(EFE_TARGET_ENTITY_INDEX < 10)	
 src/btl/battle_effect.c	while@BTL_renderRingTube	(entry->type != type)	1	4679	no aplica: el loop modifica su propia condición
 src/dget/dget.c	while@tournamentCheckFair	((type = *typePtr++) < 0xfe)	1	349	no aplica: el loop modifica su propia condición
 src/dget/dget.c	while@tournamentCheckEligible	((type = *typePtr++) < 0xfe)	1	447	no aplica: el loop modifica su propia condición
-src/fish/fish.c	do@FISH_allocMarker	(p != pool->next)	1	1763	no aplica: el loop modifica su propia condición
-src/fish/fish.c	do@FISH_allocRipple	(p != pool->next)	1	1929	no aplica: el loop modifica su propia condición
-src/fish/fish.c	do@FISH_allocFish	(p != pool->next)	1	2894	no aplica: el loop modifica su propia condición
+src/fish/fish.c	do@FISH_allocMarker	(p != pool->next)	1	1771	no aplica: el loop modifica su propia condición
+src/fish/fish.c	do@FISH_allocRipple	(p != pool->next)	1	1937	no aplica: el loop modifica su propia condición
+src/fish/fish.c	do@FISH_allocFish	(p != pool->next)	1	2902	no aplica: el loop modifica su propia condición
 src/kar/kar.c	while@KAR_renderAimArrow	((out.vx < -0x2ee) || (out.vx >= 0x2ef))	1	1038	no aplica: el loop modifica su propia condición
 src/kar/kar.c	while@KAR_tickScoreTally	(MAIN_D_80135256 >= 0)	1	2201	no aplica: el loop modifica su propia condición
 src/kar/kar.c	while@KAR_tickScoreTally	(MAIN_D_80135256 >= 0)	2	2227	no aplica: el loop modifica su propia condición

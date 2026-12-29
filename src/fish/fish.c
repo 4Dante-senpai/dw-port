@@ -28,6 +28,14 @@
 #include <dw/version.h>
 #include <text/fish/fish.h>
 
+#ifdef DW1_PORT
+/* The game also copies to and from MATRIX.t (three longs) cast to VECTOR (four): same three words, without
+ * claiming a VECTOR there, which stops UBSan. */
+#undef copyVector
+#define copyVector(v0, v1) \
+	((long *)(v0))[0] = ((long *)(v1))[0], ((long *)(v0))[1] = ((long *)(v1))[1], ((long *)(v0))[2] = ((long *)(v1))[2]
+#endif
+
 #define FISH_SCRATCH		((FishScratch *)getScratchAddr(0))
 
 typedef struct {
@@ -2954,8 +2962,16 @@ void FISH_tickFishPopulation(void)
 				total++;
 			}
 			for (i = 0; i < 6U; i++) {
+#ifdef DW1_PORT
+				/* No fish yet (always on entering the map) or no weight for this kind: the PS1 `div`
+				 * does not trap and leaves -1; here it would abort the game. */
+				int32_t weight = total * FISHING_DATA_PTR->mapData->fishingSpots[i].unk0;
+
+				counts[i] = weight ? counts[i] * 10000 / weight : -1;
+#else
 				counts[i] = counts[i] * 10000 /
 				            (total * FISHING_DATA_PTR->mapData->fishingSpots[i].unk0);
+#endif
 			}
 			bestIdx = 0;
 			best = 0x2711;

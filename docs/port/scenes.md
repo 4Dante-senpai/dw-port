@@ -218,3 +218,12 @@ En la build USA, `SHOP_REL` se carga pero no se ejecuta: el código de la tienda
 `evl_visible_1018` y `murd_battle_1021` ya no llegan a `EVL` ni a `MURD`: al regenerar sus digests por los fixes de las
 filas 18 y 26 la partida tomó otro camino, y el test solo comparaba el digest. Por eso las dos Escenas son `planned`.
 `check_replay.py` ahora falla si una grabación `ready` no carga el overlay de su Escena.
+
+## Arranques desde cards editadas
+
+`starts.py BUILD OUTPUT [ARRANQUE...]` hace que el port cree una partida nueva, edita esa card (mapa, compañero,
+hora) y la carga con Continue: un overlay queda a minutos en lugar de horas. Exige salida limpia, que el overlay se
+cargue y el mismo digest en dos corridas. `scene_starts` lo corre en CTest (clase B). Las cards quedan en `OUTPUT`.
+
+Cubre `EVL`, `FISH` (mapas 6 y 8), `KAR`, `DGET` y `SHOP`: prueba que se llega y que no se cae, no que se jugó la
+escena. `TRN`, `TRN2` y el torneo (`STD`) no se cargan solo con el mapa; necesitan que un script los inicie.
