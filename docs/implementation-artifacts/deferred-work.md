@@ -1,5 +1,28 @@
 # Trabajo diferido
 
+## Estado al 2026-12-29
+
+Pasada sobre todas las entradas. Las que no figuran en esta lista son mejoras de fidelidad contra el emulador de referencia:
+desde el cambio de rumbo del 2026-11-11 no bloquean, y se retoman solo si aparece un fallo visible.
+
+| Entrada | Estado |
+|---|---|
+| Stubs con NULL (2.6), punteros con tipo distinto (2.6), presentación continua (8.5, 4.4), pausa de audio (4.4), base `dw1` (4.6) | Resueltas en 4.1, 4.4, 4.5, 4.7 y 4.8 |
+| Crecimiento de memoria de Chromium (4.5) | Resuelta: `web_long` lo limita a 10 % entre el segundo y el último minuto |
+| Lectura de vuelta por cuadro del Renderer WebGL2 (4.5) | Tomada en 5.1; su costo se mide en 5.6 |
+| Modo acelerado (E3) | Resuelta en 9.2 |
+| nginx sin compresión y doble descarga del programa (4.10) | Resueltas en 7.1: Brotli, y `sw.js` revalida en lugar de volver a descargar |
+| El soak no visita EVL; grabaciones que lleguen a EVL y MURD (6.15, 6.1) | Resueltas en 6.2 a 6.6 por `scene_starts` |
+| Merge entre pestañas del Pack (4.3) | Resuelta en 4.4: el Web Lock cubre toda la Shell |
+
+Agregadas desde las retrospectivas (E3 F7 a F12, E4 F5), todas de prioridad baja:
+
+- Siete constantes `[hypothesis]` en `port/psyq/clock_costs.h`, sin una Escena estricta que pase por ellas.
+- `port/psyq/libcd_stream.c`: un frame STR de más de 12 sectores podría pisar su marca al dar la vuelta al anillo.
+- `port/psyq/libmcrd.c`: una Memory card importada y dañada, con una entrada de tamaño cero, podría reintentar para siempre.
+- Duplicación del escritor WAV y de los parsers del mapa de símbolos; `tools/port/scenes/run.py` es grande.
+- `port/backend/spu.c` usa `assert` en lugar de `PORT_ASSERT`.
+
 - source_spec: `docs/implementation-artifacts/spec-2-1-esqueleto-del-build-del-port.md`
   summary: Fijar `SOURCE_DATE_EPOCH` en el build del port (AD-17) junto con el check de `.wasm` reproducible.
   evidence: AD-17 lo exige y no está en `CMakeLists.txt`; hoy ningún TU usa `__DATE__`/`__TIME__`, así que se verifica con NFR-7 en la Historia 4.10.

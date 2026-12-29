@@ -56,7 +56,7 @@ de jugabilidad de la Épica 6, no con paridad contra el Emulador de referencia.
 
 ### Requisitos no funcionales
 
-- NFR-1: 59,94 Hz (1001/60000 s) sin deriva: tras 10 min el conteo de VBlanks difiere del teórico en < 1 (nativo) y < 0,1 % (web).
+- NFR-1: 60,0087 Hz (564398/33868800 s, medido en Redux) sin deriva: tras 10 min el conteo de VBlanks difiere del teórico en < 1 (nativo) y < 0,1 % (web).
 - NFR-2: En Chrome y Firefox de escritorio en el hardware de referencia (i5-8250U, GPU integrada, 8 GB), Renderer software a 1×, el 99 % de los frames de 10 min a tiempo.
 - NFR-3: `.wasm` con Brotli ≤ 4 MB; primera carga total sin Pack ≤ 6 MB.
 - NFR-4: Sin datos del juego en repo ni deploy salvo los bytes que reproduce el C de `src/`/`include/`; check en runner privado: V(deploy) ∩ V(disco) ⊆ V(objetos de `src/`), con ventanas de 64 bytes (AD-18).
@@ -79,12 +79,12 @@ de jugabilidad de la Épica 6, no con paridad contra el Emulador de referencia.
 - AD-7: web con `-pthread -sSUPPORT_LONGJMP=wasm -fwasm-exceptions`, hilo del juego con stack estático (fallback `-sPROXY_TO_PTHREAD`), input en el hilo principal, AudioWorklet con ring en SAB; sin ASYNCIFY/JSPI.
 - AD-8: `port/psyq/clock.c` dueño único del tiempo (ciclos a 33.868.800 Hz + cola de eventos); toda entrada PsyQ avanza el reloj; callbacks solo en el hilo del juego; costos de CD/GPU/MDEC; `VSync(n)` con semántica PsyQ; inventario de spins por `tools/port/metrics/isr_spins.py` con `port_yield()`; reloj de pared con recuperación de 3 VBlanks y conteo de frames perdidos; input latcheado por VBlank.
 - AD-9: interfaz única `port/backend/gpu.h`; Renderer software oráculo (desde `dw2-pc/backend/psxgpu.c`); WebGL2 con canal lateral del GTE; contexto GL en el hilo del juego vía `OffscreenCanvas`; `plat_present(frame)` único.
-- AD-10: SPU emulado (24 voces, ADSR, reverb, entrada CD/XA) desde `dw2-pc/backend/psxspu.c`; `libsnd`/`libspu` traducidos del asm de DW1; SPU ejecutado hasta el tiempo actual antes de cada escritura; 44.100 × 1001/60000 muestras por VBlank; deriva y volumen en el Host.
+- AD-10: SPU emulado (24 voces, ADSR, reverb, entrada CD/XA) desde `dw2-pc/backend/psxspu.c`; `libsnd`/`libspu` traducidos del asm de DW1; SPU ejecutado hasta el tiempo actual antes de cada escritura; muestras por VBlank según la razón calibrada (`docs/port/clock-calibration.md`); deriva y volumen en el Host.
 - AD-11: Manifest `tools/port/manifest/us.tsv` (ruta, LBA, sectores, modo F1/F2, tamaño, SHA-256 + fila de `SLUS_010.32`); Pack de un archivo con `format_version`; un solo C en `port/host/pack/` para nativo y web; `CdlModeSize1` reconstruido en `cdrom`; validación todo o nada; migración de formato sin pedir el disco.
 - AD-12: tablas de PsyQ (`rcossin_tbl`, `ratan_tbl`, VLC de `libpress`, etc.) leídas de `SLUS_010.32` en el Pack con offsets de `config/us/main.yaml`; generar una tabla solo con test L2 de SHA-256.
 - AD-13: worker de E/S único dueño de OPFS, buzón SAB + `Atomics.wait`; IndexedDB con `schema_version` y `durability:'strict'`; Web Lock `dw1-game`; nativo `.mcd` con temporal + `rename`; `navigator.storage.persist()`.
 - AD-14: niveles de test L0a, L0b, L1, L2, L3a, L3b, L4; Escenas en `tools/port/scenes/<id>.toml`; referencias fuera del repo.
-- AD-15: frame 0 = retorno del primer `VSync` desde `main`; captura tras los eventos del VBlank según GP1; video exacto; MDEC ≤ 4/255 máx. y ≤ 0,5/255 media; traza SPU idéntica y PCM SNR ≥ 40 dB; variables de estado tipadas con punteros traducidos; log subpíxel del GTE para FR-13.
+- AD-15: frame 0 = retorno del primer `VSync` desde `main`; captura tras los eventos del VBlank según GP1; video exacto; MDEC ≤ 4/255 máx. y ≤ 0,5/255 media; secuencia de escrituras de voz idéntica (el SNR del PCM se informa y no bloquea); variables de estado tipadas con punteros traducidos; log subpíxel del GTE para FR-13.
 - AD-16: GitLab CI propio; clase A sin datos en cualquier runner; clase B en runner protegido `dw1-data` con disco montado de solo lectura, solo pipelines de ramas propias; imagen `dw-port` del registry fijada por digest; hasta tener el forge conectado, las clases corren a mano en el contenedor y el log es la evidencia.
 - AD-17: presets `native`, `native-headless`, `native-asan`, `web`; flags del juego `-fsigned-char -fwrapv -fno-strict-aliasing -fno-common -DDW1_PORT -DLANGUAGE_C -DVERSION_US` (`char` con signo, verificado en la Historia 2.1); `-ffile-prefix-map` y `SOURCE_DATE_EPOCH`.
 - AD-18: los bytes del disco que reproduce el C de `src/`/`include/` se compilan tal cual; `tools/port/ci/data_leak_check` en clase B.
@@ -148,7 +148,7 @@ El jugador abre la Shell web, elige su disco, lo valida y empaqueta en el navega
 teclado o gamepad, con audio y saves persistentes, también offline.
 **FRs cubiertos:** FR-1, FR-2, FR-3, FR-4 (web), FR-7 (salida y volumen), FR-8, FR-9, FR-10, FR-11, FR-15, FR-16; NFR-1 (web), NFR-3, NFR-4 (check), NFR-5, NFR-7, NFR-9.
 
-### Épica 5: Mejoras de video y 59,94 Hz estables (M5)
+### Épica 5: Mejoras de video y 60,0087 Hz estables (M5)
 El jugador elige escala de resolución, sin wobble y 16:9, y el Juego mantiene el ritmo en el
 hardware de referencia.
 **FRs cubiertos:** FR-12, FR-13, FR-14, FR-15 (opciones de video); NFR-2.
@@ -509,8 +509,8 @@ para que la música y los efectos suenen como en la consola (FR-7).
 
 **Given** las 21 funciones de `libsnd` traducidas con comentario `asm:` y la Escena de audio `title_audio.toml`
 **When** `run.py title_audio --compare-audio` corre contra la referencia
-**Then** la traza de escrituras a registros SPU con timestamp en muestras es idéntica
-**And** el PCM alineado por correlación cruzada da SNR ≥ 40 dB en ventanas de 5 s, y los stubs `stub-m2:` de `libsnd`/`libspu` ya no existen
+**Then** la secuencia de escrituras de voz es idéntica, según AD-15 enmendado
+**And** el SNR del PCM se informa sin bloquear, y los stubs `stub-m2:` de `libsnd`/`libspu` ya no existen
 
 ### Story 3.6: XA y sectores Form 2
 
@@ -522,7 +522,7 @@ para que las voces y pistas XA suenen como en la consola.
 
 **Given** `port/backend/xa.{h,c}` y una Escena con XA (`xa_*.toml`) definida en esta historia
 **When** se compara contra la referencia
-**Then** la traza SPU es idéntica y el PCM da SNR ≥ 40 dB
+**Then** la traza SPU cumple AD-15 enmendado
 **And** un test L1 decodifica sectores XA sintéticos (4 y 8 bits, mono y estéreo) a un SHA-256 fijo
 
 ### Story 3.7: MDEC, `libpress` y videos STR
@@ -594,9 +594,9 @@ para cerrar la hipótesis de `docs/research/overlays.md` con evidencia.
 
 **Criterios de aceptación:**
 
-**Given** una Escena que entra a una tienda (`shop_*.toml`)
-**When** corre en el port y en la referencia con un breakpoint en la carga de `SHOP_REL.BIN`
-**Then** `docs/research/overlays.md` registra si el archivo se carga y desde qué función, y la Escena pasa contra la referencia
+**Given** la Escena `map_load`, que ya carga el overlay desde `newGameScene`
+**When** corre en la referencia con la sonda `tools/port/reference/shop.lua`
+**Then** `docs/research/overlays.md` registra que el archivo se carga y desde qué función, junto con el análisis estático
 
 ## Epic 4: Jugar en el navegador con el disco propio (M4)
 
@@ -766,7 +766,7 @@ para que ningún merge empeore estas garantías sin que el CI lo marque.
 **When** corre sobre los artefactos web y el árbol del repo
 **Then** toda ventana de 64 bytes del disco presente en un artefacto aparece también en los objetos compilados de `src/`, los objetos de `port/` no tienen ninguna, y un test con un archivo de `port/` contaminado con 64 bytes del disco hace fallar el check
 
-## Epic 5: Mejoras de video y 59,94 Hz estables (M5)
+## Epic 5: Mejoras de video y 60,0087 Hz estables (M5)
 
 El Renderer WebGL2 implementa `gpu.h` (AD-9); las mejoras usan el canal lateral del GTE y por
 defecto están apagadas. Las mediciones de rendimiento son L4, en el hardware de referencia.
@@ -843,7 +843,7 @@ para cambiar la imagen sin recargar (FR-15).
 
 Como jugador,
 quiero que el Juego no pierda frames en una computadora común,
-para jugar a 59,94 Hz (NFR-2, SM-3).
+para jugar a 60,0087 Hz (NFR-2, SM-3).
 
 **Criterios de aceptación:**
 

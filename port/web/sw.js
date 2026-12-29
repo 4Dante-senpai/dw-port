@@ -6,7 +6,8 @@ const FILES = ['/', '/dw1.js', '/dw1.wasm', '/io_worker.js', '/audio_worklet.js'
 self.addEventListener('install', event => event.waitUntil((async () => {
   try {
     const cache = await caches.open(CACHE);
-    await cache.addAll(FILES.map(url => new Request(url, {cache:'reload'})));
+    // Revalidated, not downloaded again: the page has just fetched them.
+    await cache.addAll(FILES.map(url => new Request(url, {cache:'no-cache'})));
     try {
       const version = await fetch(new Request('/version.txt', {cache:'reload'}));
       if (version.ok) await cache.put('/version.txt', version);
