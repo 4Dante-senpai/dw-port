@@ -64,6 +64,9 @@ test('a battle saved from a live game, loaded twice, matches native', async ({pa
   await page.bringToFront();
   const caughtUp = () => expect.poll(() => page.evaluate(() => window.Module?.continued !== undefined && !Module.states.replaying()), {timeout: 300000}).toBe(true);
   await caughtUp();
+  // At x2 from here on: the speed belongs to the Shell, so saving and loading must give the same game.
+  await page.locator('#speed').click();
+  await expect(page.locator('#speed')).toHaveText('Velocidad ×2');
   // Saving in the same battle needs a copy of this game, not of the one the page was playing before the load.
   await page.locator('#save-state').click();
   await expect(page.locator('#state-status')).toHaveText('Estado guardado.');
@@ -100,7 +103,7 @@ test('a live game autosaves without hiccups and the Shell offers to continue it'
   await shell(page);
   await card(page, 0, fs.readFileSync(path.join(directory, name + '.mcd')));
   // Reach the game with a recording, save there, and go on from the Shell as a player would.
-  await page.goto(`/?cards=1&pack=1&frames=0&replay=playtest_start_${name}&vblanks=6000&record-inputs=1&capture-mark=runMainMenu&capture-vblank=1000000&states=1`);
+  await page.goto(`/?cards=1&pack=1&frames=0&replay=playtest_start_${name}&vblanks=9000&record-inputs=1&capture-mark=runMainMenu&capture-vblank=1000000&states=1`);
   await until(page, 2600);
   expect(await page.evaluate(() => Module.states.store('auto'))).toBe(true);
   await page.goto('/');
@@ -122,6 +125,16 @@ test('a live game autosaves without hiccups and the Shell offers to continue it'
   expect(after.vblank - before.vblank).toBeGreaterThan(1000);
   expect(after.resynchronizations).toBe(before.resynchronizations);
   expect(after.underruns).toBe(before.underruns);
+  // The same at x2, where the ring has less margin.
+  await page.locator('#speed').click();
+  await page.waitForTimeout(1000);
+  const fast = await page.evaluate(() => Module.audioStats().underruns);
+  for (let i = 0; i < 2; i++) {
+    expect(await page.evaluate(() => Module.states.store('auto'))).toBe(true);
+    await page.waitForTimeout(3000);
+  }
+  expect(await page.evaluate(() => Module.audioStats().underruns)).toBe(fast);
+  await page.locator('#speed').click();
   // Leaving the page keeps the inputs up to the last moment, on top of the last copy.
   await page.keyboard.press('KeyK', {delay: 200});
   await expect.poll(() => page.evaluate(() => Module.recordedInputs)).toMatch(/ 4000\n\d+ 0000\n$/);
