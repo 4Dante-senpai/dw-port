@@ -30,6 +30,7 @@ static int usage(const char *argv0)
 	                "  --card1 FILE --card2 FILE  native .mcd images; omitted slots are absent\n"
 	                "  --frames N       exit with status 0 after N frames\n"
 	                "  --vblanks N      exit N VBlanks after frame 0; report wall time from pacing anchor\n"
+	                "  --speed N        wall clock factor, 1 to 4 (default 1); the game state does not change\n"
 	                "  --capture-mark NAME --capture-vblank K --capture FILE  capture after mark + K VBlanks\n"
 	                "  --digest FILE --digest-every N --record-inputs FILE  playtest observation\n"
 		                "  --digest-sparse  hash the screen only every --digest-every VBlanks\n"
@@ -48,7 +49,7 @@ static int usage(const char *argv0)
 
 int native_cli_parse(int argc, char **argv, NativeCli *options)
 {
-	*options = (NativeCli){0};
+	*options = (NativeCli){.speed = 1};
 	long frames = 0;
 	PortCapture config = {.state_fd = -1, .input_fd = -1};
 	int until_overlay = 0;
@@ -78,6 +79,12 @@ int native_cli_parse(int argc, char **argv, NativeCli *options)
 				unsigned long seed = strtoul(value, &end, value[0] == '0' && (value[1] == 'x' || value[1] == 'X') ? 16 : 10);
 				if (options->has_seed || errno || *value < '0' || *value > '9' || *end || seed > 0xFFFFFFFFul) return usage(argv[0]);
 				options->has_seed = 1; options->seed = seed;
+				continue;
+			}
+			if (!strcmp(argv[i], "--speed")) {
+				const char *value = argv[++i];
+				if (*value < '1' || *value > '4' || value[1]) return usage(argv[0]);
+				options->speed = *value - '0';
 				continue;
 			}
 			if (!strcmp(argv[i], "--digest-every")) {

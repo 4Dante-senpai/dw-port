@@ -5,6 +5,7 @@
 #include <stdio.h>
 
 int sdl_headless;
+int sdl_speed = 1;
 int port_capture_active(void) { return 0; }
 static SpuOutput output;
 static void *output_arg;

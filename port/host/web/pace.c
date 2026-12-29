@@ -11,13 +11,19 @@
 /* i32 words shared with the Shell (pauseControls in port/web/dev/index.html uses these indices):
  * pause (main thread: 1 = hold at the next VSync), held (1 while the game thread waits), VBlanks
  * since the anchor, resynchronizations, pauses taken, and stall (main thread, tests only:
- * milliseconds the next frame takes on the wall, to exercise the late path). */
-enum { PAUSE, HELD, VBLANKS, RESYNCHRONIZATIONS, PAUSES, STALL, WORDS };
+ * milliseconds the next frame takes on the wall, to exercise the late path) and speed (main thread). */
+enum { PAUSE, HELD, VBLANKS, RESYNCHRONIZATIONS, PAUSES, STALL, SPEED, WORDS };
 static _Atomic uint32_t control[WORDS];
 static uint64_t deadline, remainder;
 static uint32_t anchor_vblank, last_vblank;
 static int anchored;
+static unsigned previous_speed = 1;
 EMSCRIPTEN_KEEPALIVE void *web_control_address(void) { return control; }
+unsigned web_pace_speed(void)
+{
+    unsigned speed = atomic_load(&control[SPEED]);
+    return speed ? speed : 1;
+}
 static uint64_t now_ns(void) { return (uint64_t)(emscripten_get_now() * 1e6); }
 void web_pace_hold(void)
 {
@@ -38,6 +44,7 @@ void web_pace(void)
         emscripten_futex_wait((void *)&control[STALL], 0, left);
     uint32_t vblank = clock_vblanks();
     uint64_t now = now_ns();
+    unsigned speed = web_pace_speed();
     if (!anchored) {
         anchored = 1;
         anchor_vblank = last_vblank = vblank;
@@ -45,15 +52,19 @@ void web_pace(void)
     } else {
         remainder += (uint64_t)(vblank - last_vblank) * CLOCK_VBLANK_NUM * 1000000000ull;
         last_vblank = vblank;
-        deadline += remainder / CLOCK_VBLANK_DEN; remainder %= CLOCK_VBLANK_DEN;
+        deadline += remainder / CLOCK_VBLANK_DEN / speed; remainder %= CLOCK_VBLANK_DEN;
         if (now > deadline && now - deadline > 4ull * CLOCK_VBLANK_NUM * 1000000000ull / CLOCK_VBLANK_DEN) {
-            atomic_fetch_add(&control[RESYNCHRONIZATIONS], 1);
-            fprintf(stderr, "dw1: pacing resynchronization vblank=%u late_ns=%llu\n",
-                    vblank - anchor_vblank, (unsigned long long)(now - deadline));
+            /* Fast forward asks for more than some machines give: running late is expected there. */
+            if (speed == 1 && previous_speed == 1) {
+                atomic_fetch_add(&control[RESYNCHRONIZATIONS], 1);
+                fprintf(stderr, "dw1: pacing resynchronization vblank=%u late_ns=%llu\n",
+                        vblank - anchor_vblank, (unsigned long long)(now - deadline));
+            }
             deadline = now;
             remainder = 0;
         }
     }
+    previous_speed = speed;
     atomic_store(&control[VBLANKS], vblank - anchor_vblank);
     while ((now = now_ns()) < deadline && !atomic_load(&control[PAUSE]))
         emscripten_futex_wait((void *)&control[PAUSE], 0, (deadline - now) / 1e6);

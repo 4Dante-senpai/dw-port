@@ -2,6 +2,7 @@
 #define PORT_SDL_HOST_H
 #include <SDL3/SDL.h>
 extern int sdl_headless;
+extern int sdl_speed; /* --speed: wall clock factor (AD-8) */
 int sdl_video_init(void);
 void sdl_video_draw(void);
 void sdl_video_quit(void);

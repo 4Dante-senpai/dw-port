@@ -99,6 +99,7 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--io-guard-test")) io_test = io_guard_test = 1;
         else if (!strcmp(argv[i], "--capture-mark") && i + 1 < argc) config.mark = argv[++i];
         else if (!strcmp(argv[i], "--capture-vblank") && i + 1 < argc) config.vblank = strtoul(argv[++i], NULL, 10);
+        else if (!strcmp(argv[i], "--digest-sparse")) config.digest_sparse = 1;
         else if (!strcmp(argv[i], "--pattern")) plat_pattern = 1;
         else if (!strcmp(argv[i], "--card-test") && i + 1 < argc) {
             char *end;

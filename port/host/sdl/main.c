@@ -7,6 +7,7 @@
 #include <stdlib.h>
 
 int sdl_headless;
+int sdl_speed = 1;
 static int recording_session;
 int plat_main_loop(pthread_t game)
 {
@@ -37,6 +38,7 @@ int main(int argc, char **argv)
     int result = native_cli_parse(argc, argv, &options);
     if (result) return result;
     sdl_headless = options.headless;
+    sdl_speed = options.speed;
     recording_session = options.capture.digest || options.capture.record_inputs;
     if (!sdl_headless) {
         if (!sdl_video_init()) {

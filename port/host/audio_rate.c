@@ -25,6 +25,25 @@ unsigned audio_rate_push(AudioRate *r, const int16_t *pcm, unsigned frames)
     if (count < frames) atomic_fetch_add_explicit(&r->overflows, frames - count, memory_order_relaxed);
     return count;
 }
+void audio_rate_push_fast(AudioRate *r, const int16_t *pcm, unsigned frames, unsigned speed)
+{
+    /* Frames per output frame, in 1/256. A smooth fall to 1 at half the target finds the speed the game really
+     * reaches without jumps in pitch. */
+    const unsigned low = AUDIO_RATE_TARGET - AUDIO_RATE_DEADBAND, half = AUDIO_RATE_TARGET / 2;
+    unsigned level = audio_rate_level(r), ratio = speed * 256;
+    if (level > AUDIO_RATE_TARGET + AUDIO_RATE_DEADBAND) ratio += ratio / 4;
+    else if (level < half) ratio = 256;
+    else if (level < low) ratio = 256 + (speed - 1) * 256 * (level - half) / (low - half);
+    for (unsigned i = 0; i < frames; i++) {
+        r->sum[0] += pcm[2*i]; r->sum[1] += pcm[2*i+1];
+        r->summed++; r->due += 256;
+        if (r->due < ratio) continue;
+        int16_t mean[2] = {(int16_t)(r->sum[0] / (int)r->summed), (int16_t)(r->sum[1] / (int)r->summed)};
+        if (audio_rate_level(r) < AUDIO_RATE_CAPACITY) audio_rate_push(r, mean, 1);
+        else r->skipped++;
+        r->sum[0] = r->sum[1] = 0; r->summed = 0; r->due -= ratio;
+    }
+}
 void audio_rate_pull(AudioRate *r, int16_t *out, unsigned frames, unsigned device_rate)
 {
     if (!device_rate) { memset(out, 0, frames * 2 * sizeof(*out)); return; }

@@ -15,7 +15,7 @@ test('live session uploads and replays with the same digest in native', async ({
   await card(page, 0, starting);
   const second = pattern(9);
   await card(page, 1, second);
-  await page.goto('/?pack=1&frames=0&vblanks=1200&record-inputs=1&cards=1&upload=1');
+  await page.goto('/?pack=1&frames=0&vblanks=1200&record-inputs=1&digest-sparse=1&cards=1&upload=1');
   await page.bringToFront();
   await page.locator('#screen').click();
   await expect.poll(() => page.evaluate(() => window.Module?.playtestSnapshot?.vblank || 0), {timeout: 60000}).toBeGreaterThanOrEqual(60);

@@ -81,6 +81,8 @@ def replay(directories, build, pack):
         else:
             command = [sys.executable, '-I', '-B', str(ROOT / 'tools/port/playtest/run.py'), '--build', build,
                        '--inputs', str(inputs), '--vblanks', str(vblank), '--output', str(directory / 'native')]
+            if meta.get('digest_sparse'):
+                command.append('--digest-sparse')
             if pack:
                 command += ['--pack', str(pack)]
             # Each writable slot gets its initial card, or a fresh one when the web attached it blank.

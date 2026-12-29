@@ -10,6 +10,7 @@ static unsigned device_rate;
 static void produce(const int16_t *pcm, unsigned frames, void *arg)
 {
     (void)arg;
+    if (sdl_speed > 1) { audio_rate_push_fast(&rate, pcm, frames, sdl_speed); return; }
     /* Virtual time outruns the wall clock while the game loads without presenting: wait for the
      * device to drain instead of dropping samples, bounded in case the device stalls. */
     for (int ms = 0; ms < 100 && !port_capture_active() &&
