@@ -22,9 +22,15 @@ typedef struct {
     double phase, ratio;
     int started, ramp;
     int16_t last[2];
+    /* Producer only: the frames of audio_rate_push_fast not averaged yet, and those lost to a full ring. */
+    int sum[2];
+    unsigned summed, due, skipped;
 } AudioRate;
 void audio_rate_init(AudioRate *rate);
 unsigned audio_rate_push(AudioRate *rate, const int16_t *pcm, unsigned frames);
 void audio_rate_pull(AudioRate *rate, int16_t *out, unsigned frames, unsigned device_rate);
 unsigned audio_rate_level(const AudioRate *rate);
+/* Speed-up (AD-8, FR-18): the game makes `speed` times the samples the device plays. Averages about `speed`
+ * frames into one, fewer when the game does not reach that speed, and never waits. */
+void audio_rate_push_fast(AudioRate *rate, const int16_t *pcm, unsigned frames, unsigned speed);
 #endif

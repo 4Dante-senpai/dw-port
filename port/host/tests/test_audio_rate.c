@@ -87,13 +87,39 @@ static void interpolation(void)
     assert(audio_rate_level(&rate) == AUDIO_RATE_TARGET - 64);
 }
 
+/* Any speed, also one the game does not reach, in blocks of any size: no underrun, nothing lost, and the ratio settles
+ * at the speed reached. */
+static void fast(unsigned speed, double reached)
+{
+    double owed = 0;
+    unsigned block = 1, settled = 0;
+    audio_rate_init(&rate);
+    for (unsigned i = 0; i < 1024; i++) pcm[2*i] = 8000, pcm[2*i+1] = -8000;
+    for (unsigned i = 0; i < AUDIO_RATE_TARGET / 735 + 1; i++) audio_rate_push(&rate, pcm, 735);
+    for (unsigned vblank = 0; vblank < 3600; vblank++) {
+        for (owed += 735 * reached; owed >= block; block = block * 7 % 512 + 1) {
+            audio_rate_push_fast(&rate, pcm, block, speed);
+            owed -= block;
+        }
+        audio_rate_pull(&rate, output, 735, 44100);
+        if (vblank == 1800) settled = audio_rate_level(&rate);
+    }
+    int drift = (int)audio_rate_level(&rate) - (int)settled;
+    assert(drift > -1024 && drift < 1024 && !rate.skipped);
+    assert(!atomic_load(&rate.underruns) && !atomic_load(&rate.overflows));
+    assert(output[100] == 8000 && output[101] == -8000);
+}
+
 int main(void)
 {
+    fast(2, 2); fast(4, 4); fast(4, 3); fast(4, 1.5); fast(4, 1); fast(2, 1.02);
+#ifndef AUDIO_RATE_FAST_ONLY
     edges();
     interpolation();
     simulate(48000, 10000);
     simulate(48480, 10000); simulate(47520, 10000);
     simulate(48000, 10100); simulate(48000, 9900);
+#endif
     puts("audio_rate: OK");
     return 0;
 }

@@ -45,8 +45,9 @@ static void produce(const int16_t *pcm, unsigned frames, void *arg)
         }
     }
     double until = emscripten_get_now() + 100;
-    while (audio_rate_level(&rate) > AUDIO_RATE_TARGET + AUDIO_RATE_DEADBAND ||
-           (lossless && AUDIO_RATE_CAPACITY - audio_rate_level(&rate) < frames)) {
+    unsigned speed = web_pace_speed();
+    while (atomic_load(pause) || (speed == 1 && (audio_rate_level(&rate) > AUDIO_RATE_TARGET + AUDIO_RATE_DEADBAND ||
+           (lossless && AUDIO_RATE_CAPACITY - audio_rate_level(&rate) < frames)))) {
         if (atomic_load(pause)) {
             web_pace_hold();
             until = emscripten_get_now() + 100;
@@ -64,7 +65,8 @@ static void produce(const int16_t *pcm, unsigned frames, void *arg)
             emscripten_futex_wait((void *)&rate.read, read, 1);
         }
     }
-    if (ramp) {
+    if (speed > 1) audio_rate_push_fast(&rate, pcm, frames, speed);
+    else if (ramp) {
         /* A known stereo sequence exposes lost, reordered and duplicated frames. */
         int16_t samples[512 * 2];
         while (frames) {

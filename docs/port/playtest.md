@@ -44,6 +44,9 @@ En testing la Shell además sube la sesión sola al servidor (Historia 6.19); `t
 la descarga (`collect`) y la reproduce en nativo (`replay`, `triage.json`). Ver `docs/port/testing-env.md`.
 Prueba: `web_session` (clase B, Chromium y Firefox; `DW1_SESSION_DIR` activa `PUT /sessions/` en `serve.py`).
 
+Las sesiones en vivo de la web usan `--digest-sparse` desde la Historia 9.2: hashear cada pantalla no dejaba tiempo para
+×2 en máquinas lentas. `meta.json` lo registra en `digest_sparse` y `session.py replay` usa el mismo modo.
+
 ## Bot y comparación entre builds
 
 ```sh

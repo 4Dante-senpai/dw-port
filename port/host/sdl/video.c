@@ -44,7 +44,7 @@ static void pace(void)
     /* Frame 0 is the first VSync return, including nonblocking queries. */
     if (!deadline) { anchor = deadline = now; anchor_vblank = vblank; return; }
     remainder += (uint64_t)elapsed * CLOCK_VBLANK_NUM * 1000000000ull;
-    deadline += remainder / CLOCK_VBLANK_DEN; remainder %= CLOCK_VBLANK_DEN;
+    deadline += remainder / CLOCK_VBLANK_DEN / sdl_speed; remainder %= CLOCK_VBLANK_DEN;
     /* Drop a missed deadline rather than catch up after a debugger pause. */
     if (now > deadline && now - deadline > 4ull * CLOCK_VBLANK_NUM * 1000000000ull / CLOCK_VBLANK_DEN) {
         resynchronizations++;

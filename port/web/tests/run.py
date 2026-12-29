@@ -19,7 +19,7 @@ if len(sys.argv) == 2 and sys.argv[1] == 'playtest':
     sys.argv[1:] = [str(root / 'build/port/web'), 'playtest']
 build = Path(sys.argv[1]).resolve()
 suite = sys.argv[2] if len(sys.argv) > 2 else 'boot'
-if suite in ('title', 'title_audio', 'disc_real', 'cards_real', 'cards_redux', 'offline_real', 'long', 'playtest', 'battle', 'starts', 'session') and not (os.environ.get('DW1_DISC_DIR') or (suite == 'title' and os.environ.get('DW1_WEB_URL'))):
+if suite in ('title', 'title_audio', 'disc_real', 'cards_real', 'cards_redux', 'offline_real', 'long', 'playtest', 'battle', 'starts', 'speed', 'session') and not (os.environ.get('DW1_DISC_DIR') or (suite == 'title' and os.environ.get('DW1_WEB_URL'))):
     print(f'web_{"scene_title" if suite == "title" else suite}: DW1_DISC_DIR not set; skipped')
     sys.exit(77)
 if suite in ('io', 'launcher', 'shell', 'cards'):
@@ -70,6 +70,24 @@ if suite == 'starts':
         str(build / 'starts'), '--web', *os.environ.get('DW1_STARTS', '').split()])
     if result.returncode: sys.exit(result.returncode)
 
+if suite == 'speed':
+    # Story 9.2: a native reference digest of the first minute of a new game.
+    spec = importlib.util.spec_from_file_location('starts', root / 'tools/port/scenes/starts.py')
+    starts = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(starts)
+    native = next((b for b in ('native-headless-release', 'native-headless') if (root / 'build/port' / b / 'dw1').is_file()), None)
+    if not native:
+        sys.exit('web_speed: build native-headless-release or native-headless first')
+    work = build / 'speed-native'; work.mkdir(exist_ok=True)
+    inputs = starts.NEWGAME.replace(',', '\n') + '\n'
+    (build / 'starts').mkdir(exist_ok=True)
+    for path in (work / 'inputs.txt', build / 'starts/playtest_start_speed.replay.txt'): path.write_text(inputs)
+    os.environ['DW1_SPEED_VBLANKS'] = '3600'
+    subprocess.run([str(root / 'build/port' / native / 'dw1'), '--headless', '--pack', str(root / 'build/port' / native / 'us.pack'),
+        '--inputs', 'inputs.txt', '--inputs-from', 'frame0', '--vblanks', '3600', '--digest', 'digest.txt', '--digest-sparse'],
+        cwd=work, check=True, stdout=subprocess.DEVNULL)
+    os.environ['DW1_SPEED_DIGEST'] = (work / 'digest.txt').read_text().split()[-1]
+
 if suite == 'cards_redux':
     prepared = subprocess.run([sys.executable, '-I', '-B', str(root / 'tools/port/scenes/cards_redux.py'), 'prepare'])
     if prepared.returncode: sys.exit(prepared.returncode)
@@ -80,7 +98,7 @@ server = None
 if suite == 'long' and not (build / 'us.pack').is_file():
     print('web_long: us.pack missing; skipped')
     sys.exit(77)
-if suite in ('title', 'title_audio', 'disc_real', 'cards_real', 'cards_redux', 'offline_real', 'long', 'playtest', 'battle', 'starts', 'session') and not env.get('DW1_WEB_URL'):
+if suite in ('title', 'title_audio', 'disc_real', 'cards_real', 'cards_redux', 'offline_real', 'long', 'playtest', 'battle', 'starts', 'speed', 'session') and not env.get('DW1_WEB_URL'):
     with (build / 'us.pack').open('rb') as pack_file:
         (build / 'us.pack.sha256').write_text(hashlib.file_digest(pack_file, 'sha256').hexdigest() + '\n')
 if suite.startswith('offline'):

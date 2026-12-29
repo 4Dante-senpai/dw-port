@@ -87,13 +87,13 @@ Se guarda en IndexedDB (base `dw1`, almacén `settings`, clave `port_settings`) 
 instante, como JSON con claves `snake_case`:
 
 ```json
-{"schema_version": 4, "stick_dpad": false, "volume": 1,
+{"schema_version": 5, "stick_dpad": false, "volume": 1, "scale": 1, "speed": 1,
  "controls": {"keyboard": {"cross": ["KeyK"], "up": ["ArrowUp", "KeyW"]},
               "gamepad": {"cross": [0], "l2": [6]}}}
 ```
 
 Botones: `select`, `start`, `up`, `right`, `down`, `left`, `l2`, `r2`, `l1`, `r1`,
-`triangle`, `circle`, `cross`, `square`. La versión 1 (`{"schema_version": 1,
+`triangle`, `circle`, `cross`, `square` y `fast` (avance rápido). La versión 1 (`{"schema_version": 1,
 "stick_dpad": bool, "keyboard": {"KeyK": "cross"}}`) **no se publicó**: se definió
 junto con la 2 como formato anterior para la cadena de migraciones y su test. Cada
 migración `n → n + 1` conserva los campos que no conoce. Un registro de una versión
@@ -107,6 +107,16 @@ El botón «Tamaño» pasa de ×1 (por defecto) a ×4, en Opciones o durante el 
 a 4; «Restaurar valores por defecto» no lo cambia). «Pantalla completa» usa el mayor múltiplo entero que entra y se
 cierra con Escape; oculta la pausa y el volumen. La imagen se escala por vecino más cercano, siempre en píxeles enteros
 del monitor: con zoom o densidad fraccionarios el tamaño se redondea al entero más próximo.
+
+## Velocidad (historia 9.2)
+
+El botón «Velocidad» alterna ×1 (por defecto) y ×2, en Opciones o durante el juego, y se guarda en `speed` («Restaurar
+valores por defecto» no lo cambia). «Avance rápido» (tecla `F`, botón 11 del gamepad, reasignable) pide ×4 mientras se
+mantiene; el juego nunca ve esa tecla. En `native` el factor se elige con `--speed N` (1 a 4). La migración v4 → v5
+deja «Avance rápido» sin asignar si el jugador ya usaba `F` o el botón 11.
+
+Solo cambia el reloj de pared (AD-8): una partida grabada da el mismo estado a cualquier velocidad. El audio se acelera
+(sube el tono) promediando muestras; si la máquina no llega al factor pedido, el audio sigue la velocidad real.
 
 ## Volumen (historia 4.7)
 

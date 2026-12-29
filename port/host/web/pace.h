@@ -4,4 +4,6 @@
 void web_pace(void);
 void web_pace_hold(void);
 void *web_control_address(void);
+/* Wall clock factor asked for by the Shell, 1 by default (AD-8, FR-18). */
+unsigned web_pace_speed(void);
 #endif

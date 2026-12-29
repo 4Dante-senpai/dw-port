@@ -77,3 +77,20 @@ assert abs(120 * rate_den * 10**9 - nanoseconds * rate_num) < rate_den * 10**9, 
 assert 'audio_rate overflows=0 underruns=0' in log, log
 assert 'pacing resynchronization vblank=' not in log, log
 print('sdl_pacing: textured title/fade and VSync polling keep wall deadlines')
+
+# --speed (AD-8, FR-18): same state, half the wall time, no audio underrun or overflow.
+runs = {}
+with tempfile.TemporaryDirectory() as directory:
+    for speed in (1, 2):
+        digest = f'{directory}/{speed}'
+        run = subprocess.run([sys.argv[1], '--vblanks', '300', '--speed', str(speed), '--digest', digest, '--digest-every', '60'],
+                             env=dict(os.environ, SDL_VIDEODRIVER='offscreen', SDL_AUDIODRIVER='dummy'),
+                             capture_output=True, text=True, timeout=10)
+        log = run.stdout + run.stderr
+        wall = re.search(r'wall vblanks=300 nanoseconds=(\d+) resynchronizations=0', log)
+        assert run.returncode == 0 and wall and 'audio_rate overflows=0 underruns=0' in log, log
+        runs[speed] = int(wall[1]), open(digest).read()
+assert runs[1][1] == runs[2][1], 'the speed changed the state'
+factor = runs[1][0] / runs[2][0]
+assert abs(factor / 2 - 1) < .02, f'x2 ran at x{factor:.3f}'
+print(f'sdl_pacing: --speed 2 ran at x{factor:.3f} with the same digests')

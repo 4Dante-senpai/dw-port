@@ -230,6 +230,16 @@ else()
   add_test(NAME audio_rate COMMAND test_audio_rate)
 endif()
 set_tests_properties(audio_rate PROPERTIES TIMEOUT 120)
+# The same speed-up checks with the ring levels of audio_worklet.js.
+add_executable(test_audio_rate_web port/host/tests/test_audio_rate.c port/host/audio_rate.c)
+target_compile_definitions(test_audio_rate_web PRIVATE AUDIO_RATE_TARGET=6144u AUDIO_RATE_DEADBAND=1536u AUDIO_RATE_FAST_ONLY)
+target_compile_options(test_audio_rate_web PRIVATE -Wall -Wextra -Werror -Wno-unused-function)
+target_link_libraries(test_audio_rate_web m)
+if(EMSCRIPTEN)
+  add_test(NAME audio_rate_web_levels COMMAND ${DW1_NODE_EXECUTABLE} $<TARGET_FILE:test_audio_rate_web>)
+else()
+  add_test(NAME audio_rate_web_levels COMMAND test_audio_rate_web)
+endif()
 add_executable(audio_rate_vectors port/host/tests/audio_rate_vectors.c)
 if(EMSCRIPTEN)
   add_library(dw1_web_audio_rate STATIC port/host/audio_rate.c)
@@ -953,6 +963,9 @@ if(EMSCRIPTEN)
   add_test(NAME web_battle COMMAND python3 -I -B
     ${CMAKE_SOURCE_DIR}/port/web/tests/run.py ${CMAKE_BINARY_DIR} battle)
   set_tests_properties(web_battle PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 14400 FIXTURES_REQUIRED disc_pack)
+  add_test(NAME web_speed COMMAND python3 -I -B
+    ${CMAKE_SOURCE_DIR}/port/web/tests/run.py ${CMAKE_BINARY_DIR} speed)
+  set_tests_properties(web_speed PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1800 RUN_SERIAL TRUE FIXTURES_REQUIRED disc_pack)
   # The scene_starts cards and digests in both browsers (stories 6.2 to 6.6).
   add_test(NAME web_starts COMMAND python3 -I -B
     ${CMAKE_SOURCE_DIR}/port/web/tests/run.py ${CMAKE_BINARY_DIR} starts)

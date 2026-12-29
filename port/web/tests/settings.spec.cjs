@@ -4,20 +4,20 @@ const path = require('path');
 const {errors, store} = require('./storage.cjs');
 const {padRead, input, running, expectLatched, fakePad, setPad} = require('./input_helpers.cjs');
 const CROSS = 1 << 14, CIRCLE = 1 << 13, SQUARE = 1 << 15;
-// docs/port/controls.md, as PortSettings v4.
-const DEFAULTS = {schema_version: 4, volume: 1, scale: 1, stick_dpad: false, controls: {
+// docs/port/controls.md, as PortSettings v5.
+const DEFAULTS = {schema_version: 5, volume: 1, scale: 1, speed: 1, stick_dpad: false, controls: {
   keyboard: {select: ['Backspace'], start: ['Enter'], up: ['ArrowUp', 'KeyW'], right: ['ArrowRight', 'KeyD'],
     down: ['ArrowDown', 'KeyS'], left: ['ArrowLeft', 'KeyA'], l2: ['Digit1'], r2: ['Digit3'], l1: ['KeyQ'],
-    r1: ['KeyE'], triangle: ['KeyI'], circle: ['KeyL'], cross: ['KeyK'], square: ['KeyJ']},
+    r1: ['KeyE'], triangle: ['KeyI'], circle: ['KeyL'], cross: ['KeyK'], square: ['KeyJ'], fast: ['KeyF']},
   gamepad: {select: [8], start: [9], up: [12], right: [15], down: [13], left: [14], l2: [6], r2: [7], l1: [4],
-    r1: [5], triangle: [3], circle: [1], cross: [0], square: [2]}}};
+    r1: [5], triangle: [3], circle: [1], cross: [0], square: [2], fast: [11]}}};
 async function seed(page, value) { await page.goto('/seed.html'); await store(page, value); }
 async function record(page) { await page.goto('/seed.html'); return store(page); }
 async function options(page) {
   await page.goto('/');
   await expect(page.locator('#launcher')).toBeVisible();
   await page.locator('#options summary').click();
-  await expect(page.locator('#controls tbody tr')).toHaveCount(14);
+  await expect(page.locator('#controls tbody tr')).toHaveCount(15);
 }
 const cell = (page, button, kind) => page.locator(`#controls tr[data-button=${button}] .${kind}`);
 async function expectKey(page, key, value) {
@@ -43,7 +43,7 @@ test('a reassigned key survives a reload and reaches PadRead', async ({page}, in
   await page.locator('#options summary').click();
   await expect(cell(page, 'cross', 'keys')).toHaveText('KeyZ');
   const stored = await record(page);
-  expect(stored.schema_version).toBe(4);
+  expect(stored.schema_version).toBe(5);
   expect(stored.controls.keyboard.cross).toEqual(['KeyZ']);
   await running(page);
   await expectKey(page, 'z', CROSS);
@@ -247,9 +247,9 @@ test('a schema_version 1 record migrates without losing data', async ({page}, in
   await expect(cell(page, 'cross', 'keys')).toHaveText('KeyZ');
   await expect(page.locator('#stick-dpad')).toBeChecked();
   const migrated = await record(page);
-  expect(migrated).toEqual({schema_version: 4, volume: 1, scale: 1, stick_dpad: true, unknown_future_field: {kept: [1, 2, 3]},
+  expect(migrated).toEqual({schema_version: 5, volume: 1, scale: 1, speed: 1, stick_dpad: true, unknown_future_field: {kept: [1, 2, 3]},
     controls: {keyboard: {...Object.fromEntries(Object.keys(DEFAULTS.controls.keyboard).map(b => [b, []])),
-      cross: ['KeyZ'], circle: ['KeyX'], start: ['Enter']}, gamepad: DEFAULTS.controls.gamepad}});
+      cross: ['KeyZ'], circle: ['KeyX'], start: ['Enter'], fast: ['KeyF']}, gamepad: DEFAULTS.controls.gamepad}});
   await running(page);
   await expectKey(page, 'z', CROSS);
   await expectKey(page, 'x', CIRCLE);
@@ -264,6 +264,7 @@ for (const [name, value, text] of [['newer', {schema_version: 99, anything: true
   ['mistyped', {...DEFAULTS, controls: {...DEFAULTS.controls,
     gamepad: {...DEFAULTS.controls.gamepad, cross: ['x']}}}, 'no se pueden leer'],
   ['misscaled', {...DEFAULTS, scale: 2.5}, 'no se pueden leer'],
+  ['misspeeded', {...DEFAULTS, speed: 3}, 'no se pueden leer'],
   ['malformed', {schema_version: 2, stick_dpad: 'yes', controls: {}}, 'no se pueden leer']]) {
   test(`a ${name} record runs the defaults and is never overwritten`, async ({page}) => {
     test.setTimeout(120000);
@@ -276,6 +277,8 @@ for (const [name, value, text] of [['newer', {schema_version: 99, anything: true
     await expect(cell(page, 'cross', 'keys')).toHaveText('KeyZ');
     // The change lives in memory for this session, and the next one starts from the defaults.
     await page.evaluate(() => boot(['--frames', '0']));
+    // A live game, unlike the test URLs, always records and hashes few screens.
+    expect(await page.evaluate(() => Module.arguments)).toEqual(expect.arrayContaining(['--record-inputs', '--digest-sparse']));
     await expect.poll(() => page.evaluate(() => window.Module?.control?.().vblanks ?? 0), {timeout: 30000}).toBeGreaterThan(120);
     await expectKey(page, 'z', CROSS);
     expect(await record(page)).toEqual(value);
@@ -371,4 +374,17 @@ test.describe('fractional zoom', () => {
     expect(shown.box.width * 1.5 / shown.width).toBeCloseTo(5);
     expect(shown.different).toBe(0);
   });
+});
+test('fast forward does not take a key that the player already uses', async ({page}) => {
+  const failures = errors(page);
+  const {speed, ...v4} = structuredClone(DEFAULTS);
+  v4.schema_version = 4; v4.volume = 0.3; v4.extra = 'kept';
+  v4.controls.keyboard.cross = ['KeyF']; delete v4.controls.keyboard.fast; delete v4.controls.gamepad.fast;
+  await seed(page, v4);
+  await options(page);
+  await expect(cell(page, 'fast', 'keys')).toHaveText('—');
+  const migrated = await record(page);
+  expect(migrated).toEqual({...v4, schema_version: 5, speed: 1, controls: {
+    keyboard: {...v4.controls.keyboard, fast: []}, gamepad: {...v4.controls.gamepad, fast: [11]}}});
+  expect(failures).toEqual([]);
 });
