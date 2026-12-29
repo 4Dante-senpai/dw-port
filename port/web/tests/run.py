@@ -75,7 +75,7 @@ if suite in ('starts', 'state', 'video'):
     # Cards from a native new game; DW1_STARTS names the starts (default: all).
     native = native_build()
     result = subprocess.run([sys.executable, '-I', '-B', str(root / 'tools/port/scenes/starts.py'), str(root / 'build/port' / native / 'dw1'),
-        str(build / 'starts'), '--web', *(('trn', 'std') if suite == 'state' else ('trn',) if suite == 'video' else os.environ.get('DW1_STARTS', '').split())])
+        str(build / 'starts'), '--web', *(('trn', 'std') if suite in ('state', 'video') else os.environ.get('DW1_STARTS', '').split())])
     if result.returncode: sys.exit(result.returncode)
 
 if suite == 'speed':

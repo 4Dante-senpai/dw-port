@@ -21,7 +21,7 @@ context: ['docs/port/video.md']
 ## Implementation Notes
 
 - `web_renderer_set` cambia el Renderer con el Juego en marcha. Por defecto, «original»: el Renderer software.
-- El aspecto 16:9 se agrega con la Historia 5.4.
+- La Historia 5.4 agregó la casilla «Pantalla ancha 16:9» (PortSettings v8).
 
 ## Review Triage Log
 

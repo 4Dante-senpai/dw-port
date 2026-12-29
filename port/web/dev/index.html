@@ -55,7 +55,8 @@
     <span id="video-controls"><label>Resolución 3D <select id="resolution">
       <option value="1">Original</option><option value="2">×2</option><option value="3">×3</option><option value="4">×4</option>
     </select></label>
-    <label><input id="smooth" type="checkbox"> Polígonos sin temblor</label></span>
+    <label><input id="smooth" type="checkbox"> Polígonos sin temblor</label>
+    <label><input id="wide" type="checkbox"> Pantalla ancha 16:9</label></span>
     <label>Guardado automático <select id="autosave">
       <option value="0">No</option><option value="30">Cada 30 s</option><option value="60">Cada minuto</option><option value="300">Cada 5 minutos</option>
     </select></label>
@@ -152,6 +153,7 @@ async function start() {
   if (query.has('renderer')) args.push('--renderer-gl', query.get('renderer'));
   if (query.has('renderer-check')) args.push('--renderer-check');
   if (query.has('smooth')) args.push('--renderer-smooth');
+  if (query.has('wide')) args.push('--renderer-wide');
   if (query.has('states')) args.push('--state-ranges', 'dw1.ranges');
   if (query.has('audio-ramp')) args.push('--audio-ramp');
   if (query.get('audio') === '1') {
@@ -231,15 +233,16 @@ function autosaveControls() {
 }
 // Both apply from the next frame (port/host/web/present_gl.c); "original" is the software Renderer.
 function applyVideo() {
-  const {resolution, smooth} = portSettings.video;
-  if (window.Module?._web_renderer_set && !query.has('renderer')) Module._web_renderer_set(resolution > 1 || smooth ? resolution : 0, smooth ? 1 : 0);
+  const {resolution, smooth, wide} = portSettings.video;
+  if (window.Module?._web_renderer_set && !query.has('renderer')) Module._web_renderer_set(resolution > 1 || smooth || wide ? resolution : 0, smooth ? 1 : 0, wide ? 1 : 0);
 }
 function videoControls() {
-  const resolution = document.querySelector('#resolution'), smooth = document.querySelector('#smooth');
+  const resolution = document.querySelector('#resolution'), smooth = document.querySelector('#smooth'), wide = document.querySelector('#wide');
   resolution.value = portSettings.video.resolution;
   smooth.checked = portSettings.video.smooth;
-  resolution.onchange = smooth.onchange = event => {
-    portSettings.video = {...portSettings.video, resolution: Number(resolution.value), smooth: smooth.checked};
+  wide.checked = portSettings.video.wide;
+  resolution.onchange = smooth.onchange = wide.onchange = event => {
+    portSettings.video = {...portSettings.video, resolution: Number(resolution.value), smooth: smooth.checked, wide: wide.checked};
     applyVideo(); saveSettings(); event.target.blur();
   };
 }
@@ -288,6 +291,7 @@ async function setupAudio(context) {
     context.suspend().catch(() => {});
   }
 }
+let testingHost = Promise.resolve(false);
 function boot(args, audioContext, resume = query.get('continue')) {
   // Live sessions keep a replay and a digest snapshot at the same VBlank. Hashing every screen would leave a slow
   // machine without time for x2, so only the snapshot's screens count.
@@ -321,7 +325,9 @@ function boot(args, audioContext, resume = query.get('continue')) {
       if (!location.search || query.get('cards') === '1') await attachCards();
       await setupAudio(audioContext);
       pauseControls();
-      if (!location.search || query.get('upload') === '1') sessionUpload();
+      // Only testing hosts, which serve the Pack, collect sessions: elsewhere nothing leaves the browser (NFR-4).
+      if (query.get('upload') === '1') sessionUpload();
+      else if (!location.search) testingHost.then(testing => testing && sessionUpload());
       showFrames();
       inputControls();
       if (args.includes('--pack') || query.has('io-test')) {
@@ -517,7 +523,9 @@ function sessionUpload() {
     const list = {'meta.json': JSON.stringify({id, commit, userAgent: navigator.userAgent, started,
       slots: cards.map(slot => ({writable: slot.writable, data: !!slot.data})),
       finished: Module.finished ?? null, vblank: snapshot?.vblank ?? null, digest: snapshot?.digest ?? null,
-      digest_sparse: Module.arguments.includes('--digest-sparse'), continued: Module.continued, errors}, null, 1),
+      digest_sparse: Module.arguments.includes('--digest-sparse'), continued: Module.continued, errors,
+      // Read by tools/port/perf/run_l4.py.
+      performance: {...Module.control?.(), ...Module.frames, ...Module.audioStats?.(), video: portSettings.video, cores: navigator.hardwareConcurrency}}, null, 1),
       'log.txt': status.textContent};
     // meta.json goes last, so the server never holds a meta newer than the inputs it describes.
     const first = {};
@@ -569,11 +577,12 @@ function showFrames() {
 // The game thread holds inside VSync while the pause word is 1 (port/host/web/pace.c).
 function pauseControls() {
   // Indices of the enum in port/host/web/pace.c.
-  const words = new Int32Array(HEAPU8.buffer, Module._web_control_address(), 6);
+  const words = new Int32Array(HEAPU8.buffer, Module._web_control_address(), 9);
   const button = document.querySelector('#pause');
   let manual = false;
   Module.control = () => ({pause: Atomics.load(words, 0), held: Atomics.load(words, 1),
-    vblanks: Atomics.load(words, 2) >>> 0, resynchronizations: Atomics.load(words, 3), pauses: Atomics.load(words, 4)});
+    vblanks: Atomics.load(words, 2) >>> 0, resynchronizations: Atomics.load(words, 3), pauses: Atomics.load(words, 4),
+    frames: Atomics.load(words, 7) >>> 0, late: Atomics.load(words, 8) >>> 0});
   Module.stall = ms => { Atomics.store(words, 5, ms); Atomics.notify(words, 5); };
   // Scene captures run without wall time, so there is nothing to pause.
   if (Module.arguments.includes('--capture-mark')) return;
@@ -615,11 +624,11 @@ const LABELS = {select: 'Select', start: 'Start', up: 'Arriba', right: 'Derecha'
   fast: 'Avance rápido'};
 const FAST_FORWARD = 4;
 // PortSettings (AD-13): JSON with snake_case keys in IndexedDB "dw1", store "settings", key "port_settings".
-const SETTINGS_VERSION = 7;
+const SETTINGS_VERSION = 8;
 let portSettings, settingsWritable = false, cancelRemap;
 // The default mapping of docs/port/controls.md: keyboard codes and W3C standard gamepad indices.
 function defaultSettings() {
-  return {schema_version: SETTINGS_VERSION, stick_dpad: false, volume: 1, scale: 1, speed: 1, autosave: 60, video: {resolution: 1, smooth: false}, controls: {
+  return {schema_version: SETTINGS_VERSION, stick_dpad: false, volume: 1, scale: 1, speed: 1, autosave: 60, video: {resolution: 1, smooth: false, wide: false}, controls: {
     keyboard: {select: ['Backspace'], start: ['Enter'], up: ['ArrowUp', 'KeyW'], right: ['ArrowRight', 'KeyD'],
       down: ['ArrowDown', 'KeyS'], left: ['ArrowLeft', 'KeyA'], l2: ['Digit1'], r2: ['Digit3'], l1: ['KeyQ'],
       r1: ['KeyE'], triangle: ['KeyI'], circle: ['KeyL'], cross: ['KeyK'], square: ['KeyJ'], fast: ['KeyF']},
@@ -646,7 +655,8 @@ const MIGRATIONS = {
       gamepad: {...controls.gamepad, fast: free(controls.gamepad, 11)}}};
   },
   5: value => ({...value, schema_version: 6, autosave: 60}),
-  6: value => ({...value, schema_version: 7, video: {resolution: 1, smooth: false}})
+  6: value => ({...value, schema_version: 7, video: {resolution: 1, smooth: false}}),
+  7: value => ({...value, schema_version: 8, video: {...value.video, wide: false}})
 };
 // Keep the ready connection so pagehide can start its transaction synchronously.
 let dwDatabase;
@@ -809,7 +819,7 @@ function validSettings(value) {
   return value && typeof value === 'object' && typeof value.stick_dpad === 'boolean' &&
     typeof value.volume === 'number' && Number.isFinite(value.volume) && value.volume >= 0 && value.volume <= 1 &&
     [1, 2, 3, 4].includes(value.scale) && [1, 2].includes(value.speed) && [0, 30, 60, 300].includes(value.autosave) &&
-    [1, 2, 3, 4].includes(value.video?.resolution) && typeof value.video.smooth === 'boolean' &&
+    [1, 2, 3, 4].includes(value.video?.resolution) && typeof value.video.smooth === 'boolean' && typeof value.video.wide === 'boolean' &&
     lists(value.controls?.keyboard, c => typeof c === 'string' && c !== '') &&
     lists(value.controls?.gamepad, i => Number.isInteger(i) && i >= 0);
 }
@@ -1092,6 +1102,7 @@ async function launch() {
       } catch (_) { /* The fixture is optional on the user's host. */ }
       if (!gameStarted) { load.disabled = working || !expected; play.disabled = working || !available; }
     })();
+    testingHost = metadata.then(() => !!expected);
   } catch (e) { status.textContent = e.message; }
   busy(false);
   // "Jugar" is the only gesture: the AudioContext is created inside it and the game starts on this

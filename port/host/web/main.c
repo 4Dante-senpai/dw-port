@@ -18,7 +18,7 @@
 #include "../../psyq/crt.h"
 int plat_pattern;
 int plat_validation;
-_Atomic int plat_renderer_scale, plat_renderer_smooth;
+_Atomic int plat_renderer_scale, plat_renderer_smooth, plat_renderer_wide;
 int plat_renderer_check;
 static const char *pack_path;
 static int io_test;
@@ -108,6 +108,7 @@ int main(int argc, char **argv)
             plat_renderer_scale = atoi(argv[++i]);
             if (plat_renderer_scale < 1 || plat_renderer_scale > GPU_GL_SCALES) return 2;
         }
+        else if (!strcmp(argv[i], "--renderer-wide")) plat_renderer_wide = 1;
         else if (!strcmp(argv[i], "--renderer-smooth")) plat_renderer_smooth = 1;
         else if (!strcmp(argv[i], "--renderer-check")) plat_renderer_check = 1;
         else if (!strcmp(argv[i], "--card-test") && i + 1 < argc) {

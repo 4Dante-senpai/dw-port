@@ -1,4 +1,4 @@
-// Stories 5.2 and 5.3: the WebGL2 Renderer above 1x in the game itself.
+// Stories 5.2 to 5.4: the WebGL2 Renderer above 1x in the game itself.
 const {test, expect} = require('/opt/node_modules/@playwright/test');
 const {seed, errors} = require('./storage.cjs');
 const {shell, card} = require('./cards_helpers.cjs');
@@ -9,10 +9,10 @@ const directory = path.join(process.env.DW1_WEB_BUILD, 'starts');
 const start = '&capture-mark=runMainMenu&capture-vblank=1000000';
 // The first 3D run gives the digest and the picture of the software Renderer to the others.
 test.describe.configure({mode: 'serial'});
-async function prepare(page) {
+async function prepare(page, name = 'trn') {
   await seed(page, 'us.pack', fs.readFileSync(`${process.env.DW1_WEB_BUILD}/us.pack.sha256`, 'utf8').trim());
   await shell(page);
-  await card(page, 0, fs.readFileSync(path.join(directory, 'trn.mcd')));
+  await card(page, 0, fs.readFileSync(path.join(directory, name + '.mcd')));
 }
 async function finished(page) {
   // A port that cannot start says so in the status line and never finishes.
@@ -72,5 +72,39 @@ for (const [scale, smooth] of [[0, 0], [1, 0], [1, 1], [2, 0], [4, 1]]) {
     const digest = path.join(process.env.DW1_WEB_BUILD, `video-${info.project.name}.digest`), now = await page.evaluate(() => Module.playtestSnapshot.digest);
     if (!scale) fs.writeFileSync(digest, now);
     else expect(now).toBe(fs.readFileSync(digest, 'utf8'));
+  });
+}
+
+// 16:9 only adds: the 320 columns in the middle are the 4:3 picture.
+for (const [name, vblanks, scene] of [['trn', 2700, 'a map, with bars'], ['std', 3900, 'the arena, to the borders']]) {
+  test(`16:9 in ${scene}`, async ({page}, info) => {
+    test.setTimeout(1800000);
+    const failures = errors(page), shots = [];
+    await prepare(page, name);
+    for (const wide of ['', '&wide=1']) {
+      await page.goto(`/?cards=1&pack=1&frames=0&replay=playtest_start_${name}&vblanks=${vblanks}&digest=1&digest-every=60&renderer=2${wide}${start}`);
+      await finished(page);
+      const {png} = await frame(page);
+      fs.writeFileSync(path.join(process.env.DW1_WEB_BUILD, `video-${info.project.name}-${name}${wide ? '-wide' : ''}.png`), Buffer.from(png));
+      shots.push(await page.evaluate(() => {
+        const [, width, height, address] = new Uint32Array(HEAPU8.buffer, Module._web_frame_address(), 5);
+        const pixels = new Uint32Array(HEAPU8.buffer, address, width * height), left = (width - 640) / 2;
+        let sides = 0, middle = 0;
+        for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+          const pixel = pixels[y * width + x];
+          if (x < left || x >= left + 640) sides += (pixel & 0xffffff) !== 0;
+          else middle = (Math.imul(middle, 31) + pixel) | 0;
+        }
+        return {width, height, middle, sides: sides / (width * height - 640 * height || 1), wide: Module._web_wide_frames(), digest: Module.playtestSnapshot.digest};
+      }));
+    }
+    const [normal, wide] = shots;
+    console.log(`${name}: ${wide.wide} frames in 16:9, ${(100 * wide.sides).toFixed(1)} % of the sides drawn`);
+    expect([wide.width, wide.height]).toEqual([852, 480]);
+    expect(wide.middle).toBe(normal.middle);
+    expect(wide.digest).toBe(normal.digest);
+    if (name === 'trn') { expect(wide.wide).toBe(0); expect(wide.sides).toBe(0); }
+    else { expect(wide.wide).toBeGreaterThan(100); expect(wide.sides).toBeGreaterThan(0.9); }
+    expect(failures).toEqual([]);
   });
 }

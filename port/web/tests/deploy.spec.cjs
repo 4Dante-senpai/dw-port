@@ -1,0 +1,56 @@
+// Stories 7.1 and 7.2: the deploy image, as a player meets it. DW1_WEB_URL names the running image; nothing here uses
+// files that only development and testing hosts serve.
+const {test, expect} = require('/opt/node_modules/@playwright/test');
+const fs = require('fs');
+const path = require('path');
+const {errors, foreignRequests} = require('./storage.cjs');
+const h = require('./cards_helpers.cjs');
+const real = require('./cards_real.spec.cjs');
+const TYPES = {'/': 'text/html', '/index.html': 'text/html', '/dw1.html': 'text/html', '/dw1.js': 'text/javascript', '/dw1.wasm': 'application/wasm',
+  '/io_worker.js': 'text/javascript', '/audio_worklet.js': 'text/javascript', '/sw.js': 'text/javascript', '/dw1_pack.js': 'text/javascript',
+  '/dw1_pack.wasm': 'application/wasm', '/us.tsv': 'text/plain', '/version.txt': 'text/plain'};
+test('isolated page, headers, Brotli and nothing else served', async ({page, request}) => {
+  const failures = errors(page), requests = await foreignRequests(page);
+  await page.goto('/');
+  expect(await page.evaluate(() => crossOriginIsolated)).toBe(true);
+  await expect(page.locator('#pack-status')).toHaveText('Pack ausente');
+  await expect(page.locator('#load-pack')).toBeHidden();
+  if (process.env.DW1_WEB_EXPECTED_COMMIT) await expect(page.locator('#version')).toHaveText(process.env.DW1_WEB_EXPECTED_COMMIT);
+  for (const [name, type] of Object.entries(TYPES)) {
+    const bodies = [];
+    for (const encoding of ['identity', 'gzip, br', 'br;q=0']) {
+      const response = await request.get(name, {headers: {'Accept-Encoding': encoding}}), headers = response.headers();
+      expect(response.status(), name).toBe(200);
+      expect(headers['content-type'].split(';')[0], name).toBe(type);
+      expect(headers['content-encoding'], `${name} ${encoding}`).toBe(encoding === 'gzip, br' ? 'br' : undefined);
+      expect(headers['cross-origin-opener-policy'], name).toBe('same-origin');
+      expect(headers['cross-origin-embedder-policy'], name).toBe('require-corp');
+      expect(headers['content-security-policy'], name).toContain("default-src 'self'");
+      bodies.push(h.sha(await response.body()));
+    }
+    expect(new Set(bodies).size, name + ' decodes to the same file').toBe(1);
+  }
+  for (const name of ['/__fixture/us.pack', '/__fixture/us.pack.sha256', '/sessions/', '/seed.html', '/dw1.map', '/us.pack', '/50x.html', '/missing'])
+    expect((await request.get(name)).status(), name).toBe(404);
+  expect((await request.put('/sessions/x/meta.json', {data: 'x'})).status()).toBeGreaterThanOrEqual(400);
+  expect(failures).toEqual([]); expect(requests).toEqual([]);
+});
+test('own disc to Pack, title, and a saved Memory card', async ({page}) => {
+  test.skip(!process.env.DW1_DISC_DIR, 'needs the disc');
+  test.setTimeout(3000000);
+  const failures = errors(page), requests = await foreignRequests(page), uploads = [];
+  page.on('request', r => { if (r.method() !== 'GET') uploads.push(`${r.method()} ${r.url()}`); });
+  const disc = process.env.DW1_DISC_DIR;
+  await page.goto('/');
+  await expect(page.locator('#disc')).toBeEnabled();
+  await page.locator('#disc').setInputFiles(fs.readdirSync(disc).filter(n => /\.(cue|bin)$/i.test(n)).map(n => path.join(disc, n)), {timeout: 180000});
+  await expect.poll(async () => await page.locator('#status').textContent() || page.locator('#pack-status').textContent(), {timeout: 1200000}).toBe('Listo para jugar');
+  await page.locator('#play').click();
+  await expect.poll(() => page.evaluate(() => window.Module?.marks || []), {timeout: 360000}).toContain('runLandingScreen');
+  expect(await page.evaluate(() => Module.sessionUpload)).toBeUndefined();
+  // The recorded new game, up to its first save; its inputs come from the test, not from the host.
+  await page.route('**/__fixture/card_newgame.replay.txt', r => r.fulfill({path: path.join(real.directory, 'card_newgame.replay.txt')}));
+  await real.replay(page, 'card_newgame');
+  expect(await h.card(page)).toEqual(fs.readFileSync(path.join(real.directory, 'card_newgame.mcd')));
+  expect(failures).toEqual([]); expect(requests).toEqual([]); expect(uploads).toEqual([]);
+});

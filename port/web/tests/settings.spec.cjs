@@ -5,7 +5,7 @@ const {errors, store} = require('./storage.cjs');
 const {padRead, input, running, expectLatched, fakePad, setPad} = require('./input_helpers.cjs');
 const CROSS = 1 << 14, CIRCLE = 1 << 13, SQUARE = 1 << 15;
 // docs/port/controls.md, as PortSettings v5.
-const DEFAULTS = {schema_version: 7, volume: 1, scale: 1, speed: 1, autosave: 60, video: {resolution: 1, smooth: false}, stick_dpad: false, controls: {
+const DEFAULTS = {schema_version: 8, volume: 1, scale: 1, speed: 1, autosave: 60, video: {resolution: 1, smooth: false, wide: false}, stick_dpad: false, controls: {
   keyboard: {select: ['Backspace'], start: ['Enter'], up: ['ArrowUp', 'KeyW'], right: ['ArrowRight', 'KeyD'],
     down: ['ArrowDown', 'KeyS'], left: ['ArrowLeft', 'KeyA'], l2: ['Digit1'], r2: ['Digit3'], l1: ['KeyQ'],
     r1: ['KeyE'], triangle: ['KeyI'], circle: ['KeyL'], cross: ['KeyK'], square: ['KeyJ'], fast: ['KeyF']},
@@ -43,7 +43,7 @@ test('a reassigned key survives a reload and reaches PadRead', async ({page}, in
   await page.locator('#options summary').click();
   await expect(cell(page, 'cross', 'keys')).toHaveText('KeyZ');
   const stored = await record(page);
-  expect(stored.schema_version).toBe(7);
+  expect(stored.schema_version).toBe(8);
   expect(stored.controls.keyboard.cross).toEqual(['KeyZ']);
   await running(page);
   await expectKey(page, 'z', CROSS);
@@ -247,7 +247,7 @@ test('a schema_version 1 record migrates without losing data', async ({page}, in
   await expect(cell(page, 'cross', 'keys')).toHaveText('KeyZ');
   await expect(page.locator('#stick-dpad')).toBeChecked();
   const migrated = await record(page);
-  expect(migrated).toEqual({schema_version: 7, volume: 1, scale: 1, speed: 1, autosave: 60, video: {resolution: 1, smooth: false}, stick_dpad: true, unknown_future_field: {kept: [1, 2, 3]},
+  expect(migrated).toEqual({schema_version: 8, volume: 1, scale: 1, speed: 1, autosave: 60, video: {resolution: 1, smooth: false, wide: false}, stick_dpad: true, unknown_future_field: {kept: [1, 2, 3]},
     controls: {keyboard: {...Object.fromEntries(Object.keys(DEFAULTS.controls.keyboard).map(b => [b, []])),
       cross: ['KeyZ'], circle: ['KeyX'], start: ['Enter'], fast: ['KeyF']}, gamepad: DEFAULTS.controls.gamepad}});
   await running(page);
@@ -264,7 +264,7 @@ for (const [name, value, text] of [['newer', {schema_version: 99, anything: true
   ['mistyped', {...DEFAULTS, controls: {...DEFAULTS.controls,
     gamepad: {...DEFAULTS.controls.gamepad, cross: ['x']}}}, 'no se pueden leer'],
   ['misscaled', {...DEFAULTS, scale: 2.5}, 'no se pueden leer'],
-  ['misdrawn', {...DEFAULTS, video: {resolution: 5, smooth: false}}, 'no se pueden leer'],
+  ['misdrawn', {...DEFAULTS, video: {resolution: 5, smooth: false, wide: false}}, 'no se pueden leer'],
   ['misspeeded', {...DEFAULTS, speed: 3}, 'no se pueden leer'],
   ['malformed', {schema_version: 2, stick_dpad: 'yes', controls: {}}, 'no se pueden leer']]) {
   test(`a ${name} record runs the defaults and is never overwritten`, async ({page}) => {
@@ -377,7 +377,7 @@ test('the 3D resolution changes from the next frame, keeps the size on screen an
   }
   await page.locator('#resolution').selectOption('3');
   await page.locator('#smooth').check();
-  await expect.poll(async () => (await store(page)).video).toEqual({resolution: 3, smooth: true});
+  await expect.poll(async () => (await store(page)).video).toEqual({resolution: 3, smooth: true, wide: false});
   await page.reload();
   await options(page);
   await expect(page.locator('#resolution')).toHaveValue('3');
@@ -388,6 +388,11 @@ test('the 3D resolution changes from the next frame, keeps the size on screen an
   await expect(page.locator('#screen')).toHaveCSS('image-rendering', 'auto');
   await page.locator('#scale').click(); await page.locator('#scale').click();
   await expect(page.locator('#screen')).toHaveCSS('image-rendering', 'pixelated');
+  await page.locator('#wide').check();
+  await expect.poll(shown).toEqual([426 * 3, 720, 426 * 3, 720]);
+  await expect.poll(async () => (await store(page)).video).toEqual({resolution: 3, smooth: true, wide: true});
+  await page.locator('#wide').uncheck();
+  await expect.poll(shown).toEqual([960, 720, 960, 720]);
   expect(failures).toEqual([]);
 });
 test.describe('fractional zoom', () => {
@@ -413,7 +418,7 @@ test('fast forward does not take a key that the player already uses', async ({pa
   await options(page);
   await expect(cell(page, 'fast', 'keys')).toHaveText('—');
   const migrated = await record(page);
-  expect(migrated).toEqual({...v4, schema_version: 7, speed: 1, autosave: 60, video: {resolution: 1, smooth: false}, controls: {
+  expect(migrated).toEqual({...v4, schema_version: 8, speed: 1, autosave: 60, video: {resolution: 1, smooth: false, wide: false}, controls: {
     keyboard: {...v4.controls.keyboard, fast: []}, gamepad: {...v4.controls.gamepad, fast: [11]}}});
   expect(failures).toEqual([]);
 });

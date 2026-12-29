@@ -1,7 +1,7 @@
 # Opciones de video (Épica 5)
 
-Dos opciones de la Shell, por defecto apagadas («original»): **Resolución 3D** (×1 a ×4) y **Polígonos sin temblor**. Se
-aplican desde el cuadro siguiente, con el Juego en marcha, y quedan en PortSettings (`video`).
+Tres opciones de la Shell, por defecto apagadas («original»): **Resolución 3D** (×1 a ×4), **Polígonos sin temblor** y
+**Pantalla ancha 16:9** (`widescreen.md`). Se aplican desde el cuadro siguiente, con el Juego en marcha, y quedan en PortSettings (`video`).
 
 ## Los dos Renderers
 

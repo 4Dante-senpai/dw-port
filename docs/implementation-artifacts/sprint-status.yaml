@@ -121,22 +121,22 @@ development_status:
   5-1-renderer-webgl2-idéntico-a-1: done
   5-2-escala-de-resolución-de-1-a-4: done
   5-3-sin-wobble: done
-  5-4-relación-de-aspecto-16-9: in-progress
+  5-4-relación-de-aspecto-16-9: done
   5-5-opciones-de-video-en-la-shell: done
-  5-6-rendimiento-en-el-hardware-de-referencia: backlog
+  5-6-rendimiento-en-el-hardware-de-referencia: in-progress
   epic-5-retrospective: optional
 
-  epic-7: backlog
-  7-1-contenedor-nginx-con-coop-coep: backlog
-  7-2-publicación-privada-en-el-servidor-propio: backlog
+  epic-7: in-progress
+  7-1-contenedor-nginx-con-coop-coep: review
+  7-2-publicación-privada-en-el-servidor-propio: in-progress
   7-3-publicación-pública: backlog
   epic-7-retrospective: optional
 
   epic-8: in-progress
   8-1-métricas-automáticas-en-status-md: done
   8-2-pipeline-de-gitlab-ci-con-clases-a-y-b: in-progress
-  8-3-merge-periódico-de-upstream-main: backlog
-  8-4-registro-de-funciones-no-verificadas-y-make-compare: backlog
+  8-3-merge-periódico-de-upstream-main: done
+  8-4-registro-de-funciones-no-verificadas-y-make-compare: done
   8-5-entorno-de-testing-en-el-homelab: done
   epic-8-retrospective: optional
 action_items:

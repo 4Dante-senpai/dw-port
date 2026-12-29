@@ -146,7 +146,9 @@ test('a frame later than 4 VBlanks resynchronizes once, without a catch-up burst
   test.setTimeout(120000);
   const failures = errors(page), result = {};
   await running(page);
+  const {late} = await sample(page);
   await page.evaluate(() => Module.stall(500));
+  await expect.poll(async () => (await sample(page)).late, {message: 'the stalled frame counts as late'}).toBeGreaterThan(late);
   await expect.poll(() => page.evaluate(() => Module.control().resynchronizations)).toBe(1);
   await expectPaced(page, 'rate_after_stall', result);
   const end = await sample(page);
