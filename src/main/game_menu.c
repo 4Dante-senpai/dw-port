@@ -248,7 +248,11 @@ u_short GetClut(int32_t x, int32_t y);
 void renderBox(int16_t x, int16_t y, int16_t w, int16_t h, uint8_t r,
                uint8_t g, uint8_t b, uint8_t flags, int32_t otz);
 void renderDigimonMoveBox(void);
+#ifdef DW1_PORT
+uint8_t getCardAmount(uint8_t card);
+#else
 int32_t getCardAmount(uint8_t card);
+#endif
 int32_t loadStackedTIMEntry(char *path, u_long buffer, int32_t offset,
                             int32_t sectors);
 void renderNumber(int32_t a, int32_t b, int32_t c, int32_t d, int32_t e,
@@ -272,7 +276,11 @@ void tickAnimation(Entity *entity);
 int32_t drawCardViewStrings(void);
 int32_t drawMedalViewStrings(void);
 void renderDigimonStatsBar(int32_t a, int32_t b, int32_t c, int32_t d, int32_t e);
+#ifdef DW1_PORT
+uint8_t entityGetTechFromAnim(Entity *entity, int32_t anim);
+#else
 int32_t entityGetTechFromAnim(Entity *entity, int32_t anim);
+#endif
 int32_t drawEvoChartStrings(int8_t arg);
 
 static void *game_menu_functions[] = {

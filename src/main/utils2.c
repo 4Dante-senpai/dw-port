@@ -68,7 +68,11 @@ void renderPauseBox(int32_t instanceId);
 void setPosDataPolyFT4(POLY_FT4 *prim, int16_t posX, int16_t posY, int16_t width, int16_t height);
 void setUVDataPolyFT4(POLY_FT4 *prim, int16_t xPos, int16_t yPos, int16_t width, int16_t height);
 void drawEntityTextIcon(int16_t x, int16_t y, uint8_t u, int32_t otOffset);
+#ifdef DW1_PORT
+int16_t STD_tournamentMain(uint8_t *arg);
+#else
 int32_t STD_tournamentMain(uint8_t *arg);
+#endif
 
 extern uint8_t ITEM_CLUT_DATA[];
 extern uint8_t MAP_LAYER_ENABLED;

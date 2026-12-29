@@ -55,7 +55,11 @@ int32_t isLinearPathBlocked(int32_t x1, int32_t y1, int32_t x2, int32_t y2);
 int32_t worldPosToScreenPos(SVECTOR *pos, DVECTOR *out);
 void tickPartnerWaypoints(void);
 void partnerTickCollision(void);
+#ifdef DW1_PORT
+uint8_t entityGetTechFromAnim(Entity *entity, int32_t anim);
+#else
 int32_t entityGetTechFromAnim(Entity *entity, int32_t anim);
+#endif
 void initializeBuffModel(TMDModel *model);
 #if defined(DW1_PORT) && !defined(DW1_ABI_AUDIT)
 int32_t initializeBuffModelObject(void);

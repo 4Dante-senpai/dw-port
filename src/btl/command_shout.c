@@ -10,7 +10,11 @@
 #include <dw/world_object.h>
 #include <text/btl/command_shout.h>
 
+#ifdef DW1_PORT
+uint8_t entityGetTechFromAnim(Entity *entity, int32_t anim);
+#else
 int32_t entityGetTechFromAnim(Entity *entity, int32_t anim);
+#endif
 void BTL_removeCommandShout(void);
 void BTL_renderCommandShout(void);
 

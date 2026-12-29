@@ -26,7 +26,11 @@ void unlockMedal(uint16_t medalId);
 void showMapHeadTextbox(int32_t, int32_t, int32_t, int32_t);
 int32_t isTriggerSet(uint16_t trigger);
 int32_t hasMedal(uint16_t medal);
+#ifdef DW1_PORT
+uint8_t getCardAmount(uint8_t cardId);
+#else
 int32_t getCardAmount(uint8_t cardId);
+#endif
 void unsetTrigger(uint16_t trigger);
 uint8_t readPStat(int32_t id);
 void callScriptSection(int32_t, int32_t, int32_t);

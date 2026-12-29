@@ -856,6 +856,10 @@ add_test(NAME fnptr_scanner COMMAND python3 -I -B
   ${CMAKE_SOURCE_DIR}/tools/port/fnptr/test_inventory.py)
 add_test(NAME fnptr_inventory COMMAND python3 -I -B
   ${CMAKE_SOURCE_DIR}/tools/port/fnptr/inventory.py ${CMAKE_BINARY_DIR})
+if(NOT EMSCRIPTEN)  # the declarations are the same in every build
+  add_test(NAME return_types COMMAND python3 -I -B
+    ${CMAKE_SOURCE_DIR}/tools/port/fnptr/returns.py ${CMAKE_BINARY_DIR})
+endif()
 if(EMSCRIPTEN)
   configure_file(port/web/tests/disc_hash_worker.js ${CMAKE_BINARY_DIR}/disc_hash_worker.js COPYONLY)
   configure_file(port/web/tests/seed.html ${CMAKE_BINARY_DIR}/seed.html COPYONLY)

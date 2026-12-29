@@ -66,7 +66,11 @@ extern MATRIX BTL_BATTLE_START_TEXT_MATRIX;
 #endif
 
 void renderString(int32_t a, int32_t b, int32_t c, int32_t d, int32_t e, int32_t f, int32_t g, int32_t h, int32_t i);
+#ifdef DW1_PORT
+uint8_t entityGetTechFromAnim(Entity *entity, int32_t anim);
+#else
 int32_t entityGetTechFromAnim(Entity *entity, int32_t anim);
+#endif
 void BTL_tickDeathCountdown(void);
 void BTL_initializeFinisherChargeup(void);
 void BTL_renderFinisherChargeup(void);

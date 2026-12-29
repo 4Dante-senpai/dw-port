@@ -54,7 +54,11 @@ extern int8_t MAP_COLLISION_DATA[];
 void STD_removeArenaRenderer(void);
 void STD_initializeOpponent(int16_t type, int16_t slot, uint8_t tier);
 void initializeDigimonObject(int32_t type, int32_t instanceId, void (*tick)(int32_t));
+#ifdef DW1_PORT
+uint8_t entityGetTechFromAnim(Entity *entity, int32_t anim);
+#else
 int32_t entityGetTechFromAnim(Entity *entity, int32_t anim);
+#endif
 void scriptLoadModel(int32_t modelId);
 void swapByte(uint8_t *a, uint8_t *b);
 void STD_loadTIMToVRAM(char *path);
@@ -71,7 +75,11 @@ void STD_addArenaRenderer(int16_t which);
 int16_t STD_tournamentMain(uint8_t *arg);
 int16_t STD_runMatch(Entity *opponent, int16_t b);
 void STD_runIntro(int32_t arg);
+#ifdef DW1_PORT
+int16_t STD_combatMain(Entity *entity, Entity *other);
+#else
 int32_t STD_combatMain(Entity *entity, Entity *other);
+#endif
 void STD_removeCameraIntro(void);
 void GsGetTimInfo(unsigned long *tim, GsIMAGE *img);
 #if defined(DW1_PORT) && !defined(DW1_ABI_AUDIT)

@@ -207,7 +207,11 @@ int32_t tickCloseChestTray(int32_t chestId);
 int32_t hasMove(int32_t moveId);
 int32_t hasMedal(uint16_t medal);
 int32_t hasDigimonRaised(int32_t digimonId);
+#ifdef DW1_PORT
+uint8_t getCardAmount(uint8_t cardId);
+#else
 int32_t getCardAmount(uint8_t cardId);
+#endif
 void unlockMedal(uint16_t medal);
 void closeTriangleMenu(void);
 void removeTriangleMenu(void);

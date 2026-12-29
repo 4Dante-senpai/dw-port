@@ -23,7 +23,11 @@ extern uint32_t POLLED_INPUT_PREVIOUS;
 extern char MAIN_D_80124C54[];
 extern GsOT *ACTIVE_ORDERING_TABLE;
 
+#ifdef DW1_PORT
+uint8_t getItemCount(int32_t type);
+#else
 int32_t getItemCount(int32_t type);
+#endif
 #if defined(DW1_PORT) && !defined(DW1_ABI_AUDIT)
 int32_t worldPosToScreenPos(TrainingSpot *item, SVECTOR *out);
 #else

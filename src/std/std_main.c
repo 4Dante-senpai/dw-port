@@ -112,7 +112,11 @@ void setupModelMatrix(PositionData *posData);
 void startAnimation(Entity *entity, uint8_t animId);
 void tickAnimation(Entity *entity);
 void addWithLimit(/* int16_t *value, int16_t amount, int16_t limit */);
+#ifdef DW1_PORT
+uint8_t entityGetTechFromAnim(Entity *entity, int32_t anim);
+#else
 int32_t entityGetTechFromAnim(Entity *entity, int32_t anim);
+#endif
 void STD_removeStatusEffectVisual(DigimonEntity *digimon, FighterData *fighter, uint8_t kind);
 void STD_addStatusEffectVisual(DigimonEntity *digimon, FighterData *fighter, uint8_t kind);
 void swapInt(int32_t *a, int32_t *b);

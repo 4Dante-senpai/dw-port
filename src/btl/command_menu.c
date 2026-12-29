@@ -19,7 +19,11 @@ void BTL_tickCommandMenu(void);
 void BTL_renderCommandMenu(int32_t arg0);
 void BTL_removeCommandMenu(void);
 void renderString(int32_t a, int32_t b, int32_t c, int32_t d, int32_t e, int32_t f, int32_t g, int32_t h, int32_t i);
+#ifdef DW1_PORT
+uint8_t entityGetTechFromAnim(Entity *entity, int32_t anim);
+#else
 int32_t entityGetTechFromAnim(Entity *entity, int32_t anim);
+#endif
 void BTL_initializeFinisherChargeup(void);
 void BTL_tickFinisherChargeup(void);
 void BTL_renderFinisherChargeup(void);

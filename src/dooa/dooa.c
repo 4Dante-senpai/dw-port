@@ -129,7 +129,11 @@ void DOOA_removeShardEffect(void);
 void DOOA_showPlayerAndPartner(void);
 void DOOA_fadeModelClut(int16_t *srcClut, void *unused, int16_t *dstClut, int32_t startFrame, int32_t endFrame, int32_t frame);
 void DOOA_fadeShardClut(int16_t *srcClut, void *unused, int16_t *dstClut, int32_t startFrame, int32_t endFrame, int32_t frame);
+#ifdef DW1_PORT
+int16_t DOOA_getStoredDigimonY(void);
+#else
 int32_t DOOA_getStoredDigimonY(void);
+#endif
 int32_t DOOA_updateShards(int32_t instanceId);
 int32_t DOOA_renderShards(int32_t instanceId);
 int32_t DOOA_initShardEffect(Entity *entity, intptr_t addr, int32_t size);

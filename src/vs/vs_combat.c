@@ -54,7 +54,11 @@ void setPosDataPolyFT4(POLY_FT4 *prim, int32_t posX, int32_t posY,
 void createPauseBox(void);
 void removePauseBox(void);
 void handleBattleIdle(DigimonEntity *entity, Stats *stats, int32_t flags);
+#ifdef DW1_PORT
+uint8_t entityGetTechFromAnim(Entity *entity, int32_t anim);
+#else
 int32_t entityGetTechFromAnim(Entity *entity, int32_t anim);
+#endif
 void collisionGrace(Entity *target, Entity *entity, int32_t dx, int32_t dy);
 void removeEntityText(int32_t id);
 void startAnimation(Entity *entity, uint8_t animId);

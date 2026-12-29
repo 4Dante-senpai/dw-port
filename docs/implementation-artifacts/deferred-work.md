@@ -284,15 +284,12 @@ determinar su relación con la historia. El incidente queda pendiente.
   summary: En la muestra extendida a 60.000 VBlanks, el bot deja de recibir frames durante 30 segundos virtuales en el mismo VBlank 34.200, en Debug y en el optimizado. Es candidato de triage para la Historia 6.10.
   status: closed (Historia 6.10, sin commit aún; no era un cuelgue sino una pausa legítima, `docs/port/triage.md`, fila 1)
   evidence: reproducciones e inputs en `build/port/verification-6-11/benchmark-soak/` (privado, no versionado).
-- source_spec: `docs/implementation-artifacts/spec-6-17-correcciones-del-soak-ct235.md`
-  summary: Guardas para `entityId` fuera de 0..9 en `tickLookAtEntity` (accesores de `tamer.c`).
-  evidence: Solo ocurre si el script no encuentra al NPC y `entityId` queda sin inicializar (UB del original, previo a la 6.17); no se observó en el soak. Lo zanjaría una sonda o un fallo del soak con un índice distinto de 8 y 9.
 
 - 2026-11-20 (6.17, decisión del dueño): fila 17 de `docs/port/triage.md`. El build Debug (-O0) dibuja distinto que release y ASan desde el VBlank 166.997 de `playtest_murd_battle_1021`; se reproduce con `entityCheckCollision` a -O0. Historia aparte: comparar la lista de primitivas de los dos builds en ese VBlank.
 - 2026-12-19 (6.10, decisión del dueño): fila 18 de `docs/port/triage.md`. En web (Chromium y Firefox) el dibujo del compañero diverge de nativo desde el VBlank 117.574 de `playtest_battle_first_1004`; `web_battle` compara hasta el 117.540. Va a la Historia 6.18 junto con la fila 17 (mismo síntoma: cambia lo dibujado en combate, no la lógica).
 - source_spec: `docs/implementation-artifacts/spec-6-18-dibujo-del-companero-en-combate.md`
-  summary: Unificar los demás prototipos de `src/` cuyo tipo de retorno difiere de la definición (retornos estrechos declarados `int32_t`, como `getCardAmount`, `getItemCount`, `entityIsOffScreen`, `entityGetTechFromAnim`, `getFileCityTopMap`, `DOOA_getStoredDigimonY`, `STD_combatMain`, `STD_tournamentMain`, y funciones `void` declaradas `int32_t`), y agregar un test que detecte ese desajuste entre unidades.
-  evidence: Misma clase de comportamiento indefinido que causó las filas 17 y 18 de `triage.md` (Historia 6.18); escaneo con regex del 2026-12-20. No produce ninguna divergencia observada hoy, pero el valor puede depender del nivel de optimización en x86.
+  summary: Unificar los parámetros de `src/` que una unidad declara `int32_t` y la definición recibe en 8 o 16 bits (unas 60 funciones). Los retornos ya están corregidos (triage 44) y los vigila `return_types`.
+  evidence: Clang supone que quien llama ya extendió el valor, así que solo importa si alguien pasa un valor fuera de rango; la PS1 lo recorta. Escaneo del AST del 2026-12-29, sin divergencias observadas: siete arranques de Escena dan los mismos digests en release y ASan.
 - source_spec: `docs/implementation-artifacts/spec-6-18-dibujo-del-companero-en-combate.md`
   summary: Verificar contra PCSX-Redux que la secuencia de combate de `playtest_murd_battle_1021` (o una Escena equivalente) coincide con los digests regenerados en la Historia 6.18 (comportamiento de Debug, `entityCheckCollision` con retorno `int16_t` con signo).
   evidence: Los digests se regeneraron con el asm de la PS1 como única evidencia (`asm/us/main/map.s`, 0x800D4814, `sll/sra 16`); la revisión de la 6.18 marcó la hipótesis sin cotejar con el emulador (CLAUDE.md regla 8). Severidad medium, sin verificar.

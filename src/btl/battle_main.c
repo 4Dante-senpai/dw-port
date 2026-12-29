@@ -160,7 +160,11 @@ void addEntityText(Entity *entity, long slot, int32_t color, int32_t value, uint
 void addWithLimit(/* int16_t *value, int16_t amount, int16_t limit */);
 void BTL_buffStats(DigimonEntity *digimon, int32_t slot, int32_t value, int16_t *stat, int32_t color, int32_t flag);
 int16_t BTL_getRandomUsableMove(int16_t *flags);
+#ifdef DW1_PORT
+uint8_t entityGetTechFromAnim(Entity *entity, int32_t anim);
+#else
 int32_t entityGetTechFromAnim(Entity *entity, int32_t anim);
+#endif
 int32_t BTL_getContactRangeSquared(int32_t *a, int32_t *b);
 void BTL_maintainTargetDistance(DigimonEntity *attacker, DigimonEntity *target, FighterData *fighter);
 void BTL_maintainDistanceRange(DigimonEntity *attacker, DigimonEntity *target, FighterData *fighter, uint32_t arg3, uint32_t arg4);
