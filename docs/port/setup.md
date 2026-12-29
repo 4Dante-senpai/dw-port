@@ -227,7 +227,10 @@ Los jobs usan `dw-build` y `dw-port` del registry del proyecto
 manual `images` (también automático si cambia un Dockerfile o `requirements.txt`) las construye en
 el docker del runner, las publica con el `CI_JOB_TOKEN` e imprime los digests nuevos, que se
 copian al YAML en un commit. Los jobs de clase B llevan el tag `dw1-data` y solo corren en
-pipelines `push`, `web` o `schedule`.
+pipelines `push`, `web` o `schedule` del proyecto original: cada bloque de `rules` empieza por excluir
+otros `CI_PROJECT_ID` y los merge requests. El runner es de instancia, así que un push dentro de un fork
+también tiene source `push`. La exclusión no frena a un fork que edite el YAML; eso solo lo impide
+asignar el runner a este proyecto en GitLab.
 
 ### Preparar el runner (procedimiento usado el 2026-10-12)
 

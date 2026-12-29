@@ -35,6 +35,7 @@ El deploy sale sin `matching` ni suites nativas y web.
   tardan horas. No bloquean nada; se lanzan aparte.
 - **`DW1_FOCUS="PRESET ARRANQUE..."`:** solo esos arranques de `starts.py`, por ejemplo `native-asan std evl`. No
   despliega. Se pueden lanzar varios a la vez.
+  Con `ctest` corre tests por nombre: `DW1_FOCUS="web-release ctest ^web_video"`.
 
 Abrir `http://<deploy-host>:<port>/` en Chromium iniciado con:
 

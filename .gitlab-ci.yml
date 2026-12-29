@@ -53,10 +53,11 @@ default:
     - if: $CI_PIPELINE_SOURCE == "schedule" || $DW1_FULL == "1"
 
 # Runs only the given starts (tools/port/scenes/starts.py) and nothing else, beside any other pipeline:
-# DW1_FOCUS="native-asan std evl" (build preset, then starts). Low priority: wall-clock tests share the CPUs.
+# DW1_FOCUS="native-asan std evl" (build preset, then starts), or tests that already have their CTest name:
+# DW1_FOCUS="web-release ctest ^web_video" (build preset, then a CTest regex). Low priority: wall-clock tests share the CPUs.
 focus:
   extends: .class_b
-  timeout: 2h
+  timeout: 3h
   rules:
     - if: $CI_PROJECT_ID != "7" || $CI_PIPELINE_SOURCE == "merge_request_event"
       when: never
@@ -70,10 +71,19 @@ focus:
     - git config --global --add safe.directory "$CI_PROJECT_DIR"
   script:
     - set -- $DW1_FOCUS; preset=$1; shift
+    # The web suites take the Pack tool and the native reference from these two.
+    - |
+      case $preset in web*)
+        for native in native-headless native-headless-release; do
+          cmake --preset $native && nice -n 19 cmake --build --preset $native --parallel 4 || exit 1
+        done;;
+      esac
     - cmake --preset "$preset"
     - nice -n 19 cmake --build --preset "$preset" --parallel 4
     - tools/port/ci/ctest_no_skip.sh --preset "$preset" -R '^pack_disc$'
-    - nice -n 19 python3 -I -B tools/port/scenes/starts.py "build/port/$preset/dw1" "build/port/$preset/scenes/starts" "$@"
+    - |
+      if [ "${1:-}" = ctest ]; then nice -n 19 tools/port/ci/ctest_no_skip.sh --preset "$preset" --output-on-failure -R "$2"
+      else nice -n 19 python3 -I -B tools/port/scenes/starts.py "build/port/$preset/dw1" "build/port/$preset/scenes/starts" "$@"; fi
 
 # Builds both images on the runner's Docker daemon and publishes them to the project registry.
 # Runs when a Dockerfile changes, or by hand; then pin the printed digests below.
