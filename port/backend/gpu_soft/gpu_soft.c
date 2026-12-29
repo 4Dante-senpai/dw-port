@@ -157,13 +157,15 @@ static void shade(int x, int y, const Tex *t, int u, int v, int r, int g, int b,
 
 /* ---- primitives ---- */
 
-/* Bounds in p, before clipping. Returns 0 when nothing falls in the draw area. */
+/* Bounds in p, before clipping. Returns 0 when there is nothing to draw nor to tell. */
 static int clip(GpuPrimitive *p) {
+    p->left = p->x0; p->right = p->x1; p->area_x0 = st.clip_x0; p->area_x1 = st.clip_x1;
     if (p->x0 < st.clip_x0) p->x0 = st.clip_x0;
     if (p->y0 < st.clip_y0) p->y0 = st.clip_y0;
     if (p->x1 > st.clip_x1) p->x1 = st.clip_x1;
     if (p->y1 > st.clip_y1) p->y1 = st.clip_y1;
-    return p->x0 <= p->x1 && p->y0 <= p->y1;
+    if (p->y0 > p->y1) return 0;
+    return p->x0 <= p->x1 || (shadow && p->right >= st.clip_x0 - shadow->beside && p->left <= st.clip_x1 + shadow->beside);
 }
 
 static void tell(GpuPrimitive *p) {
@@ -249,14 +251,13 @@ static int triangle(const Vtx *v0, const Vtx *v1, const Vtx *v2, int gouraud, co
                       .gouraud = gouraud, .semi = semi, .abr = abr, .dither = dith, .join = join, .corner = corner};
     if (!clip(&p)) return 0;
     minx = p.x0; miny = p.y0; maxx = p.x1; maxy = p.y1;
-    if (shadow && v0->precise.z > 0) { /* even without area: it may have some between the pixels */
-        GpuVertex v[] = {*v0, *v1, *v2};
-        p.v = v;
-        tell(&p);
-    }
     area = edge(v0, v1, v2->x, v2->y);
     if (area == 0) {
-        return shadow && v0->precise.z > 0;
+        if (!shadow || v0->precise.z <= 0) return 0;
+        GpuVertex v[] = {*v0, *v1, *v2}; /* it may have some between the pixels */
+        p.v = v; p.thin = 1;
+        tell(&p);
+        return 1;
     }
     if (area < 0) {
         const Vtx *s = v1;
@@ -271,7 +272,7 @@ static int triangle(const Vtx *v0, const Vtx *v1, const Vtx *v2, int gouraud, co
         du_dx = uv_gradient(v0, v1, v2, area, 0);
         dv_dx = uv_gradient(v0, v1, v2, area, 1);
     }
-    if (shadow && v0->precise.z <= 0) {
+    if (shadow) {
         GpuVertex v[] = {*v0, *v1, *v2};
         p.v = v; p.du = du_dx; p.dv = dv_dx;
         tell(&p);

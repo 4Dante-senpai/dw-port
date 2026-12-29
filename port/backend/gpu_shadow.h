@@ -10,10 +10,13 @@ enum { GPU_TRIANGLE, GPU_RECTANGLE, GPU_LINE };
 enum { GPU_JOIN_NONE, GPU_JOIN_FIRST, GPU_JOIN_SECOND };
 typedef struct {
     int kind;
-    int x0, y0, x1, y1;        /* bounds inside the draw area, inclusive; never empty */
-    const GpuVertex *v;        /* 3 for a triangle (positive area, unless it has precise positions), 1 for a rectangle, 2 for a line */
+    int x0, y0, x1, y1;        /* bounds inside the draw area, inclusive; empty (x0 > x1) only beside it, see beside */
+    int left, right;           /* the same bounds before the cut at the sides of the draw area... */
+    int area_x0, area_x1;      /* ...which are these */
+    const GpuVertex *v;        /* 3 for a triangle (positive area, unless thin), 1 for a rectangle, 2 for a line */
     const GpuTexture *texture; /* NULL: untextured */
     int gouraud, semi, abr, dither;
+    int thin;                  /* a triangle without area in whole pixels: only its precise positions may have some */
     int64_t du, dv;            /* 16.16 texture gradients along x, of a textured triangle */
     /* Halves of a quad on either side of their common edge: they share no pixel. The first one has the other's corner. */
     int join;
@@ -23,6 +26,7 @@ typedef struct {
 typedef struct {
     void (*primitive)(const GpuPrimitive *);
     void (*transfer)(int x, int y, int w, int h); /* VRAM already changed there; wraps at the borders */
+    int beside; /* also tell what falls up to this many pixels to the left or right of the draw area */
 } GpuShadow;
 void gpu_set_shadow(const GpuShadow *shadow); /* NULL: none */
 #endif

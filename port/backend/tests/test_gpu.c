@@ -26,6 +26,9 @@ static void reset(const char *name)
 {
     scenario=name; gpu_reset(1); gpu_fill(0,0,1024,512,0);
 }
+#ifdef __EMSCRIPTEN__
+static int wide;
+#endif
 static void same(void)
 {
 #ifdef __EMSCRIPTEN__
@@ -37,7 +40,7 @@ static void same(void)
     if (different) {
         fprintf(stderr,"FAIL [%s] WebGL2 at %dx differs in %d pixels, first (%d,%d): %04x, expected %04x\n",scenario,gpu_gl_scale(),different,
                 first%1024,first/1024,gl[first],gpu_vram()[first]);
-        failures++; gpu_gl_enable(gpu_gl_scale(),0);
+        failures++; gpu_gl_enable(gpu_gl_scale(),0,wide);
     }
 #endif
 }
@@ -290,6 +293,14 @@ static void random_commands(int rounds)
                 p[i++]=POINT; if(op&4) p[i++]=rnd(65536)|clut<<16;
                 if(!((op>>3)&3)) p[i++]=xy(rnd(spread),rnd(200));
             }
+#ifdef __EMSCRIPTEN__
+            /* At 1x without smooth, 16:9 has precise positions and must not use them. */
+            if(wide && op<0x40 && gpu_gl_scale()==1) for(int k=0,j=1;k<(op&8?4:3);k++) {
+                if(k&&(op&16)) j++;
+                precise_store(&p[j],p[j],(Precise){(int16_t)p[j]+rnd(100)/100.f-.5f,(int16_t)(p[j]>>16)+rnd(100)/100.f-.5f,100+rnd(50)});
+                j+=op&4?2:1;
+            }
+#endif
             gpu_gp0(p,i);
             if(!rnd(12)) gpu_move(rnd(1024),rnd(512),rnd(1024),rnd(512),1+rnd(200),1+rnd(200));
             if(!rnd(12)) gpu_fill(rnd(1024),rnd(512),1+rnd(200),1+rnd(200),rnd(1<<24));
@@ -306,11 +317,11 @@ static void precise_triangle(int scale)
     uint32_t p[]={0x200000ff,xy(8,8),xy(40,8),xy(8,40)};
     const float x[]={8.3f,40.7f,8.3f}, y[]={8.6f,8.6f,40.2f};
     int wrong=0, covered=0, n=64*scale;
-    reset("precise triangle"); gpu_gl_enable(scale,1);
+    reset("precise triangle"); gpu_gl_enable(scale,1,0);
     for(int k=0;k<3;k++) precise_store(&p[1+k],p[1+k],(Precise){x[k],y[k],100});
     gpu_gp0(p,4);
     emscripten_set_canvas_element_size("#canvas",n,n);
-    gpu_gl_display(0,0,64,64);
+    gpu_gl_display(0,0,64,64,0);
     glReadPixels(0,0,n,n,GL_RGBA,GL_UNSIGNED_BYTE,out);
     for(int j=0;j<n;j++) for(int i=0;i<n;i++) {
         float px=(i+.5f)/scale, py=(j+.5f)/scale, slack=.1f/scale;
@@ -324,7 +335,7 @@ static void precise_triangle(int scale)
     static uint16_t got[1024*512];
     for(int smooth=0;smooth<2;smooth++) {
         const float z[]={100,400,100};
-        reset("perspective"); gpu_gl_enable(scale,1); gpu_load(256,0,256,256,tex);
+        reset("perspective"); gpu_gl_enable(scale,1,0); gpu_load(256,0,256,256,tex);
         uint32_t t[]={0x25808080,xy(0,0),0,xy(128,0),0x01040000|255,xy(0,128),0xff00};
         for(int k=0;k<3;k++) precise_store(&t[1+2*k],t[1+2*k],(Precise){k==1?128:0,k==2?128:0,smooth?z[k]:100});
         gpu_gp0(t,7); gpu_gl_read(got);
@@ -335,13 +346,34 @@ static void precise_triangle(int scale)
             CHECK(abs(got[j*1024+i]-1-(int)u)<=1);
         }
     }
-    reset("precise Gouraud"); gpu_gl_enable(scale,1);
+    reset("precise Gouraud"); gpu_gl_enable(scale,1,0);
     uint32_t g[]={0x300000ff,xy(0,0),0x0000ff00,xy(64,0),0x00ff0000,xy(0,64)};
     for(int k=0;k<3;k++) precise_store(&g[1+2*k],g[1+2*k],(Precise){k==1?64:0,k==2?64:0,100});
     gpu_gp0(g,6); gpu_gl_read(got);
     int c=got[16*1024+16]; /* half red, a quarter of the others */
     CHECK(abs((c&31)-15)<=1); CHECK(abs((c>>5&31)-8)<=1); CHECK(abs((c>>10&31)-8)<=1);
-    gpu_gl_enable(scale,0);
+    gpu_gl_enable(scale,0,0);
+}
+/* The columns beside the display: a background, a flash made of one quad (two halves, blended once) and a polygon. */
+static void wide_columns(int scale)
+{
+    static uint8_t out[426*GPU_GL_SCALES*4];
+    reset("wide"); gpu_gl_enable(scale,0,1);
+    cmd(0xe3000000u); cmd(0xe4000000u|319|239<<10); cmd(0xe1000020u); cmd(0xe5000000u|160|120<<11);
+    uint32_t tile[]={0x60000080,xy(-160,-120),xy(320,240)}, flash[]={0x2a004000,xy(-160,-120),xy(160,-120),xy(-160,120),xy(160,120)};
+    uint32_t left[]={0x20800000,xy(-200,-60),xy(-170,-60),xy(-200,60)};
+    gpu_gp0(tile,3); gpu_gp0(flash,5); gpu_gp0(left,4);
+    emscripten_set_canvas_element_size("#canvas",426*scale,240*scale);
+    gpu_gl_display(0,GPU_VRAM_H,426,240,0);
+    glReadPixels(0,120*scale,426*scale,1,GL_RGBA,GL_UNSIGNED_BYTE,out);
+    int wrong=0;
+    for(int x=0;x<426;x++) {
+        const uint8_t *c=out+4*(x*scale); int blue=x>=13&&x<27; /* the polygon, 15 pixels long at half height */
+        if(x>=26&&x<30) continue;
+        if(blue ? c[2]<100||c[0]>20 : c[0]<100||c[1]<50||c[1]>80||c[2]>20) wrong++;
+    }
+    CHECK(wrong==0);
+    same(); gpu_gl_enable(scale,0,0);
 }
 #endif
 int main(void)
@@ -350,11 +382,11 @@ int main(void)
     EmscriptenWebGLContextAttributes a; emscripten_webgl_init_context_attributes(&a); a.majorVersion=2;
     if (emscripten_webgl_make_context_current(emscripten_webgl_create_context("#canvas",&a))!=EMSCRIPTEN_RESULT_SUCCESS) return 2;
     for(int scale=1;scale<=GPU_GL_SCALES;scale++) {
-        gpu_gl_enable(scale,0); /* 2D: whole blocks, so the same VRAM at any scale */
+        gpu_gl_enable(scale,0,wide=scale%2); /* 2D: whole blocks, so the same VRAM at any scale; 16:9 only draws apart */
         title_columns(); primitives(); interpolation(); joint_interpolation(); blending(); dithering(); textures(); masks_and_transfers(); clipping_and_display(); random_commands(scale==1?200:20);
-        precise_triangle(scale);
+        wide=0; precise_triangle(scale); wide_columns(scale);
     }
-    gpu_gl_enable(0,0);
+    gpu_gl_enable(0,0,0);
 #endif
     title_columns(); primitives(); interpolation(); joint_interpolation(); blending(); dithering(); textures(); masks_and_transfers(); clipping_and_display(); random_commands(200);
     if(failures) fprintf(stderr,"gpu: %d failures\n",failures); else puts("gpu: exact pixels and VRAM hashes passed");

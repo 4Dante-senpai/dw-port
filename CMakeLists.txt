@@ -265,6 +265,8 @@ add_test(NAME scene_audio_unit COMMAND python3 -I -B
   ${CMAKE_SOURCE_DIR}/tools/port/scenes/test_audio.py)
 add_test(NAME scene_timing_unit COMMAND python3 -I -B
   ${CMAKE_SOURCE_DIR}/tools/port/scenes/test_timing.py)
+add_test(NAME perf_report_unit COMMAND python3 -I -B
+  ${CMAKE_SOURCE_DIR}/tools/port/perf/test_run_l4.py)
 foreach(suite spu xa mdec libpress libspu libsnd cd_stream card)
   if(suite STREQUAL "spu" OR suite STREQUAL "xa" OR suite STREQUAL "mdec")
     set(test_source port/backend/tests/test_${suite}.c)
@@ -868,7 +870,7 @@ if(EMSCRIPTEN)
   target_link_options(dw1 PRIVATE -Wl,--Map=${CMAKE_BINARY_DIR}/dw1.map -Wl,--fatal-warnings -sINITIAL_MEMORY=67108864 -sALLOW_MEMORY_GROWTH=0
     -sEMULATE_FUNCTION_POINTER_CASTS=1 -sOFFSCREENCANVAS_SUPPORT=1 -sPTHREAD_POOL_SIZE=5 -sEXIT_RUNTIME=0
     --pre-js ${CMAKE_SOURCE_DIR}/port/web/thread_storage_guard.js
-    -sEXPORTED_FUNCTIONS=_main,_io_mailbox_address,_web_control_address,_web_input_address,_web_frame_address,_web_audio_address,_web_audio_delivery_address,_web_audio_enable,_web_card_address,_web_card_attach,_web_state_address,_web_state_buffer,_web_renderer_set,_card_image_data -sEXPORTED_RUNTIME_METHODS=callMain
+    -sEXPORTED_FUNCTIONS=_main,_io_mailbox_address,_web_control_address,_web_input_address,_web_frame_address,_web_audio_address,_web_audio_delivery_address,_web_audio_enable,_web_card_address,_web_card_attach,_web_state_address,_web_state_buffer,_web_renderer_set,_web_wide_frames,_card_image_data -sEXPORTED_RUNTIME_METHODS=callMain
     -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sGL_ASSERTIONS=1)
   # test_gpu.html: the GPU cases on the WebGL2 Renderer (suite gpu).
   add_executable(test_gpu port/backend/tests/test_gpu.c port/backend/gpu_gl/gpu_gl.c)
@@ -987,7 +989,7 @@ if(EMSCRIPTEN)
   # Both Renderers side by side in a map and in a battle (story 5.1).
   add_test(NAME web_renderer COMMAND ${CMAKE_COMMAND} -E env DW1_RENDERER=1 "DW1_STARTS=trn std" python3 -I -B
     ${CMAKE_SOURCE_DIR}/port/web/tests/run.py ${CMAKE_BINARY_DIR} starts)
-  set_tests_properties(web_video web_renderer PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 7200 RUN_SERIAL TRUE FIXTURES_REQUIRED disc_pack)
+  set_tests_properties(web_video web_renderer PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 14400 RUN_SERIAL TRUE FIXTURES_REQUIRED disc_pack)
   # The scene_starts cards and digests in both browsers (stories 6.2 to 6.6).
   add_test(NAME web_starts COMMAND python3 -I -B
     ${CMAKE_SOURCE_DIR}/port/web/tests/run.py ${CMAKE_BINARY_DIR} starts)

@@ -35,6 +35,9 @@ test('live session uploads and replays with the same digest in native', async ({
   const directory = path.join(sessions, state.id);
   const meta = JSON.parse(fs.readFileSync(path.join(directory, 'meta.json'), 'utf8'));
   expect(meta).toMatchObject({finished: 0, vblank: state.snapshot.vblank, digest: state.snapshot.digest});
+  expect(meta.performance.frames).toBeGreaterThan(100);
+  expect(meta.performance.late).toBeLessThanOrEqual(meta.performance.frames);
+  expect(meta.performance.video).toEqual({resolution: 1, smooth: false, wide: false});
   expect(meta.slots).toEqual([{writable: true, data: true}, {writable: true, data: true}]);
   expect(meta.commit.length).toBeGreaterThan(0);
   expect(fs.readFileSync(path.join(directory, 'inputs.txt'), 'utf8')).toBe(state.snapshot.inputs);

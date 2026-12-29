@@ -475,7 +475,8 @@ web, con y sin ventana.
 
 1. ~~¿Entra el speed-up en v1?~~ Resuelta el 2026-10-11: no. Reabierta y resuelta el 2026-11-11: sí
    (FR-18).
-2. ¿Es viable 16:9 en todas las Escenas? Lo responde la arquitectura (FR-14).
+2. ~~¿Es viable 16:9 en todas las Escenas?~~ Resuelta el 2026-12-29: no. Solo en las arenas del torneo y del modo batalla, que
+   son 3D completas; el resto usa imágenes del tamaño de la pantalla y se ve con barras (`docs/port/widescreen.md`).
 3. ¿Qué Emulador de referencia se usa para los Frames de referencia, y con qué BIOS (OpenBIOS de
    PCSX-Redux o BIOS del usuario fuera del repo)?
 4. ¿JSPI está estable en Firefox? Si sí, puede evitar COOP/COEP (ver
