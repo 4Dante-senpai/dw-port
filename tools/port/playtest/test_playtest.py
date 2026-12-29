@@ -751,11 +751,14 @@ class PlaytestTests(unittest.TestCase):
     @unittest.skipUnless(HOST, 'native host not supplied')
     def test_host_state_fd_header(self):
         r, w = os.pipe()
-        result = subprocess.run([HOST, '--headless', '--frames', '1', '--state-fd', str(w)], pass_fds=[w], capture_output=True)
+        # Drain the pipe while the host runs: its capacity can be one page, less than the state of the boot.
+        host = subprocess.Popen([HOST, '--headless', '--frames', '1', '--state-fd', str(w)], pass_fds=[w],
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         os.close(w)
         with os.fdopen(r, 'rb') as state:
             header = state.readline()
-        self.assertEqual(result.returncode, 0, result.stderr)
+            state.read()
+        self.assertEqual(host.wait(), 0)
         self.assertTrue(header.startswith(b'# dw1-state 1 '), header)
 
     @unittest.skipUnless(HOST, 'native host not supplied')
