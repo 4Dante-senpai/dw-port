@@ -25,7 +25,8 @@
   lectura fuera del mapa de colisiones al dibujar una sombra (triage 27).
 - Historia 6.1 hecha: `tools/port/scenes/suite.toml` define 16 Escenas, una por overlay; 2 (BTL y MOV) tienen
   entrada que corre y las otras 14 son de las historias 6.2 a 6.6. `evl_visible_1018` y `murd_battle_1021`
-  dejaron de llegar a EVL y MURD: esos dos fixes no tienen regresión vigente. Sigue la 6.2.
+  dejaron de llegar a EVL y MURD; cubren esos fixes los arranques `evl` y `murd` de `scene_starts`, que caen con señal
+  11 si se quita cualquiera de las guardas (triage 5, 14 y 15; comprobado el 2026-12-29).
 - Historias 6.2 a 6.6 hechas con un método común: `tools/port/scenes/starts.py` edita una partida nueva para
   arrancar cerca de cada escena y la juega. Las 16 Escenas corren en nativo y en web (16 de 16); los 13 arranques dan
   el mismo digest en release, ASan, Chromium y Firefox, sin aliasing (AD-6). Aparecieron trece fallos del juego que en
