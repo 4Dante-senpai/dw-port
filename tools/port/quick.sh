@@ -13,7 +13,7 @@ export DW_IMAGE=${DW_IMAGE:-dw-port:remote}
 logs=build/port/quick; mkdir -p "$logs"; rm -f "$logs"/*.log
 in_port() { DW_CPUS=$1 tools/port/docker_run.sh bash -c "export DW1_DISC_DIR=/dw/game_rom/extracted DW1_JOBS=2 ASAN_OPTIONS=detect_stack_use_after_return=0; $2"; }
 
-in_port 6 'for p in native-headless native-headless-release native-asan; do
+in_port 6 'for p in native-headless native-headless-release native-asan native; do
 	cmake --preset $p >/dev/null && cmake --build --preset $p || exit 1; done
 	python3 -I -B tools/port/fnptr/inventory.py build/port/native-headless --update &&
 	python3 -B tools/port/metrics/ps1_literals.py && python3 -B tools/port/metrics/isr_spins.py' \

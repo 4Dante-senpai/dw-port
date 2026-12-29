@@ -274,7 +274,7 @@ action_items:
     action: "Process: run the three native presets before merging a story that touches
       the native block of CMakeLists.txt (P2)"
     owner: "dev"
-    status: open
+    status: done
     ref: "docs/implementation-artifacts/epic-4-retro-2026-11-05.md"
   - id: "epic-4-retro-item-20-codex-watch-sh-also-watches-read-only-co"
     epic: 4

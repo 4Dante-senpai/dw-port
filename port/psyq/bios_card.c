@@ -620,7 +620,7 @@ int bios_bu_io(int fd, void *data, int size, int write)
 	}
 	int off = files[fd].offset;
 	if ((off & 127) || off >= files[fd].length || size > files[fd].length - off) {
-		return -1;
+		return -2; /* waiting does not help, unlike a busy card */
 	}
 	if (!size) {
 		bios_card_deliver(CARD_SW, 4);

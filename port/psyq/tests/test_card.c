@@ -60,6 +60,17 @@ static void malformed_directories(void)
 {
 	static uint8_t image[CARD_IMAGE_SIZE];
 	long output[4096];
+	/* A file that declares fewer bytes than the read: an error, not an endless wait. */
+	card_image_new(image);
+	directory_entry(image, 0, 0x51, -1, 0);
+	card_image_attach(0, image, NULL, NULL);
+	init();
+	assert(MemCardExist(0));
+	assert(sync_result(1) == 3); /* a new card */
+	assert(MemCardReadFile(0, "BROKEN", output, 0, 8192));
+	assert(sync_result(3) == 2);
+	MemCardStop();
+	card_image_detach(0);
 	/* Out-of-range positive/negative links, a cycle, and an early terminator.
 	 * Checksums stay valid so directory traversal, not checksum rejection, is tested. */
 	const int links[] = {15, 32767, -2, 1, -1};

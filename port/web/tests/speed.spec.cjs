@@ -76,3 +76,39 @@ test('holding the fast forward key speeds up and releasing it returns to the cho
   expect((await page.evaluate(() => Module.audioStats())).underruns).toBe(0);
   expect(failures).toEqual([]);
 });
+// The owner's session of 2026-12-29 at x2 had 82 underruns: each load left the ring without sound (triage row 42).
+for (const speed of [1, 2]) test(`a live game loads at x${speed} without starving the sound`, async ({page}, info) => {
+  test.setTimeout(300000);
+  const failures = errors(page);
+  await seed(page, 'us.pack');
+  if (speed === 2) {
+    await page.goto('/');
+    await page.locator('#options summary').click();
+    await page.locator('#speed').click();
+    await expect.poll(async () => (await store(page))?.speed).toBe(2);
+  }
+  await start(page);
+  // The recorded inputs of a new game, pressed as a player would: a replay keeps the pacing of the disc.
+  const result = await page.evaluate(async () => {
+    const lines = (await (await fetch('/__fixture/playtest_start_speed.replay.txt')).text()).trim().split('\n').map(line => line.split(' '));
+    const keys = {'0008': 'Enter', '4000': portSettings.controls.keyboard.cross[0]}, channel = new MessageChannel();
+    const next = () => new Promise(resolve => { channel.port1.onmessage = resolve; channel.port2.postMessage(0); });
+    let held, underruns = 0; const at = [];
+    for (let now; (now = Module.input().latchedVblank) < 3000; await next()) {
+      while (lines.length && now >= Number(lines[0][0])) {
+        if (held) dispatchEvent(new KeyboardEvent('keyup', {code: held}));
+        held = keys[lines.shift()[1]];
+        if (held) dispatchEvent(new KeyboardEvent('keydown', {code: held}));
+      }
+      const count = Module.audioStats().underruns;
+      if (count !== underruns) at.push([now, count - underruns]);
+      underruns = count;
+    }
+    return {at, underruns, ...Module.control()};
+  });
+  console.log(JSON.stringify({speed, ...result}));
+  expect(result.loading).toBeGreaterThan(60);
+  expect(result.underruns, JSON.stringify(result.at)).toBe(0);
+  expect(result.resynchronizations).toBe(0);
+  expect(failures).toEqual([]);
+});

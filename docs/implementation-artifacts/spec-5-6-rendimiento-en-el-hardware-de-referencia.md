@@ -26,6 +26,18 @@ context: ['docs/port/setup.md']
 - Medición previa en el servidor de desarrollo, 3 minutos (`web_long`): Chromium 99,95 % a tiempo, Firefox 100 %, cero
   underruns y resincronizaciones. No reemplaza la del hardware de referencia.
 
+## Sesión del dueño en Chrome (2026-12-29)
+
+`20261229T142940Z-845f22`, Chrome 159, commit `6b7323e`, casi toda a ×2, con ×4 de resolución, sin temblor y 16:9.
+`run_l4.py` no la acepta: pide el Renderer software a 1× y 10 minutos a velocidad normal, y tiene 2,7.
+
+| Medida | Valor |
+|---|---|
+| Cuadros a tiempo (los 2,7 minutos a velocidad normal) | 99,6 % |
+| Cuadros pintados (toda la sesión) | 99,7 % (58.678 de 58.852) |
+| Resincronizaciones | 1 |
+| Underruns | 82, en las cargas a ×2 (triage 42, corregido en `f3d33f6`) |
+
 ## Pendiente del dueño
 
 Jugar 10 minutos o más en testing con Chrome y con Firefox, con las opciones de video por defecto, y avisar el modelo del

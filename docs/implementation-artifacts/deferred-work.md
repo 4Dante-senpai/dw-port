@@ -19,7 +19,6 @@ Agregadas desde las retrospectivas (E3 F7 a F12, E4 F5), todas de prioridad baja
 
 - Siete constantes `[hypothesis]` en `port/psyq/clock_costs.h`, sin una Escena estricta que pase por ellas.
 - `port/psyq/libcd_stream.c`: un frame STR de más de 12 sectores podría pisar su marca al dar la vuelta al anillo.
-- `port/psyq/libmcrd.c`: una Memory card importada y dañada, con una entrada de tamaño cero, podría reintentar para siempre.
 - Duplicación del escritor WAV y de los parsers del mapa de símbolos; `tools/port/scenes/run.py` es grande.
 - `port/backend/spu.c` usa `assert` en lugar de `PORT_ASSERT`.
 

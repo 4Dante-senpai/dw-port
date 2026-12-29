@@ -210,7 +210,12 @@ static int data_back(int *s, int write)
 	}
 	if (s[0] == 20) {
 		_clr_card_event();
-		if (bios_bu_io(card.fd, card.data, card.bytes, write) != 0) {
+		int started = bios_bu_io(card.fd, card.data, card.bytes, write);
+		if (started == -2) {
+			card.result = _rslt_to_code(1);
+			return 1;
+		}
+		if (started != 0) {
 			return 0;
 		}
 		s[0] = 30;
@@ -265,7 +270,15 @@ static int file_back(int *s, int write)
 	}
 	if (s[0] == 20) {
 		_clr_card_event();
-		if (bios_bu_io(card.fd, card.data, card.bytes, write) != 0) {
+		/* A damaged card can declare a file shorter than what the game asks for: fail instead of trying forever. */
+		int started = bios_bu_io(card.fd, card.data, card.bytes, write);
+		if (started == -2) {
+			card.result = _rslt_to_code(1);
+			bios_bu_close(card.fd);
+			card.fd = -1;
+			return 1;
+		}
+		if (started != 0) {
 			return 0;
 		}
 		s[0] = 30;

@@ -50,6 +50,10 @@
 - 8.2: merge request desde un fork probado (`evidence/story-8-2/fork-2026-12-29.md`): ningún job de clase B. Antes las `rules`
   aceptaban un push hecho dentro de un fork; corregido en `8082a8c` y `dc963a2`. Pendiente del dueño: asignar el runner
   `dw1-data` solo a este proyecto y borrar el fork de prueba.
+- 5.6: la sesión del dueño en Chrome tuvo 82 underruns, en las cargas a ×2; ya corregido en `f3d33f6` y ahora con prueba
+  (triage 42). La sesión no sirve para el informe (×4, 16:9 y ×2); la de Firefox queda para después, por pedido del dueño.
+- Una Memory card dañada ya no cuelga la carga (triage 43). Falta desplegarlo: el deploy espera al 255 para no cargar el
+  runner durante las pruebas de reloj.
 - Pruebas por capas: `tools/port/quick.sh` para lo que toca un cambio; los pipelines largos con disco corren
   solo programados o con `DW1_FULL=1`, y `DW1_FOCUS` corre tests puntuales (`docs/port/testing-env.md`).
 - Partida del dueño: `memory_cards/nunemon.mcd` (privada, fuera de Git).
