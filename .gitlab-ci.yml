@@ -3,6 +3,10 @@
 # project's own pipelines on the runner tagged dw1-data. Class B logs and artifacts must not
 # carry disc bytes: only hashes, metrics and pass/fail.
 #
+# The dw1-data runner is instance-wide, so a push inside a fork would match a plain "push" rule: every class B
+# rules block starts by excluding other projects (CI_PROJECT_ID, 7 = the original) and merge request pipelines.
+# This does not stop a fork that edits this file; only the runner's own scope can.
+#
 # Jobs pin the toolchain images by digest (AD-16); the images job publishes new ones.
 
 # Wall-clock tests (native_wall_10min, sdl_pacing, web pacing) allow 0 resynchronizations, so the two
@@ -33,6 +37,8 @@ default:
   stage: disc
   tags: [dw1-data]
   rules:
+    - if: $CI_PROJECT_ID != "7" || $CI_PIPELINE_SOURCE == "merge_request_event"
+      when: never
     - if: $DW1_DEPLOY_ONLY == "1" || $DW1_FOCUS
       when: never
     - if: $CI_PIPELINE_SOURCE == "push" || $CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "schedule"
@@ -40,6 +46,8 @@ default:
 .disc_suite:
   extends: .class_b
   rules:
+    - if: $CI_PROJECT_ID != "7" || $CI_PIPELINE_SOURCE == "merge_request_event"
+      when: never
     - if: $DW1_DEPLOY_ONLY == "1" || $DW1_FOCUS
       when: never
     - if: $CI_PIPELINE_SOURCE == "schedule" || $DW1_FULL == "1"
@@ -50,6 +58,8 @@ focus:
   extends: .class_b
   timeout: 2h
   rules:
+    - if: $CI_PROJECT_ID != "7" || $CI_PIPELINE_SOURCE == "merge_request_event"
+      when: never
     - if: $DW1_FOCUS
   variables:
     GIT_DEPTH: 50
@@ -239,6 +249,8 @@ matching:
   variables:
     DW1_DISC_DIR: /private/disc
   rules:
+    - if: $CI_PROJECT_ID != "7" || $CI_PIPELINE_SOURCE == "merge_request_event"
+      when: never
     - if: $DW1_FOCUS
       when: never
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true" && ($CI_PIPELINE_SOURCE == "push" || $CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "schedule")'
@@ -274,6 +286,8 @@ testing-rollback:
   extends: .testing_base
   stage: test                          # stays available when a later stage fails
   rules:
+    - if: $CI_PROJECT_ID != "7" || $CI_PIPELINE_SOURCE == "merge_request_event"
+      when: never
     - if: $DW1_FOCUS
       when: never
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true" && ($CI_PIPELINE_SOURCE == "push" || $CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "schedule")'
@@ -292,6 +306,8 @@ private-deploy:
   timeout: 2h
   needs: [testing]
   rules:
+    - if: $CI_PROJECT_ID != "7" || $CI_PIPELINE_SOURCE == "merge_request_event"
+      when: never
     - if: $DW1_FOCUS
       when: never
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true" && ($CI_PIPELINE_SOURCE == "push" || $CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "schedule" || $DW1_DEPLOY_ONLY == "1")'
