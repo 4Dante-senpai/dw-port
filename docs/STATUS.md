@@ -1,8 +1,8 @@
 # Estado del proyecto — DW1 Web Port
 
-Última actualización: 2026-12-28
+Última actualización: 2026-12-29
 
-## Retomar aquí (2026-12-28)
+## Retomar aquí (2026-12-29)
 
 - Testing: http://192.168.20.11:8090, despliegue con
   `git push -o ci.variable="DW1_DEPLOY_ONLY=1" origin main`.
@@ -23,6 +23,9 @@
   VBlanks desde `newgame` visita 8 pantallas y termina 9 combates (azar: 4 y 0) y llega a TRN. Los 17
   tests `playtest_` con disco pasan en release. Halló un fallo del juego, ya corregido:
   lectura fuera del mapa de colisiones al dibujar una sombra (triage 27).
+- Historia 6.1 hecha: `tools/port/scenes/suite.toml` define 16 Escenas, una por overlay; 2 (BTL y MOV) tienen
+  entrada que corre y las otras 14 son de las historias 6.2 a 6.6. `evl_visible_1018` y `murd_battle_1021`
+  dejaron de llegar a EVL y MURD: esos dos fixes no tienen regresión vigente. Sigue la 6.2.
 - Partida del dueño: `memory_cards/nunemon.mcd` (privada, fuera de Git).
 
 ## Modo de operación

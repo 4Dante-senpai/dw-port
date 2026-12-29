@@ -177,3 +177,44 @@ Con OpenBIOS parcheado, la referencia regenerada coincide con SCPH-1001 en estad
 `rand` y frame (`48322f1c…e508`); los runners nativo y ASan pasan contra ella
 (`reference.md`, "Verificación con OpenBIOS parcheado"). No se fija ese hash en el TOML:
 la escena sigue comparando estado y `rand`.
+
+## Suite de Escenas (historia 6.1)
+
+`tools/port/scenes/suite.toml` lista al menos una Escena por cada uno de los 16 overlays de
+`enum Overlay` (`include/dw/utils.h`), con id estable, punto de entrada, frames a capturar y puntos
+de control. `suite.py` la valida y `scene_suite` (CTest, sin disco) corre ese control. Las Escenas
+nuevas no capturan referencia: cierran con el criterio de jugabilidad de la Épica 6.
+
+- `state = "ready"`: la entrada existe y hay un test que la corre (`playtest_<regress>` o la Escena
+  `<scene>.toml`). Hoy son `BTL` y `MOV`. Lo que cubre ese test es lo que ya cubría;
+  `playtest_*` compara solo el digest final, no los puntos de control;
+  completar el criterio de jugabilidad (web y captura revisada) es de la historia indicada en `story`.
+- `state = "planned"`: la historia de `story` construye la entrada. `boot` son inputs desde el frame 0
+  y `card` el id de una Memory card externa: `[cards]` dice qué partida necesita y nunca entra al repo.
+
+La condición de carga de cada overlay sale del código:
+
+| Overlay | Se carga desde | Condición |
+|---|---|---|
+| BTL | `btl.c` | contacto con un enemigo o un combate de script |
+| EVL | `evl.c` | inicio de una evolución |
+| MOV | `playMovie` | reproducir un video |
+| STD | `startTournament` | un script inicia un torneo |
+| DGET | `checkArenaMap` | mapas `0xD0` y `0xDF` |
+| FISH | `checkFishingMap` | mapas 6 y 8 |
+| KAR | `checkCurlingMap` | mapa 136 |
+| VS | `main_menu.c` | modo VS o combate de prueba desde el menú principal |
+| TRN | `loadTrainingLibrary` | mapas `0x70`, `0x4E` y `0x77` |
+| TRN2 | `loadTrainingLibrary` | mapas `0x6B`, `0x6C`, `0xA5` y `0x63` |
+| SHOP | `checkShopMap`, `loadShopLibrary` | 8 mapas de `SHOP_MAPS` o un script |
+| MURD | `tamer.c` | pérdida de una vida del compañero |
+| DOOA | `partner.c`, `murd.c` | el compañero pierde la última vida, o un script lo hace morir |
+| DOO2 | `dooa.c` | más adelante en la secuencia de `DOOA` |
+| EAB, ENDI | `script_interp.c` | scripts del final (`0x33` y `0x34`) |
+
+Que cada Escena planeada se alcance con la entrada indicada es una hipótesis hasta que su historia la corra.
+En la build USA, `SHOP_REL` se carga pero no se ejecuta: el código de la tienda está en `main`.
+
+`evl_visible_1018` y `murd_battle_1021` ya no llegan a `EVL` ni a `MURD`: al regenerar sus digests por los fixes de las
+filas 18 y 26 la partida tomó otro camino, y el test solo comparaba el digest. Por eso las dos Escenas son `planned`.
+`check_replay.py` ahora falla si una grabación `ready` no carga el overlay de su Escena.

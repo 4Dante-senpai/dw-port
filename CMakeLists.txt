@@ -693,6 +693,8 @@ if(NOT EMSCRIPTEN)
 
   add_test(NAME scene_runner COMMAND python3 -I -B
     ${CMAKE_SOURCE_DIR}/tools/port/scenes/test_runner.py)
+  add_test(NAME scene_suite COMMAND python3 -I -B
+    ${CMAKE_SOURCE_DIR}/tools/port/scenes/test_suite.py)
   add_test(NAME scene_flags COMMAND python3 -I -B
     ${CMAKE_SOURCE_DIR}/tools/port/scenes/test_host.py
     $<TARGET_FILE:dw1> $<TARGET_FILE:test_scene_capture> ${CMAKE_BINARY_DIR})
