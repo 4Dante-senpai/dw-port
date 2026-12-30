@@ -63,10 +63,12 @@
   (triage 42). La sesión no sirve para el informe (×4, 16:9 y ×2); la de Firefox queda para después, por pedido del dueño.
 - 5.6, sesión del dueño del 2026-12-29 en Chrome con las opciones por defecto (21 minutos, i7-13700K): 99,08 % a tiempo y
   1 corte de sonido; no cumple. Causa corregida (triage 48): la misma sesión repetida da 0 cortes y 99,98 % a tiempo en
-  Chromium y Firefox. Falta una sesión del dueño con esta versión, y decidir si se mide en la notebook de referencia.
+  Chromium y Firefox. Sesión del 2026-12-30 (29,9 minutos, `1b16f43`): Chrome cumple, 100,00 % a tiempo,
+  99,69 % pintados, 0 cortes y 0 resincronizaciones (`docs/port/perf/l4-20261230.md`). Falta Firefox, y decidir si se
+  mide en la notebook de referencia.
 - La Shell tiene diseño propio: cabecera como la pantalla de una mascota virtual, con un huevo dibujado para el port, y
   se adapta al celular. Teclas que siguen tras soltarlas (triage 46): corregido; el modelo de PsyQ congelaba el control 1,55 s cada
-  28,7 s. Falta que el dueño lo confirme. `F8` muestra las teclas recibidas y marca el momento.
+  28,7 s; confirmado por el dueño. `F8` muestra las teclas recibidas y marca el momento.
 - Una Memory card dañada ya no cuelga la carga (triage 43). Desplegado en testing (pipeline 278).
 - v2 opcional aprobada por el dueño el 2026-12-30: 8 épicas (10 a 17) y 44 historias en
   `docs/planning-artifacts/epics-v2.md`. Empieza al cerrar la v1; todo viene apagado por defecto.
