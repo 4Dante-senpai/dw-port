@@ -469,3 +469,11 @@ Lo extienden las historias 6.13 a 6.16 (6.14: semilla, digest disperso y `cwd`).
   ronda 1,3 h en release más 2,9 h en ASan, así que la tanda tarda unas 5 a 7 h en total.
 - Prueba clase B `playtest_seed_sparse` (`test_seed_sparse.py`): misma semilla por defecto = mismo digest,
   `--seed 1` otro; denso y disperso escriben las mismas líneas y columna de pantalla; imprime VBlanks/s.
+
+## Lectura del control en cada VBlank (2026-12-30)
+
+Las grabaciones desde el frame 0, el bot y el juego en vivo aplican el control en todos los VBlanks (triage 46). Los
+`regress/*.inputs.txt` anteriores tenían cambios dentro de los tramos que el modelo de PsyQ salteaba: se reemplazaron
+por lo que el juego recibía de verdad (`--record-inputs` con el binario anterior) y conservan su digest. Las sesiones
+de testing no cambian, porque ya anotaban la tecla al recibirla. Los arranques de escena usan inputs escritos a mano:
+diez de los trece digests de `starts.digests` se fijaron de nuevo, con los mismos overlays cargados.

@@ -68,6 +68,15 @@ void port_pad_latch(uint16_t wire_buttons)
 	pad_poll_missed = 0;
 }
 
+/* The same for a player, a bot and their recordings: every VBlank publishes. The sound timer drifts slowly against
+ * VBlank, so the case above repeats for about 93 VBlanks in a row every 1721 and would freeze the pad for 1.5 s
+ * (docs/port/triage.md, row 46). Only the pad differs: the VBlank handler has already charged its cycles. */
+void port_pad_latch_always(uint16_t wire_buttons)
+{
+	pad_poll_missed = 0;
+	port_pad_latch(wire_buttons);
+}
+
 /* Whether port_pad_latch would publish now (PsyQ ACKs a VBlank without polling when missed). */
 int port_pad_latch_applies(void)
 {

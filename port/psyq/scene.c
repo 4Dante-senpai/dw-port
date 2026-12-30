@@ -64,6 +64,7 @@ void port_scene_resolved_input(uint16_t mask)
 #include <sys/stat.h>
 
 extern void port_pad_latch(uint16_t buttons);
+extern void port_pad_latch_always(uint16_t buttons);
 static const PortCapture *config;
 static FILE *input, *trace, *pcm_output;
 static void raw_pcm(const int16_t *pcm, unsigned frames, void *arg);
@@ -405,7 +406,7 @@ static void latch(void)
     if (state_out) {
         channel_step();
         /* Like --inputs-from frame0: no latch before frame 0, so the pad state matches a replay. */
-        if (reply_in) { if (port_playtest_started()) port_pad_latch((uint16_t)held); return; }
+        if (reply_in) { if (port_playtest_started()) port_pad_latch_always((uint16_t)held); return; }
     }
     if (checkpoint_count) {
         for (size_t i = 0; i < event_count; i++) {
@@ -426,7 +427,9 @@ static void latch(void)
     if (!(from_mark ? have_mark : have_origin)) return;
     uint32_t k = clock_vblanks() - (from_mark ? mark : origin);
     while (pending && event_k <= k) { held = buttons; read_event(); }
-    port_pad_latch((uint16_t)held);
+    /* From a mark, the scenes compared with the reference emulator; from frame 0, recordings of play. */
+    if (from_mark) port_pad_latch((uint16_t)held);
+    else port_pad_latch_always((uint16_t)held);
 }
 void port_scene_prepare(const PortCapture *value)
 {

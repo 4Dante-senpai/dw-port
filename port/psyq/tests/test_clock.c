@@ -12,6 +12,7 @@
 #include "../psyq.h"
 extern void port_pad_latch(uint16_t buttons);
 extern int port_pad_latch_applies(void);
+extern void port_pad_latch_always(uint16_t wire);
 extern uint32_t port_pad_value(void);
 
 static int failures;
@@ -457,11 +458,12 @@ static void first_vsync_origin(void)
 	CHECK(vsync_returns == 3);
 }
 
-static int pad_applied;
+static int pad_applied, pad_always;
 static void pad_observer(void)
 {
 	pad_applied = port_pad_latch_applies();
-	port_pad_latch(0x4000);
+	if (pad_always) port_pad_latch_always(0x4000);
+	else port_pad_latch(0x4000);
 }
 static void sound_callback(void) { clock_advance_cost(6403, CLOCK_COST_CPU); }
 static void sound_irq(void *arg) { (void)arg; psyq_raise_irq(6); }
@@ -472,7 +474,8 @@ static void pad_irq_publication(void)
 	 * After trapIntr's last I_STAT loop read, VBlank enters BIOS again and
 	 * publishes the new packet even while the old exception is returning. */
 	const unsigned offsets[] = {1000, 2000, 8830};
-	for (unsigned i = 0; i < sizeof offsets / sizeof offsets[0]; i++) {
+	for (unsigned i = 0; i < sizeof offsets / sizeof offsets[0]; i++) for (pad_always = 0; pad_always < 2; pad_always++) {
+		int missed = i == 1 && !pad_always; /* a player's input never waits for the next poll */
 		reset();
 		PadInit(0);
 		port_pad_latch(0);
@@ -483,8 +486,8 @@ static void pad_irq_publication(void)
 		clock_schedule(vb - clock_now() - offsets[i], sound_irq, NULL);
 		clock_advance(vb - clock_now() + 20000);
 		CHECK(pad_applied == (i != 1));
-		CHECK(port_pad_value() == (i == 1 ? 0u : 0x40u));
-		CHECK(PadRead(0) == (i == 1 ? 0u : 0x40u));
+		CHECK(port_pad_value() == (missed ? 0u : 0x40u));
+		CHECK(PadRead(0) == (missed ? 0u : 0x40u));
 		clock_advance(clock_vblank_cycle(clock_vblanks() + 1) - clock_now());
 		CHECK(PadRead(0) == 0x40u);
 		clock_set_vblank_observer(NULL);

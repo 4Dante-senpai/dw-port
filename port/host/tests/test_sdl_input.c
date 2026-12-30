@@ -4,7 +4,7 @@
 #include <stdio.h>
 int sdl_headless;
 static uint16_t latched;
-void port_pad_latch(uint16_t wire) { latched = wire; }
+void port_pad_latch_always(uint16_t wire) { latched = wire; }
 static void pump(void)
 {
     SDL_Event event;

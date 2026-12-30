@@ -65,13 +65,16 @@ enfocado de la Shell (por ejemplo, Enter sobre «Pausa») y las posteriores al f
 corrida no se envían al juego. Con «Stick izquierdo como
 cruceta» (Opciones, desactivada por defecto) el eje izquierdo fuera de la zona muerta de 0,5 actúa como la cruceta. El hilo
 principal publica la máscara en cada evento de teclado y en cada
-`requestAnimationFrame`; el hilo del juego la aplica con `port_pad_latch` en cada
+`requestAnimationFrame`; el hilo del juego la aplica con `port_pad_latch_always` en cada
 VBlank (`port/host/web/input.c`), que espera antes su hora de pared: así entra el estado más
 reciente y no el del comienzo del cuadro. Perder el foco suelta las teclas. Conectar o
 desconectar mandos no pausa el juego. Las corridas de captura de Escena no aplican
 input en vivo, igual que `native-headless` (el preset `native` con ventana sí lo
-aplica salvo con `--inputs` o `--headless`). Un VBlank en que PsyQ no consulta el pad
-(`pad_poll_missed`) conserva el paquete anterior y no cuenta como muestra consumida.
+aplica salvo con `--inputs` o `--headless`). El modelo de PsyQ no consulta el pad cuando un VBlank cae dentro de la
+interrupción del sonido (`pad_poll_missed`). Como los dos relojes derivan despacio, eso se repetía 93 VBlanks seguidos
+(1,55 s) cada 1721 y congelaba el control (triage 46). Solo lo conservan las escenas comparadas con el emulador de
+referencia (`--inputs-from mark`, checkpoints y `--replay-absolute`); el juego en vivo, el bot y las grabaciones
+aplican cada VBlank.
 
 ## Remapeo y `PortSettings` (historia 4.6)
 
