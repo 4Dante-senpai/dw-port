@@ -56,6 +56,11 @@
   `dw1-data` solo a este proyecto y borrar el fork de prueba.
 - 5.6: la sesión del dueño en Chrome tuvo 82 underruns, en las cargas a ×2; ya corregido en `f3d33f6` y ahora con prueba
   (triage 42). La sesión no sirve para el informe (×4, 16:9 y ×2); la de Firefox queda para después, por pedido del dueño.
+- 5.6, sesión del dueño del 2026-12-29 en Chrome con las opciones por defecto (21 minutos, i7-13700K): 99,08 % a tiempo y
+  1 corte de sonido; no cumple. Causa corregida (triage 48): la misma sesión repetida da 0 cortes y 99,98 % a tiempo en
+  Chromium y Firefox. Falta una sesión del dueño con esta versión, y decidir si se mide en la notebook de referencia.
+- La Shell tiene diseño propio: cabecera como la pantalla de una mascota virtual, con un huevo dibujado para el port, y
+  se adapta al celular. Teclas que siguen tras soltarlas: abierto, la sesión ahora las cuenta (triage 46).
 - Una Memory card dañada ya no cuelga la carga (triage 43). Falta desplegarlo: el deploy espera al 255 para no cargar el
   runner durante las pruebas de reloj.
 - Pruebas por capas: `tools/port/quick.sh` para lo que toca un cambio; los pipelines largos con disco corren

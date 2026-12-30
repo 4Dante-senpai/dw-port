@@ -2,9 +2,72 @@
 <html lang="es">
 <meta charset="utf-8">
 <title>Digimon World (port web)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-  #screen { display: block; image-rendering: pixelated; }
-  #game:fullscreen { display: grid; place-items: center; background: #000; }
+  /* A virtual pet: the page is its shell and the header its LCD. */
+  :root { color-scheme: dark; --shell: #153a40; --deep: #0d272c; --edge: #2f6168; --text: #edf3e4; --soft: #a9c4c0;
+    --lcd: #bccaa0; --ink: #26331f; --go: #f49a3c; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; padding: 24px 16px 48px; background: var(--shell); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
+  body > p, body > pre, #capabilities, #launcher { max-width: 640px; margin: 0 auto; }
+  body > p:not(:empty), body > pre:not(:empty) { margin-bottom: 12px; padding: 10px 14px; border-left: 4px solid var(--go); background: var(--deep); }
+  #capabilities { margin-bottom: 12px; padding: 12px 14px 12px 34px; border-left: 4px solid var(--go); background: var(--deep); }
+  #status { white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.5 ui-monospace, monospace; }
+  button, select { min-height: 40px; padding: 6px 14px; border: 2px solid var(--edge); border-radius: 8px; background: var(--deep); color: inherit; font: inherit; }
+  button { cursor: pointer; }
+  button:hover:enabled, select:hover { border-color: var(--soft); }
+  button:disabled { opacity: .5; cursor: default; }
+  :focus-visible { outline: 3px solid var(--go); outline-offset: 2px; }
+  input { accent-color: var(--go); }
+  #lcd { display: grid; grid-template-columns: 128px 1fr; gap: 4px 24px; align-items: center; padding: 24px;
+    border: 10px solid var(--deep); border-radius: 20px; background: var(--lcd); color: var(--ink); }
+  #egg { grid-row: 1 / 3; width: 128px; height: 128px; transform-origin: 50% 94%; }
+  #lcd h1 { align-self: end; margin: 0; font: 800 34px/1.1 ui-monospace, monospace; letter-spacing: -1px; }
+  #lcd p { align-self: start; margin: 0; font: 600 16px/1.4 ui-monospace, monospace; }
+  /* With a Pack the egg is about to hatch. */
+  #launcher:has(#welcome[hidden]) #egg { animation: wobble 2.4s infinite; }
+  @keyframes wobble { 0%, 60%, 100% { transform: none; } 66%, 82% { transform: rotate(-7deg); } 74%, 90% { transform: rotate(7deg); } }
+  @media (prefers-reduced-motion: reduce) { #launcher #egg { animation: none; } }
+  #welcome { margin: 20px 0; }
+  #welcome p { margin: 0 0 8px; }
+  #legal { color: var(--soft); }
+  #drop-zone { display: block; margin: 20px 0; padding: 24px; border: 2px dashed var(--soft); border-radius: 12px; font-weight: 600; cursor: pointer; }
+  #drop-zone:hover, #drop-zone:focus-within { background: var(--deep); }
+  #drop-zone input { display: block; max-width: 100%; margin-top: 12px; font: inherit; font-weight: 400; }
+  #welcome[hidden] ~ #drop-zone { padding: 12px 16px; border-width: 1px; color: var(--soft); font-weight: 400; }
+  #progress { width: 100%; height: 16px; margin-bottom: 16px; accent-color: var(--go); }
+  #launcher > p:empty { display: none; }
+  #play:enabled, #continue, #continue-previous, #continue-saved { min-height: 52px; padding: 8px 28px; font-weight: 700; }
+  #play:enabled { border-color: var(--go); background: var(--go); color: #22150a; }
+  #play:enabled:hover { border-color: var(--text); }
+  details { margin-top: 16px; border: 2px solid var(--edge); border-radius: 12px; }
+  summary { padding: 12px 16px; font-weight: 700; cursor: pointer; }
+  details[open] { padding: 0 16px 16px; }
+  details[open] > summary { margin: 0 -16px; }
+  details label { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; margin: 0 16px 8px 0; }
+  #controls { width: 100%; margin: 12px 0; border-collapse: collapse; font-size: 14px; }
+  #controls th, #controls td { padding: 6px 8px 6px 0; border-top: 1px solid var(--edge); text-align: left; }
+  #controls .remap { padding: 6px 10px; }
+  #launcher > button { margin: 0 4px 8px 0; }
+  #options button, #options select { margin: 4px 0; }
+  #card-slots > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 8px 0; }
+  #card-slots input { flex: 1; min-width: 180px; }
+  #launcher > #clear { margin-top: 24px; }
+  #build { margin-top: 24px; color: var(--soft); font-size: 14px; overflow-wrap: anywhere; }
+  #game { padding-top: 10px; margin-bottom: 16px; text-align: center; }
+  #game button { margin: 22px 4px 0; }
+  #screen { display: block; position: relative; margin: 0 auto; image-rendering: pixelated; box-shadow: 0 0 0 10px var(--deep); }
+  #game:fullscreen { display: grid; place-items: center; padding: 0; background: #000; }
+  #game:fullscreen #screen { box-shadow: none; }
+  @media (max-width: 520px) {
+    #lcd { grid-template-columns: 72px 1fr; gap: 4px 14px; padding: 14px; }
+    #egg { width: 72px; height: 72px; }
+    #lcd h1 { font-size: 24px; }
+    #controls { font-size: 12px; }
+    #controls th, #controls td { padding-right: 4px; }
+    #controls .remap { padding: 6px; }
+  }
   #game:fullscreen > :not(#screen) { display: none; }
 </style>
 <ul id="capabilities" hidden></ul>
@@ -25,15 +88,17 @@
 <p id="upload-warning" role="status"></p>
 <pre id="status"></pre>
 <section id="launcher" hidden>
+  <header id="lcd">
+    <svg id="egg" viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges"><path fill="#26331f" d="M6 1h4v1h-4zM5 2h1v1h-1zM10 2h1v1h-1zM4 3h1v1h-1zM11 3h1v1h-1zM3 4h1v1h-1zM12 4h1v1h-1zM3 5h1v1h-1zM12 5h1v1h-1zM2 6h1v1h-1zM13 6h1v1h-1zM2 7h1v1h-1zM13 7h1v1h-1zM1 8h1v1h-1zM14 8h1v1h-1zM1 9h1v1h-1zM14 9h1v1h-1zM1 10h1v1h-1zM14 10h1v1h-1zM1 11h1v1h-1zM14 11h1v1h-1zM2 12h1v1h-1zM13 12h1v1h-1zM2 13h1v1h-1zM13 13h1v1h-1zM3 14h2v1h-2zM11 14h2v1h-2zM5 15h6v1h-6z"/><path fill="#dbe5c4" d="M6 2h4v1h-4zM5 3h6v1h-6zM4 4h2v1h-2zM8 4h4v1h-4zM4 5h1v1h-1zM9 5h3v1h-3zM3 6h2v1h-2zM9 6h4v1h-4zM3 7h3v1h-3zM8 7h5v1h-5zM2 8h9v1h-9zM13 8h1v1h-1zM2 9h8v1h-8zM2 10h1v1h-1zM5 10h5v1h-5zM6 11h5v1h-5zM13 11h1v1h-1zM6 12h7v1h-7zM3 13h1v1h-1zM6 13h6v1h-6zM5 14h4v1h-4z"/><path fill="#5f7a45" d="M6 4h2v1h-2zM5 5h4v1h-4zM5 6h4v1h-4zM6 7h2v1h-2zM11 8h2v1h-2zM10 9h4v1h-4zM3 10h2v1h-2zM10 10h4v1h-4zM2 11h4v1h-4zM11 11h2v1h-2zM3 12h3v1h-3zM4 13h2v1h-2z"/><path fill="#a9b98c" d="M12 13h1v1h-1zM9 14h2v1h-2z"/></svg>
+    <h1>Digimon World</h1>
+    <p id="pack-status">Pack ausente</p>
+  </header>
   <section id="welcome">
-    <h1>Digimon World (USA)</h1>
     <p>Este port necesita tu propia copia del disco de Digimon World para PlayStation, versión
       USA (SLUS-01032), como imagen <code>.bin</code> (con o sin <code>.cue</code>).</p>
     <p id="legal">No se distribuye ningún dato del juego. El disco se valida y se convierte en este
       navegador; el Pack y las partidas quedan solo en este dispositivo.</p>
   </section>
-  <p>Commit: <span id="version">dev</span></p>
-  <p id="pack-status">Pack ausente</p>
   <label id="drop-zone">Seleccionar o arrastrar el disco
     <input id="disc" type="file" disabled multiple accept=".bin,.cue">
   </label>
@@ -75,6 +140,7 @@
     <p id="card-status" role="status"></p>
   </details>
   <button id="clear" disabled>Borrar datos</button>
+  <p id="build">Commit: <span id="version">dev</span></p>
 </section>
 <script>
 const status = document.querySelector('#status');
@@ -204,6 +270,14 @@ function layoutScreen() {
   screen.style.height = height * multiple / ratio + 'px';
   // Nearest neighbour would drop some of the pixels, unevenly.
   screen.style.imageRendering = multiple % detail ? 'auto' : '';
+  // Centring can leave it between two device pixels, which makes uneven pixels too: move it to where a CSS pixel
+  // and a device pixel meet (CSS positions are kept in 1/64ths, so a third of a pixel is not exact).
+  screen.style.left = screen.style.top = '0';
+  const box = screen.getBoundingClientRect(), snap = value => {
+    for (let to = Math.floor(value); to > value - 20; to--) if (Number.isInteger(to * ratio)) return to - value + 'px';
+    return '0';
+  };
+  screen.style.left = snap(box.left + scrollX); screen.style.top = snap(box.top + scrollY);
 }
 function scaleControls() {
   const scale = document.querySelector('#scale'), button = document.querySelector('#fullscreen');
