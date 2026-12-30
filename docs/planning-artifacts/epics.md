@@ -852,6 +852,10 @@ para jugar a 60,0087 Hz (NFR-2, SM-3).
 **Then** el informe muestra ≥ 99 % de frames a tiempo según el contador de frames perdidos de AD-8, y 0 underruns de audio
 **And** el informe queda en `docs/port/perf/` con navegador, versión, equipo y commit; si no se llega al umbral, la historia sigue abierta con el perfil de los puntos calientes adjunto
 
+> Decisión del dueño (2026-12-30): se cierra con la medición de Chrome en su PC (i7-13700K; 29,9 minutos, cumple,
+> `docs/port/perf/l4-20261230.md`). Firefox no se midió jugando y el equipo i5-8250U tampoco: quedan en espera, sin
+> bloquear, y se retoman si los jugadores reportan problemas.
+
 ## Epic 6: Partida completa jugable (M6)
 
 Se ejecuta antes que la Épica 5 (cambio de rumbo del 2026-11-11). Orden de las historias: 6.9,

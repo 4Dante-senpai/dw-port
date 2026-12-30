@@ -2,7 +2,7 @@
 title: 'Rendimiento en el hardware de referencia'
 type: 'feature'
 created: '2026-12-29'
-status: 'in-progress'
+status: 'done'
 route: 'oneshot'
 context: ['docs/port/setup.md']
 ---

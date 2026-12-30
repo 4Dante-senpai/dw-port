@@ -64,8 +64,8 @@
 - 5.6, sesión del dueño del 2026-12-29 en Chrome con las opciones por defecto (21 minutos, i7-13700K): 99,08 % a tiempo y
   1 corte de sonido; no cumple. Causa corregida (triage 48): la misma sesión repetida da 0 cortes y 99,98 % a tiempo en
   Chromium y Firefox. Sesión del 2026-12-30 (29,9 minutos, `1b16f43`): Chrome cumple, 100,00 % a tiempo,
-  99,69 % pintados, 0 cortes y 0 resincronizaciones (`docs/port/perf/l4-20261230.md`). Falta Firefox, y decidir si se
-  mide en la notebook de referencia.
+  99,69 % pintados, 0 cortes y 0 resincronizaciones (`docs/port/perf/l4-20261230.md`). El dueño cerró la 5.6 con
+  esta medición; Firefox y la notebook de referencia quedan en espera, sin medir y sin bloquear. Sigue la retro de la Épica 5.
 - La Shell tiene diseño propio: cabecera como la pantalla de una mascota virtual, con un huevo dibujado para el port, y
   se adapta al celular. Teclas que siguen tras soltarlas (triage 46): corregido; el modelo de PsyQ congelaba el control 1,55 s cada
   28,7 s; confirmado por el dueño. `F8` muestra las teclas recibidas y marca el momento.
