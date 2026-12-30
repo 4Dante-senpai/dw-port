@@ -55,10 +55,14 @@ test('a long run paints every frame without growing', async ({page}, info) => {
     if (unpainted > worst.unpainted) worst = {unpainted, start_utc: points[i - 1].utc, end_utc: points[i].utc, span_ms: points[i].t - points[i - 1].t};
   }
   console.log(JSON.stringify({worst_window: worst}));
+  // Disc reads take what they take and their VBlanks are not counted (pace.c): the rate is of the windows without them.
+  const steady = {seconds: 0, vblanks: 0};
+  for (let i = 1; i < points.length; i++) if (points[i].loading === points[i - 1].loading) {
+    steady.seconds += (points[i].t - points[i - 1].t) / 1000; steady.vblanks += points[i].vblanks - points[i - 1].vblanks;
+  }
   const result = {
     env, worst_window: worst, project: info.project.name, foreign_requests: requests, seconds: (last.t - first.t) / 1000,
-    vblanks: last.vblanks - first.vblanks,
-    expected_vblanks: (last.t - first.t) / 1000 * RATE,
+    vblanks: last.vblanks - first.vblanks, steady,
     written: last.written - first.written,
     shown: last.shown - first.shown,
     presented: last.presented - first.presented,
@@ -74,7 +78,8 @@ test('a long run paints every frame without growing', async ({page}, info) => {
   expect(requests).toEqual([]);
   expect(result.underruns).toBe(0); expect(result.overflows).toBe(0);
   expect(result.written / (44100 * result.seconds)).toBeGreaterThanOrEqual(0.99);
-  expect(Math.abs(result.vblanks - result.expected_vblanks) / result.expected_vblanks).toBeLessThan(0.001);
+  expect(steady.seconds).toBeGreaterThan(result.seconds / 2);
+  expect(Math.abs(steady.vblanks / (steady.seconds * RATE) - 1)).toBeLessThan(0.001);
   expect(result.resynchronizations).toBe(0);
   expect(result.shown / result.presented).toBeGreaterThan(0.99);
   expect(result.rss_last_minute_mib / result.rss_second_minute_mib).toBeLessThan(1.1);
