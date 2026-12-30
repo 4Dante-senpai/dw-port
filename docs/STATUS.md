@@ -1,8 +1,8 @@
 # Estado del proyecto — DW1 Web Port
 
-Última actualización: 2026-12-29
+Última actualización: 2026-12-30
 
-## Retomar aquí (2026-12-29)
+## Retomar aquí (2026-12-30)
 
 - Testing: http://192.168.20.11:8090, despliegue con
   `git push -o ci.variable="DW1_DEPLOY_ONLY=1" origin main`.
@@ -41,16 +41,20 @@
   principio, y las cargas entre zonas ya no esperan los tiempos del lector (AD-8). Quedan los fundidos.
 - Correcciones del 2026-12-29: una entrada dañada de la Memory card da error de lectura en vez de colgar la carga; 18
   prototipos tienen el tipo de retorno de su definición (triage 44, test `return_types`); `web_state` prueba guardar y
-  cargar a ×2. El pipeline 255 (regresión completa con disco) sigue en curso: de él dependen el cierre de la 6.8 y la 8.2.
+  cargar a ×2.
 - Épica 7: imagen de producción probada en local (7.1); el job `private-deploy` la publica en el puerto 8091
   (7.2, cerrada con el pipeline 257). La
   publicación pública (7.3) necesita la aprobación del dueño. Épica 8: merge con upstream al día (8.3) y registro de
   funciones no verificadas, vacío (8.4).
-- Falta de la Épica 6: 6.8, el pipeline completo verde (255, en curso). 6.7 cerrada con tramos automáticos que cubren
-  los 16 overlays hasta los créditos, dos veces cada uno, en optimizado y ASan (enmienda del dueño, 2026-12-29).
+- Épica 6 cerrada (`epic-6-retro-2026-12-30.md`): 16 de 16 Escenas pasan en nativo y 16 de 16 en web. 6.7 cerrada con tramos
+  automáticos que cubren los 16 overlays hasta los créditos, dos veces cada uno, en optimizado y ASan (enmienda del dueño,
+  2026-12-29). Pendiente de decidir: el soak nocturno que pedía la 6.9 no está programado.
   6.10 cerrada: el dueño confirmó los fixes 24 y 25.
-- Pipeline 255 (`DW1_FULL=1`): `web-disc` pasó todo menos `web_video` en Firefox, un error del test (triage 41), que pasa
-  en el pipeline 262. Faltan `native-disc` y `native-asan-disc`; con ellos cierran la 6.8 y la 8.2.
+- Pipeline 255 (`DW1_FULL=1`), terminado: corrió completo una vez, con cinco pruebas en rojo, todas corregidas y verdes en
+  repeticiones sueltas (262, 275, 277, 279 y 283; `evidence/story-8-2/clase-b-2026-12-30.md`). Ningún commit pasó aún las tres
+  suites completas: hace falta una corrida entera antes de publicar. Épica 8 cerrada (`epic-8-retro-2026-12-30.md`).
+- Variables que el juego lee sin valor (triage 49 y 50): corregidas un ataque definitivo, el reto tras un rechazo y la
+  introducción del modo batalla. `native-asan` las rellena con un patrón fijo.
 - 8.2: merge request desde un fork probado (`evidence/story-8-2/fork-2026-12-29.md`): ningún job de clase B. Antes las `rules`
   aceptaban un push hecho dentro de un fork; corregido en `8082a8c` y `dc963a2`. Pendiente del dueño: asignar el runner
   `dw1-data` solo a este proyecto y borrar el fork de prueba.
@@ -61,8 +65,7 @@
   Chromium y Firefox. Falta una sesión del dueño con esta versión, y decidir si se mide en la notebook de referencia.
 - La Shell tiene diseño propio: cabecera como la pantalla de una mascota virtual, con un huevo dibujado para el port, y
   se adapta al celular. Teclas que siguen tras soltarlas: abierto, la sesión ahora las cuenta (triage 46).
-- Una Memory card dañada ya no cuelga la carga (triage 43). Falta desplegarlo: el deploy espera al 255 para no cargar el
-  runner durante las pruebas de reloj.
+- Una Memory card dañada ya no cuelga la carga (triage 43). Desplegado en testing (pipeline 278).
 - v2 opcional aprobada por el dueño el 2026-12-30: 8 épicas (10 a 17) y 44 historias en
   `docs/planning-artifacts/epics-v2.md`. Empieza al cerrar la v1; todo viene apagado por defecto.
 - Pruebas por capas: `tools/port/quick.sh` para lo que toca un cambio; los pipelines largos con disco corren
@@ -669,8 +672,8 @@ bloques `DW1_PORT` que de filas en `docs/port/src-changes.md` (NFR-10; test `sta
 |---|---|
 | Funciones del Juego en C / total (USA) | 2741 / 2741 |
 | Funciones PsyQ implementadas / usadas (por comentario de fuente) | 187 / 202 (`dw2-pc:` 0, `asm:` 187, `stub-m2:` 0) |
-| Bloques `DW1_PORT` en `src/` e `include/` | 117 |
-| Filas de `docs/port/src-changes.md` | 117 |
+| Bloques `DW1_PORT` en `src/` e `include/` | 248 |
+| Filas de `docs/port/src-changes.md` | 248 |
 | Escenas que pasan (nativo) | sin verificar (sin resultados de CTest; pasar `--junit`) |
 | Escenas que pasan (web) | sin verificar (sin resultados de CTest; pasar `--junit`) |
 <!-- status_table:end -->
@@ -694,8 +697,8 @@ Una métrica que no se puede calcular en el entorno aparece como `sin verificar 
 | Funciones PsyQ usadas: implementadas / stubs generados / libc del host | 187 (sin comportamiento M2: la Memory card es real desde 3.8) / 0 / 11 (de 198) |
 | Macros inline GTE implementadas / stubs | 11 / 0 |
 | Archivos del disco en el Manifest USA | 818 (+ `@exe`) |
-| Escenas que funcionan (nativo) | 10 (`card_newgame`: crea el save, `.mcd` idéntico a Redux; `card_continue`: carga el save con estado idéntico; `movie0`: OP1 completo por MDEC, 3636 frames dentro de tolerancia salvo 4 componentes aceptados; `movie0_skip`: salida con Start en el mismo VBlank que la referencia; `xa_op1`: XA de OP1 a 54,42 dB contra la referencia; título idéntico a referencia OpenBIOS, sin excepciones; `newgame` con estado idéntico en 9 puntos de control; `map_load` con estado idéntico en 12 puntos de control, incluida la carga de SHOP; `naming`: grilla de nombres exacta salvo el modelo 3D; `title_audio` con escrituras de voz idénticas en 2 tramos) |
-| Escenas que funcionan (web) | 3 (título, `card_newgame` y `card_continue`, iguales a nativo, Chromium y Firefox) |
+| Escenas que funcionan (nativo) | 16 de 16 de la suite (2026-12-30), más 10 comparadas con la referencia (`card_newgame`: crea el save, `.mcd` idéntico a Redux; `card_continue`: carga el save con estado idéntico; `movie0`: OP1 completo por MDEC, 3636 frames dentro de tolerancia salvo 4 componentes aceptados; `movie0_skip`: salida con Start en el mismo VBlank que la referencia; `xa_op1`: XA de OP1 a 54,42 dB contra la referencia; título idéntico a referencia OpenBIOS, sin excepciones; `newgame` con estado idéntico en 9 puntos de control; `map_load` con estado idéntico en 12 puntos de control, incluida la carga de SHOP; `naming`: grilla de nombres exacta salvo el modelo 3D; `title_audio` con escrituras de voz idénticas en 2 tramos) |
+| Escenas que funcionan (web) | 16 de 16 de la suite (2026-12-30), más 3 comparadas con nativo (título, `card_newgame` y `card_continue`, iguales a nativo, Chromium y Firefox) |
 | Llamadas con firma distinta inventariadas / sin resolver | 1031 / 0 (`fnptr_casts.tsv`) |
 
 ## Notas

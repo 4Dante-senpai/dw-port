@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 10-11-2026 12:35
-last_updated: 12-29-2026 14:45
+last_updated: 12-30-2026 05:36
 project: dw-port
 project_key: NOKEY
 tracking_system: file-system
@@ -81,7 +81,7 @@ development_status:
   epic-4-retrospective: done
 
   # Sprint change 2026-11-11: execution order is epic 6 -> 9 -> 5 -> 7; 6-9 and 6-10 go first.
-  epic-6: in-progress
+  epic-6: done
   6-9-playtest-automático-grabador-bot-y-soak: done
   # 6-11 runs before 6-10 (2026-11-12): optimized builds for testing deploy, CI wall tests and soak.
   6-11-build-optimizado-para-jugar-ci-y-soak: done
@@ -107,8 +107,8 @@ development_status:
   6-5-videos-eventos-y-mapas-especiales: done
   6-6-final-y-créditos: done
   6-7-partida-grabada-completa: done  # Owner 2026-12-29: automatic segments instead of one recorded playthrough
-  6-8-regresión-completa-en-ci: in-progress
-  epic-6-retrospective: optional
+  6-8-regresión-completa-en-ci: done
+  epic-6-retrospective: done
 
   epic-9: done
   9-1-escala-entera-de-pantalla-y-pantalla-completa: done
@@ -132,13 +132,13 @@ development_status:
   7-3-publicación-pública: backlog
   epic-7-retrospective: optional
 
-  epic-8: in-progress
+  epic-8: done
   8-1-métricas-automáticas-en-status-md: done
-  8-2-pipeline-de-gitlab-ci-con-clases-a-y-b: in-progress
+  8-2-pipeline-de-gitlab-ci-con-clases-a-y-b: done
   8-3-merge-periódico-de-upstream-main: done
   8-4-registro-de-funciones-no-verificadas-y-make-compare: done
   8-5-entorno-de-testing-en-el-homelab: done
-  epic-8-retrospective: optional
+  epic-8-retrospective: done
   # v2, optional improvements (docs/planning-artifacts/epics-v2.md): after the v1 closes
   epic-10: backlog
   10-1-panel-del-digimon: backlog
@@ -227,7 +227,7 @@ action_items:
     action: "Move story 8.2 to in-progress and close only what is missing: A2 and
       the fork-MR class B check (F3)"
     owner: "Demian"
-    status: in-progress
+    status: done
     ref: "docs/implementation-artifacts/epic-2-retro-2026-10-17.md"
   - id: "epic-2-retro-item-4-record-in-deferred-work-md-the-2-8-last"
     epic: 2
@@ -364,3 +364,37 @@ action_items:
     owner: "Demian"
     status: done
     ref: "docs/implementation-artifacts/epic-9-retro-2026-12-29.md"
+  - id: "epic-6-retro-item-23-decide-the-nightly-soak-of-story-6-9-sch"
+    epic: 6
+    action: "Decide the nightly soak of story 6.9: schedule it on docker-server or
+      amend the criterion"
+    owner: "Demian"
+    status: open
+    ref: "docs/implementation-artifacts/epic-6-retro-2026-12-30.md"
+  - id: "epic-6-retro-item-24-run-the-whole-dw1_full-1-pipeline-on-the"
+    epic: 6
+    action: "Run the whole DW1_FULL=1 pipeline on the commit to publish, before story
+      7.3"
+    owner: "dev"
+    status: open
+    ref: "docs/implementation-artifacts/epic-6-retro-2026-12-30.md"
+  - id: "epic-6-retro-item-25-read-performance-keys-of-the-next-owner"
+    epic: 6
+    action: "Read performance.keys of the next owner session and close or fix triage
+      row 46"
+    owner: "dev"
+    status: open
+    ref: "docs/implementation-artifacts/epic-6-retro-2026-12-30.md"
+  - id: "epic-8-retro-item-26-assign-the-dw1-data-runner-to-personal-d"
+    epic: 8
+    action: "Assign the dw1-data runner to personal/dw-port only and delete the fork
+      root/dw-port-fork-test"
+    owner: "Demian"
+    status: open
+    ref: "docs/implementation-artifacts/epic-8-retro-2026-12-30.md"
+  - id: "epic-8-retro-item-27-keep-the-junit-files-of-the-disc-suites"
+    epic: 8
+    action: "Keep the JUnit files of the disc suites and pass them to status_table.py"
+    owner: "dev"
+    status: open
+    ref: "docs/implementation-artifacts/epic-8-retro-2026-12-30.md"
