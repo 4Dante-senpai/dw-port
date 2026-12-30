@@ -26,7 +26,7 @@
   #lcd h1 { align-self: end; margin: 0; font: 800 34px/1.1 ui-monospace, monospace; letter-spacing: -1px; }
   #lcd p { align-self: start; margin: 0; font: 600 16px/1.4 ui-monospace, monospace; }
   /* With a Pack the egg is about to hatch. */
-  #launcher:has(#welcome[hidden]) #egg { animation: wobble 2.4s infinite; }
+  #launcher:has(#play:enabled) #egg { animation: wobble 2.4s infinite; }
   @keyframes wobble { 0%, 60%, 100% { transform: none; } 66%, 82% { transform: rotate(-7deg); } 74%, 90% { transform: rotate(7deg); } }
   @media (prefers-reduced-motion: reduce) { #launcher #egg { animation: none; } }
   #welcome { margin: 20px 0; }
@@ -401,9 +401,9 @@ function boot(args, audioContext, resume = query.get('continue')) {
       if (!location.search || query.get('cards') === '1') await attachCards();
       await setupAudio(audioContext);
       pauseControls();
-      // Only testing hosts, which serve the Pack, collect sessions: elsewhere nothing leaves the browser (NFR-4).
+      // Only testing hosts, which have /sessions/, collect sessions: elsewhere nothing leaves the browser (NFR-4).
       if (!location.search || query.get('upload') === '1')
-        fetch('/__fixture/us.pack.sha256', {method: 'HEAD'}).then(r => r.ok && sessionUpload(), () => {});
+        fetch('/sessions/', {method: 'HEAD'}).then(r => r.ok && sessionUpload(), () => {});
       showFrames();
       inputControls();
       if (args.includes('--pack') || query.has('io-test')) {
@@ -1106,7 +1106,7 @@ async function launch() {
   const clear = document.querySelector('#clear');
   const warning = document.querySelector('#storage-warning');
   const welcome = document.querySelector('#welcome');
-  let expected, available = false, working = true, packSha256 = '';
+  let expected, usable = false, available = false, working = true, packSha256 = '';
   let metadata = Promise.resolve();
   function request(data, onProgress) {
     return new Promise((resolve, reject) => {
@@ -1116,7 +1116,7 @@ async function launch() {
         worker.terminate();
         data.error ? reject(Error(data.error)) : resolve(data);
       };
-      worker.onerror = e => { worker.terminate(); reject(Error(e.message)); };
+      worker.onerror = e => { worker.terminate(); reject(Error(e.message || 'no se pudo abrir io_worker.js')); };
       worker.postMessage(data);
     });
   }
@@ -1126,8 +1126,10 @@ async function launch() {
     load.disabled = value || !expected;
     play.disabled = value || !available;
     progress.hidden = !value;
-    // With a Pack the Shell offers "Jugar" directly.
-    welcome.hidden = available;
+    // With a Pack, or a host that serves it, the Shell offers "Jugar" directly.
+    welcome.hidden = available || !!expected;
+    drop.hidden = !!expected;
+    load.hidden = !expected || packSha256 === expected;
     if (value) { progress.removeAttribute('value'); status.textContent = ''; }
   }
   async function select(files) {
@@ -1157,7 +1159,7 @@ async function launch() {
       await dwStore('states', 'readwrite', states => states.clear());
       for (const id of ['#continue', '#continue-previous', '#continue-saved']) document.querySelector(id).hidden = true;
       packSha256 = '';
-      available = false; state.textContent = 'Pack ausente'; warning.textContent = '';
+      usable = available = false; state.textContent = 'Pack ausente'; warning.textContent = '';
     } catch (e) { status.textContent = e.message; }
     finally { busy(false); }
   };
@@ -1190,12 +1192,16 @@ async function launch() {
         const response = await fetch('/__fixture/us.pack.sha256');
         const fixtureText = await response.text();
         if (response.ok) {
+          if (!/^[a-f0-9]{64}$/.test(fixtureText.trim())) throw Error('invalid Pack SHA-256');
           expected = fixtureText.trim();
-          if (!/^[a-f0-9]{64}$/.test(expected)) throw Error('invalid Pack SHA-256');
-          load.hidden = false;
+          usable = available;
           if (available) {
             state.textContent = packSha256 === expected ? 'Pack disponible' : 'Pack desactualizado';
             available = packSha256 === expected;
+          }
+          if (!working && !gameStarted) {
+            busy(false);
+            if (!available && !stored.newer) await loadHosted();
           }
         }
       } catch (_) { /* The fixture is optional on the user's host. */ }
@@ -1210,29 +1216,28 @@ async function launch() {
     boot(['--frames', '0', '--pack', 'dw1/us.pack'], audio);
   };
   offerStates();
-  load.onclick = () => {
+  // The Pack of the host: by itself when there is none up to date here, and from the button after a failure.
+  const loadHosted = async () => {
     busy(true);
-    const worker = new Worker('/seed_worker.js');
-    const finish = error => {
-      worker.terminate();
-      available = !error;
-      packSha256 = error ? '' : expected;
-      busy(false);
-      if (error) { status.textContent = error; state.textContent = 'Pack ausente'; }
-      else { status.textContent = ''; state.textContent = 'Pack disponible'; }
-    };
-    worker.onmessage = ({data}) => {
-      if (data.step) { status.textContent = data.step; return; }
-      if (data.progress !== undefined) {
-        status.textContent = data.progress + ' bytes';
-        if (data.total) { progress.max = data.total; progress.value = data.progress; }
-        return;
-      }
-      finish(data.error);
-    };
-    worker.onerror = e => finish(e.message);
-    worker.postMessage({url:'/__fixture/us.pack', sha256:expected});
+    state.textContent = 'Cargando el juego…';
+    let failure = '';
+    try {
+      const copied = await request({type:'host', url:'/__fixture/us.pack', sha256:expected}, data => {
+        progress.max = data.total; progress.value = data.progress;
+        status.textContent = Math.floor(100 * data.progress / data.total) + ' %';
+      });
+      packSha256 = copied.sha256;
+      usable = true;
+      requestPersistence();
+    } catch (e) { failure = 'No se pudo cargar el juego: ' + e.message; }
+    // After a failure the previous Pack is still there.
+    available = usable;
+    busy(false);
+    status.textContent = failure;
+    state.textContent = !failure ? 'Pack disponible' : available ? 'Pack desactualizado' : 'Pack ausente';
+    load.textContent = failure ? 'Reintentar' : 'Cargar Pack';
   };
+  load.onclick = loadHosted;
   registerOffline(metadata);
 }
 // «Continuar» appears next to «Jugar» when this build can load the stored state.

@@ -130,6 +130,7 @@ development_status:
   7-1-contenedor-nginx-con-coop-coep: done
   7-2-publicación-privada-en-el-servidor-propio: done
   7-3-publicación-pública: backlog
+  7-4-carga-automática-del-pack-que-ofrece-el-servidor: done
   epic-7-retrospective: optional
 
   epic-8: done

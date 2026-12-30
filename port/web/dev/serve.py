@@ -55,6 +55,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
     def translate_path(self, path):
         requested = urlsplit(path).path
+        if requested == '/sessions/' and os.environ.get('DW1_SESSION_DIR'):
+            return os.environ['DW1_SESSION_DIR']
         if requested.startswith('/__fixture/'):
             name = requested.removeprefix('/__fixture/')
             if name in ('card_newgame.mcd', 'card_continue.mcd', 'card_newgame.replay.txt',
@@ -68,6 +70,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if name in ('replay.txt', 'fixture.json'):
                 return str(Path(os.environ.get('DW1_PCM_DIR', '/tmp/dw1-web-title-audio')) / name)
             if name in ('synthetic.pack', 'corrupt.pack', 'bad-index.pack', 'us.pack', 'us.pack.sha256'):
+                if name == 'us.pack.sha256' and os.environ.get('DW1_HIDE_PACK') == '1':
+                    name = 'hidden'  # as on a host without the Pack (run.py)
                 return str(Path(self.directory) / name)
         if urlsplit(path).path in ('/', '/index.html', '/isolated-off/'):
             return str(Path(self.directory) / 'dw1.html')

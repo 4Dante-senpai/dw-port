@@ -1083,6 +1083,20 @@ para mantener el control legal y operativo.
 **When** el dueño aprueba explícitamente la publicación (punto de control humano de `CLAUDE.md`)
 **Then** la aprobación queda registrada en `docs/STATUS.md` con fecha y digest de la imagen, y el smoke test de la Historia 7.2 pasa contra la URL pública
 
+### Story 7.4: Carga automática del Pack que ofrece el servidor
+
+Como dueño del proyecto,
+quiero que la página cargue sola el Pack cuando mi servidor privado lo ofrece,
+para jugar sin elegir el disco ni depender de un script agregado por el servidor.
+
+**Criterios de aceptación:**
+
+**Given** un servidor donde `/__fixture/us.pack.sha256` responde 200 y un navegador sin un Pack al día
+**When** se abre la página
+**Then** el Pack se copia solo, con progreso, sin mostrar el selector de disco, y queda «Jugar»; ante un error ofrece reintentar
+**And** donde responde 404 la página pide el disco como antes, y la presencia del Pack no activa la subida de sesiones
+**And** la imagen, el repo y el registry siguen sin contener el Pack
+
 ## Epic 9: Comodidades del navegador
 
 Se ejecuta después de la Épica 6 y antes de la Épica 5 (cambio de rumbo del 2026-11-11). Todas

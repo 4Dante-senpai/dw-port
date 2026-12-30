@@ -99,6 +99,9 @@ if suite == 'cards_redux':
     if prepared.returncode: sys.exit(prepared.returncode)
 if suite == 'session':
     os.environ['DW1_SESSION_DIR'] = tempfile.mkdtemp(prefix='dw1-sessions-', dir=build)  # read by serve.py in this process
+if suite not in ('title', 'offline_real'):
+    # Suites share the build directory: a Pack another one left there must not load by itself in this one.
+    os.environ['DW1_HIDE_PACK'] = '1'  # read by serve.py in this process
 env = dict(os.environ, DW1_WEB_SUITE=suite, DW1_WEB_BUILD=str(build))
 server = None
 if suite == 'long' and not (build / 'us.pack').is_file():

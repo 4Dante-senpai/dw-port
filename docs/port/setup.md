@@ -431,8 +431,10 @@ el Pack anterior para restaurarlo si falla la publicación del sidecar.
 
 Al terminar aparece «Listo para jugar» y se solicita persistencia sin bloquear
 «Jugar». La denegación muestra un aviso. Recargar reconoce Pack y sidecar;
-«Borrar datos» elimina el directorio `dw1/`. El cargador del fixture de testing
-se muestra únicamente cuando responde `/__fixture/us.pack.sha256`.
+«Borrar datos» elimina el directorio `dw1/`. Si el servidor ofrece el Pack
+(`/__fixture/us.pack.sha256` responde 200) y no hay uno al día, la Shell lo carga sola con progreso, sin mostrar el
+selector de disco, y ante un error ofrece «Reintentar» (Historia 7.4). La imagen de producción no lo ofrece: responde 404 y
+cada jugador usa su disco. La subida de sesiones es aparte: solo si existe `/sessions/`, que tiene el entorno de testing.
 
 Dentro del contenedor, sin disco (clase A y comprobación del salto clase B):
 

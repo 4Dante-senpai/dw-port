@@ -44,7 +44,8 @@
   cargar a ×2.
 - Épica 7: imagen de producción probada en local (7.1); el job `private-deploy` la publica en el puerto 8091
   (7.2, cerrada con el pipeline 257). La
-  publicación pública (7.3) necesita la aprobación del dueño. Épica 8: merge con upstream al día (8.3) y registro de
+  publicación pública (7.3) necesita la aprobación del dueño; ya hay un servidor propio con login y un job manual `public`.
+  7.4 hecha: la página copia sola el Pack si el servidor lo ofrece. Épica 8: merge con upstream al día (8.3) y registro de
   funciones no verificadas, vacío (8.4).
 - Épica 6 cerrada (`epic-6-retro-2026-12-30.md`): 16 de 16 Escenas pasan en nativo y 16 de 16 en web. 6.7 cerrada con tramos
   automáticos que cubren los 16 overlays hasta los créditos, dos veces cada uno, en optimizado y ASan (enmienda del dueño,
@@ -66,7 +67,7 @@
   Chromium y Firefox. Sesión del 2026-12-30 (29,9 minutos, `1b16f43`): Chrome cumple, 100,00 % a tiempo,
   99,69 % pintados, 0 cortes y 0 resincronizaciones (`docs/port/perf/l4-20261230.md`). El dueño cerró la 5.6 con
   esta medición; Firefox y la notebook de referencia quedan en espera, sin medir y sin bloquear. Épica 5 cerrada
-  (`epic-5-retro-2026-12-30.md`); queda abierto recuperar la imagen si el navegador pierde el contexto WebGL.
+  (`epic-5-retro-2026-12-30.md`); si el navegador pierde el contexto WebGL, sigue la imagen del software.
 - La Shell tiene diseño propio: cabecera como la pantalla de una mascota virtual, con un huevo dibujado para el port, y
   se adapta al celular. Teclas que siguen tras soltarlas (triage 46): corregido; el modelo de PsyQ congelaba el control 1,55 s cada
   28,7 s; confirmado por el dueño. `F8` muestra las teclas recibidas y marca el momento.

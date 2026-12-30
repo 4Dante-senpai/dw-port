@@ -48,10 +48,9 @@ En Firefox, añadir `http://<deploy-host>:<port>` a
 OPFS y SharedArrayBuffer; nginx añade COOP/COEP a todas las respuestas. Sin
 aislamiento aparece `cross-origin isolation required`.
 
-La página muestra el commit, el estado del Pack y los botones «Cargar Pack» y
-«Jugar». La copia usa streaming y muestra bytes de progreso; solo al terminar se
-escribe el sidecar `dw1/us.pack.sha256` en OPFS. Un sidecar distinto al servido
-marca el Pack como desactualizado y requiere volver a copiarlo. «Jugar» arranca el juego en la
+La página muestra el commit y el estado del Pack, y lo copia sola si no hay uno igual al servido (Historia 7.4), con su
+porcentaje. Va a un archivo temporal, se comprueba el SHA-256 y recién entonces reemplaza al anterior; si falla, el anterior
+sigue y aparece «Reintentar». «Jugar» arranca el juego en la
 misma página, sin límite de frames y con ritmo de 60 Hz; el hilo del juego deja cada frame en
 memoria compartida y el hilo principal lo pinta en `#screen`.
 

@@ -4,7 +4,7 @@ let handle;
 onmessage = async ({data}) => {
   if (data.type) {
     try {
-      if (data.type === 'build' || data.type === 'manifest' || data.type === 'migrate') await build(data);
+      if (data.type === 'build' || data.type === 'manifest' || data.type === 'migrate' || data.type === 'host') await build(data);
       else {
         const root = await navigator.storage.getDirectory();
         if (data.type === 'clear') {
@@ -77,6 +77,7 @@ onmessage = async ({data}) => {
   }
 };
 
+// 'host' copies the Pack the server offers, through the same checks: the previous one stays until the new one is complete.
 // WORKERFS reads File slices synchronously; the output node stores no Pack bytes in MEMFS.
 async function build(data) {
   let output, dir;
@@ -93,7 +94,7 @@ async function build(data) {
     // Only select an input here. The C parser owns cue, sector and Manifest validation.
     const image = data.type === 'migrate' ? files[0] : cues.length === 1 ? cues[0] : bins.length === 1 ? bins[0] :
       files.length === 1 && /\.iso$/i.test(files[0].name) ? files[0] : null;
-    if (!image || data.type !== 'migrate' && (cues.length > 1 || bins.length !== 1 && !/\.iso$/i.test(image.name)))
+    if (data.type !== 'host' && (!image || data.type !== 'migrate' && (cues.length > 1 || bins.length !== 1 && !/\.iso$/i.test(image.name))))
       throw Error('Seleccione un único .bin y, opcionalmente, su .cue');
     if (new Set(files.map(f => f.name)).size !== files.length) throw Error('Nombres de archivo duplicados');
     importScripts('/dw1_pack.js');
@@ -104,7 +105,7 @@ async function build(data) {
     FS.mkdir('/in'); FS.mkdir('/manifest'); FS.mkdir('/out');
     FS.mount(WORKERFS, {files}, '/in');
     let progress = 0, last = 0;
-    const inputSize = bins[0]?.size || image.size;
+    const inputSize = bins[0]?.size || image?.size;
     // Reserve half the bar for the Pack reread and the final unit for the commit.
     const total = 1000;
     postMessage({progress: 0, total});
@@ -145,7 +146,7 @@ async function build(data) {
       postMessage({ready: true, manifest: FS.readFile('/manifest/us.tsv', {encoding:'utf8'})});
       return;
     }
-    FS.writeFile('/manifest/us.tsv', data.manifest);
+    if (data.manifest) FS.writeFile('/manifest/us.tsv', data.manifest);
     const root = await navigator.storage.getDirectory();
     await released(root);
     dir = await root.getDirectoryHandle('dw1', {create: true});
@@ -176,16 +177,29 @@ async function build(data) {
         return count;
       }
     };
-    if (data.type === 'migrate')
+    if (data.type === 'host') {
+      const response = await fetch(data.url);
+      if (!response.ok) throw Error('HTTP ' + response.status);
+      const size = Number(response.headers.get('Content-Length')), reader = response.body.getReader();
+      let offset = 0;
+      for (let chunk; !(chunk = await reader.read()).done; offset += chunk.value.length) {
+        if (output.write(chunk.value, {at: offset}) !== chunk.value.length) throw Error('short write');
+        if (size && performance.now() - last > 100) {
+          postMessage({progress: Math.min(offset / size, 1) * 500, total}); last = performance.now();
+        }
+      }
+      node.usedBytes = offset;
+    } else if (data.type === 'migrate')
       call(['migrate', '/in/' + image.name, '/manifest/us.tsv', '/out/us.pack']);
     else
       call(['build', '/in/' + image.name, '/manifest/us.tsv', '/out/us.pack']);
     hashing = true; packSize = output.getSize(); last = -Infinity;
     postMessage({progress: 500, total, phase:'sha256'});
-    call(['sha256', '/out/us.pack']);
+    call(['sha256', data.type === 'host' ? '/out/us.pack.tmp' : '/out/us.pack']);
     postMessage({progress: 999, total});
     const sha256 = printed.find(text => /^[a-f0-9]{64}$/.test(text));
     if (!sha256) throw Error('dw1-pack: missing SHA-256');
+    if (data.type === 'host' && sha256 !== data.sha256) throw Error('la descarga no coincide con el SHA-256 del servidor');
     output.flush(); output.close(); output = null;
     await commitPack(dir, tmp, sha256);
     postMessage({progress: total, total});

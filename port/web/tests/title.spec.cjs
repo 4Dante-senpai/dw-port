@@ -12,8 +12,6 @@ for (const poison of [false, true]) {
       await page.goto('/');
       if (process.env.DW1_WEB_EXPECTED_COMMIT)
         await expect(page.locator('#version')).toHaveText(process.env.DW1_WEB_EXPECTED_COMMIT);
-      await expect(page.locator('#load-pack')).toBeEnabled();
-      await page.locator('#load-pack').click();
       await expect(page.locator('#pack-status')).toHaveText('Pack disponible', {timeout:120000});
       await expect(page.locator('#play')).toBeEnabled();
     }
@@ -49,8 +47,6 @@ for (const poison of [false, true]) {
 }
 const seedPack = async page => {
   await page.goto('/');
-  await expect(page.locator('#load-pack')).toBeEnabled();
-  await page.locator('#load-pack').click();
   await expect(page.locator('#pack-status')).toHaveText('Pack disponible', {timeout:120000});
 };
 test('a reassigned Start leaves the title after a reload', async ({page}) => {
@@ -81,7 +77,7 @@ test('one click on Jugar reaches the title and Start leaves it', async ({page}, 
   test.setTimeout(420000);
   const failures = errors(page), requests = await foreignRequests(page);
   await seedPack(page);
-  // A fresh document: the fixture click above must not count as the gesture.
+  // A fresh document: any click above must not count as the gesture.
   await page.addInitScript(() => {
     const Native = AudioContext;
     window.audioLog = [];
