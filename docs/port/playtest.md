@@ -195,7 +195,32 @@ a **20 horas virtuales combinadas**, con cuatro casos paralelos: si ambos builds
 mantuvieran sus velocidades medidas, cada caso ocuparía unas 4,48 horas de pared, más el
 prefijo. Reservar ocho horas y revisar los tiempos de `report.json` en la primera
 noche del homelab antes de aumentar la meta. Con más prefijos o cards, la duración
-crece con su producto cartesiano. La programación nocturna queda al orquestador.
+crece con su producto cartesiano.
+
+### Soak nocturno: fuera del criterio, cómo retomarlo
+
+El 2026-12-30 el dueño quitó la corrida nocturna del criterio de la 6.9. Nunca llegó a programarse. Motivos: los
+soaks a mano ya encontraron y cerraron sus fallos, los tramos grabados cubren los 16 overlays, y el soak detecta caídas y
+cuelgues, no errores que se ven.
+
+Conviene volver a correrlo tras un merge grande de upstream, un cambio en el modelo de memoria, los overlays o los save
+states, o si aparece una caída que no se repite. A mano, desde un clon con acceso al contexto `docker-server` y al disco
+(reservar unas ocho horas; `remote_run.sh` admite una corrida a la vez):
+
+```sh
+tools/port/playtest/soak.sh                      # 540.079 VBlanks por caso, una semilla por fuente
+tools/port/playtest/soak.sh --seed 10 --seed 11  # otras semillas
+```
+
+Para que vuelva a ser nocturno alcanza con un cron en esa máquina, sin tocar el CI (ejemplo, todos los días a las 2:00):
+
+```
+0 2 * * * cd <clon> && tools/port/playtest/soak.sh > build/port/soak-cron.log 2>&1
+```
+
+Conviene cambiar las semillas en cada corrida: las mismas repiten las mismas partidas. El resultado queda en
+`build/port/playtest/soak/<fecha UTC>/report.json`; cada fallo se registra en `docs/port/triage.md`. Falta lo que nunca se
+hizo: un aviso cuando falla y borrar los informes viejos.
 
 ## Verificación
 

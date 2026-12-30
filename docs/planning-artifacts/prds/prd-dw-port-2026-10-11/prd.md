@@ -464,9 +464,10 @@ cambios en las reglas: `docs/planning-artifacts/epics-v2.md`.
 - **SM-5:** Memory cards exportadas que cargan en DuckStation: 100 % de los casos de prueba.
   Valida FR-11.
 
-- **SM-6:** horas de juego virtual del playtest automático nocturno sin caídas, asserts, reportes
+- **SM-6:** horas de juego virtual del playtest automático (soak) sin caídas, asserts, reportes
   de sanitizers ni cuelgues. Meta v1: ≥ 20 horas por corrida, con los 16 overlays visitados
   [ASSUMPTION: la meta se ajusta al medir la velocidad del Build headless]. Valida FR-5.
+  Se corre a mano, sin programación nocturna (enmienda del dueño, 2026-12-30).
 
 **Contra-métricas (no optimizar)**
 - **SM-C1:** cantidad de cambios en `src/`. No se reduce a costa de meter hacks en la Capa PsyQ
@@ -502,7 +503,7 @@ mediciones (no son hechos verificados).
 - §4.5 FR-12 — Escala máxima 4× en v1.
 - §4.5b FR-18 — Audio acelerado o silenciado con speed-up (2026-11-11).
 - §4.5b FR-19 — Los save states son viables en WASM (2026-11-11).
-- §9 SM-6 — Meta de 20 horas de juego virtual por corrida nocturna (2026-11-11).
+- §9 SM-6 — Meta de 20 horas de juego virtual por corrida del soak (2026-11-11).
 - §4.7 FR-17 — Presets de CMake para el Build nativo.
 - §5 NFR-2 — Hardware de referencia: CPU 4 núcleos ~2018 (i5-8250U), GPU integrada, 8 GB.
 - §5 NFR-3 — Presupuesto de descarga: `.wasm` ≤ 4 MB Brotli, primera carga ≤ 6 MB.

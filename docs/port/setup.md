@@ -807,3 +807,52 @@ proxy con TLS delante, que no debe quitar los headers COOP, COEP ni CSP. La CSP 
 En `main`, el job `private-deploy` publica la imagen en el registry, la corre por digest en el puerto 8091 del host de testing
 y juega la suite `deploy` contra ella: Pack desde el disco, título y Memory card. Si falla, vuelve a la imagen anterior;
 a mano, `tools/port/web/deploy.sh --rollback`. Esta imagen no sirve el Pack ni recibe sesiones.
+
+## Publicación (Historia 7.3)
+
+El servidor solo entrega archivos estáticos; el juego, el disco y las partidas quedan en el navegador de cada jugador. No
+hace falta base de datos, volúmenes, GPU ni el disco del juego en el servidor.
+
+**LXC:** Debian 12 o 13 sin privilegios, 1 CPU, 512 MB de RAM y 8 GB de disco. Con Docker adentro, activar `nesting` y `keyctl`
+en las opciones del contenedor. En uso, nginx ocupa unos 20 MB de RAM y la imagen 88 MB de disco.
+
+**Imagen:** la línea `image:` del job `private-deploy` del commit a publicar, siempre con digest. El registry no tiene TLS:
+agregarlo a `insecure-registries` de `/etc/docker/daemon.json` (ver arriba) y entrar con un deploy token del proyecto que solo
+tenga `read_registry`. Luego, con `port/web/deploy/compose.yaml` en el LXC:
+
+```sh
+printf 'DW1_WEB_IMAGE=<gitlab-host>:5050/personal/dw-port/dw1-web@sha256:<digest>\n' > .env
+docker compose up -d --wait
+```
+
+Escucha solo en `127.0.0.1:8080`. Si el proxy está en otra máquina, sumar `DW1_WEB_BIND=<ip-del-lxc>:8080` al `.env` y
+limitar ese puerto al proxy. Para actualizar o volver atrás se cambia el digest y se repite `up`.
+
+**HTTPS obligatorio:** sin él, el navegador no habilita `SharedArrayBuffer` y el juego no arranca. Hace falta un dominio o
+subdominio propio (la app va en la raíz, no en una subcarpeta) y un proxy con certificado:
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name <dominio>;
+    ssl_certificate     /etc/letsencrypt/live/<dominio>/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/<dominio>/privkey.pem;
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_set_header Host $host;
+    }
+}
+server {
+    listen 80;
+    server_name <dominio>;
+    return 301 https://$host$request_uri;
+}
+```
+
+El proxy no agrega ni quita headers COOP, COEP, CORP, CSP ni `Cache-Control`, y no inserta scripts en la página (en Cloudflare,
+apagar Rocket Loader y las analíticas automáticas). Comprobación: `curl -sI https://<dominio>/` muestra
+`Cross-Origin-Opener-Policy: same-origin` y `Cross-Origin-Embedder-Policy: require-corp`, y en la consola del navegador
+`crossOriginIsolated` da `true`.
+
+Antes de abrirlo: una corrida `DW1_FULL=1` completa en verde sobre ese commit, la aprobación del dueño en `docs/STATUS.md` con
+fecha y digest, y la suite `deploy` contra la URL pública.

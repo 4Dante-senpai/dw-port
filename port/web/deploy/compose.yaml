@@ -1,0 +1,11 @@
+# The program for players, pinned by digest (docs/port/setup.md, "Publicación"). Plain HTTP: put a TLS proxy in front.
+# The digest is the "image:" line of the private-deploy job of the commit to publish.
+services:
+  dw1-web:
+    image: ${DW1_WEB_IMAGE:?set DW1_WEB_IMAGE in .env to the image with its digest}
+    container_name: dw1-web
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/var/cache/nginx, /run]
+    security_opt: ["no-new-privileges:true"]
+    ports: ["${DW1_WEB_BIND:-127.0.0.1:8080}:80"]

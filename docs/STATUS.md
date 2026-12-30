@@ -48,7 +48,8 @@
   funciones no verificadas, vacío (8.4).
 - Épica 6 cerrada (`epic-6-retro-2026-12-30.md`): 16 de 16 Escenas pasan en nativo y 16 de 16 en web. 6.7 cerrada con tramos
   automáticos que cubren los 16 overlays hasta los créditos, dos veces cada uno, en optimizado y ASan (enmienda del dueño,
-  2026-12-29). Pendiente de decidir: el soak nocturno que pedía la 6.9 no está programado.
+  2026-12-29). El soak nocturno salió del criterio de la 6.9 (dueño, 2026-12-30);
+  se corre a mano y `docs/port/playtest.md` explica cómo retomarlo.
   6.10 cerrada: el dueño confirmó los fixes 24 y 25.
 - Pipeline 255 (`DW1_FULL=1`), terminado: corrió completo una vez, con cinco pruebas en rojo, todas corregidas y verdes en
   repeticiones sueltas (262, 275, 277, 279 y 283; `evidence/story-8-2/clase-b-2026-12-30.md`). Ningún commit pasó aún las tres

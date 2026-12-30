@@ -994,7 +994,7 @@ para encontrar caídas sin tener que jugar a mano (SM-6).
 
 **Given** el CI
 **When** hay un merge a `main`
-**Then** corre una pasada corta del bot (clase B), y un pipeline programado nocturno corre el soak con varias semillas y Memory cards y publica solo conteos, horas y hashes
+**Then** corre una pasada corta del bot (clase B); el soak con varias semillas y Memory cards se corre a mano con `tools/port/playtest/soak.sh` y publica solo conteos, horas y hashes (enmienda del dueño, 2026-12-30: sin pipeline nocturno; cómo retomarlo, en `docs/port/playtest.md`)
 **And** `docs/port/playtest.md` explica cómo grabar, cómo reproducir un fallo y cómo agregar una Memory card de entrada
 
 ### Story 6.11: Build optimizado para jugar, CI y soak
