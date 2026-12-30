@@ -22,6 +22,8 @@ in_port 6 'for p in native-headless native-headless-release native-asan native; 
 names=() pids=()
 run() { local name=$1; shift; "$@" >"$logs/$name.log" 2>&1 & names+=("$name"); pids+=($!); }
 run checks env -u DW1_DISC_DIR DW_CPUS=4 DW_IMAGE="$DW_IMAGE" tools/port/docker_run.sh bash -c 'ctest --preset native-headless --output-on-failure --parallel 4 -E "_compare$|^reference_(title|card|naming|map|movie|xa)|^test_preproc_check$"'
+# The same C tests under ASan; the source checks above do not depend on the build.
+run asan env -u DW1_DISC_DIR DW_CPUS=2 DW_IMAGE="$DW_IMAGE" tools/port/docker_run.sh bash -c 'ctest --preset native-asan --output-on-failure --parallel 2 -E "preproc_check|^(scene|reference|playtest)_|_disc$|_repo$"'
 run web in_port 2 'cmake --preset web >/dev/null && cmake --build --preset web'
 run matching env DW_IMAGE=dw-build:latest DW_CPUS=1 tools/port/docker_run.sh sh -c 'make && make compare'
 if [ ${#starts[@]} -gt 0 ]; then

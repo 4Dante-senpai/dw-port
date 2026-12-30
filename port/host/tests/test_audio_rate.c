@@ -7,7 +7,7 @@
 #include <string.h>
 
 static AudioRate rate;
-static int16_t pcm[1024 * 2], output[512 * 2];
+static int16_t pcm[1024 * 2], output[1024 * 2];
 
 /* Exact rational producer at VBlank boundaries; independent callback schedule.
  * Device frequency and an unreported oscillator error are separate inputs. */
