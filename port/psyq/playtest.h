@@ -14,6 +14,7 @@ unsigned port_playtest_recent(unsigned n, uint32_t *k, uint16_t *mask);
 void port_playtest_rand(int value);
 void port_playtest_overlay(unsigned overlay);
 unsigned port_playtest_overlay_id(void);
+void plat_overlay(unsigned overlay) __attribute__((weak)); /* optional host hook: an overlay was loaded */
 void port_playtest_tick(void);
 void port_playtest_finish(void);
 const char *port_playtest_digest(void);

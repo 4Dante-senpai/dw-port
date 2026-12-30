@@ -55,7 +55,7 @@
   #card-slots input { flex: 1; min-width: 180px; }
   #launcher > #clear { margin-top: 24px; }
   #build { margin-top: 24px; color: var(--soft); font-size: 14px; overflow-wrap: anywhere; }
-  #game { padding-top: 10px; margin-bottom: 16px; text-align: center; }
+  #game { position: relative; padding-top: 10px; margin-bottom: 16px; text-align: center; }
   #game button { margin: 22px 4px 0; }
   #screen { display: block; position: relative; margin: 0 auto; image-rendering: pixelated; box-shadow: 0 0 0 10px var(--deep); }
   #game:fullscreen { display: grid; place-items: center; padding: 0; background: #000; }
@@ -68,7 +68,16 @@
     #controls th, #controls td { padding-right: 4px; }
     #controls .remap { padding: 6px; }
   }
-  #game:fullscreen > :not(#screen, #keys-view) { display: none; }
+  /* Next to the screen or below it, never on top (layoutScreen). */
+  #partner { width: 232px; margin: 16px auto 0; padding: 8px 14px; border-radius: 12px; background: var(--lcd); color: var(--ink);
+    font: 600 14px/1.5 ui-monospace, monospace; text-align: left; }
+  #partner p { margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  #partner dl { display: grid; grid-template-columns: auto auto; justify-content: space-between; margin: 0; }
+  #partner dd { margin: 0; text-align: right; }
+  #partner.side { position: absolute; top: 0; right: 0; margin: 0; }
+  #game:fullscreen > :not(#screen, #keys-view, #partner) { display: none; }
+  #game:fullscreen #partner { position: absolute; top: auto; right: auto; bottom: 8px; margin: 0; }
+  #game:fullscreen #partner.side { top: 8px; right: 8px; bottom: auto; }
   #keys-view:not([hidden]) { display: block; position: fixed; top: 8px; left: 8px; z-index: 1; padding: 6px 10px; background: #000; color: #fff;
     font: 700 22px/1.3 ui-monospace, monospace; white-space: pre; text-align: left; pointer-events: none; }
 </style>
@@ -83,7 +92,9 @@
   <button id="save-state" hidden>Guardar estado</button>
   <button id="load-state" hidden disabled>Cargar estado</button>
   <span id="state-status" role="status"></span>
+  <button id="partner-toggle" hidden aria-controls="partner">Estado del Digimon (F9)</button>
   <button id="record-inputs" hidden>Descargar inputs</button>
+  <section id="partner" aria-label="Estado del Digimon" hidden><p id="partner-name"></p><dl></dl></section>
 </div>
 <p id="audio-warning" role="status"></p>
 <p id="update-status" role="status"></p>
@@ -266,9 +277,15 @@ function layoutScreen() {
   const screen = document.querySelector('#screen'), ratio = devicePixelRatio;
   // The size is that of the console pixels: a higher 3D resolution only adds detail.
   const detail = screen.detail || 1, width = screen.width / detail, height = screen.height / detail;
-  const multiple = Math.max(1, document.fullscreenElement
-    ? Math.floor(Math.min(innerWidth * ratio / width, innerHeight * ratio / height))
-    : Math.round(portSettings.scale * ratio));
+  const panel = document.querySelector('#partner'), full = !!document.fullscreenElement;
+  // The largest multiple that leaves these margins around the centred screen.
+  const fit = (x, y) => Math.floor(Math.min((innerWidth - 2 * x) * ratio / width, (innerHeight - 2 * y) * ratio / height));
+  // The open panel takes the side where the screen stays larger.
+  const side = panel.hidden ? 0 : fit(panel.offsetWidth + 16, 0), below = panel.hidden ? 0 : fit(0, panel.offsetHeight + 16);
+  const multiple = Math.max(1, !full ? Math.round(portSettings.scale * ratio) : panel.hidden ? fit(0, 0) : Math.max(side, below));
+  panel.classList.toggle('side', full ? side >= below
+    : (document.querySelector('#game').clientWidth - width * multiple / ratio) / 2 >= panel.offsetWidth + 20);
+  panel.style.visibility = full && Math.max(side, below) < 1 ? 'hidden' : '';
   screen.style.width = width * multiple / ratio + 'px';
   screen.style.height = height * multiple / ratio + 'px';
   // Nearest neighbour would drop some of the pixels, unevenly.
@@ -405,6 +422,7 @@ function boot(args, audioContext, resume = query.get('continue')) {
       if (!location.search || query.get('upload') === '1')
         fetch('/sessions/', {method: 'HEAD'}).then(r => r.ok && sessionUpload(), () => {});
       showFrames();
+      partnerPanel();
       inputControls();
       if (args.includes('--pack') || query.has('io-test')) {
         Module.ioShutdown = new Int32Array(new SharedArrayBuffer(4));
@@ -651,6 +669,35 @@ function showFrames() {
     context.putImageData(image, 0, 0);
   })();
 }
+// The partner's care values, read from the game's memory (port/host/web/partner.c); reading never changes the game.
+function partnerPanel() {
+  const panel = document.querySelector('#partner'), button = document.querySelector('#partner-toggle');
+  const name = document.querySelector('#partner-name');
+  const cells = ['Hambre', 'Energía', 'Cansancio', 'Peso', 'Disciplina', 'Felicidad', 'Errores de cuidado', 'Barra de virus'].map(label => {
+    const term = document.createElement('dt'), value = document.createElement('dd');
+    term.textContent = label; panel.querySelector('dl').append(term, value); return value;
+  });
+  const text = (address, size) => new TextDecoder('shift_jis').decode(HEAPU8.slice(address, address + size)).split('\0')[0].normalize('NFKC').trim();
+  function render() {
+    if (panel.hidden) return;
+    const address = Module._web_partner();
+    const [present, hungry, energy, cap, tiredness, weight, discipline, happiness, mistakes, virus] = new Int32Array(HEAPU8.buffer, address, 10);
+    const species = present && text(address + 40, 20), given = present && text(address + 60, 20);
+    name.textContent = !present ? 'Sin compañero por ahora' : given && given !== species ? `${given} (${species})` : species;
+    const values = [hungry ? 'Sí' : 'No', `${energy} de ${cap}`, `${tiredness} de 100`, weight, `${discipline} de 100`, happiness, mistakes, `${virus} de 16`];
+    cells.forEach((cell, i) => { const value = present ? String(values[i]) : '—'; if (cell.textContent !== value) cell.textContent = value; });
+  }
+  function show() {
+    panel.hidden = !portSettings.partner_panel;
+    button.setAttribute('aria-expanded', portSettings.partner_panel);
+    render(); layoutScreen();
+  }
+  Module.togglePartner = () => { portSettings.partner_panel = !portSettings.partner_panel; show(); saveSettings(); };
+  button.onclick = () => { button.blur(); Module.togglePartner(); };
+  setInterval(render, 250);
+  button.hidden = false;
+  show();
+}
 // The game thread holds inside VSync while the pause word is 1 (port/host/web/pace.c).
 function pauseControls() {
   // Indices of the enum in port/host/web/pace.c.
@@ -701,11 +748,11 @@ const LABELS = {select: 'Select', start: 'Start', up: 'Arriba', right: 'Derecha'
   fast: 'Avance rápido'};
 const FAST_FORWARD = 4;
 // PortSettings (AD-13): JSON with snake_case keys in IndexedDB "dw1", store "settings", key "port_settings".
-const SETTINGS_VERSION = 8;
+const SETTINGS_VERSION = 9;
 let portSettings, settingsWritable = false, cancelRemap;
 // The default mapping of docs/port/controls.md: keyboard codes and W3C standard gamepad indices.
 function defaultSettings() {
-  return {schema_version: SETTINGS_VERSION, stick_dpad: false, volume: 1, scale: 1, speed: 1, autosave: 60, video: {resolution: 1, smooth: false, wide: false}, controls: {
+  return {schema_version: SETTINGS_VERSION, stick_dpad: false, volume: 1, scale: 1, speed: 1, autosave: 60, video: {resolution: 1, smooth: false, wide: false}, partner_panel: false, controls: {
     keyboard: {select: ['Backspace'], start: ['Enter'], up: ['ArrowUp', 'KeyW'], right: ['ArrowRight', 'KeyD'],
       down: ['ArrowDown', 'KeyS'], left: ['ArrowLeft', 'KeyA'], l2: ['Digit1'], r2: ['Digit3'], l1: ['KeyQ'],
       r1: ['KeyE'], triangle: ['KeyI'], circle: ['KeyL'], cross: ['KeyK'], square: ['KeyJ'], fast: ['KeyF']},
@@ -733,7 +780,8 @@ const MIGRATIONS = {
   },
   5: value => ({...value, schema_version: 6, autosave: 60}),
   6: value => ({...value, schema_version: 7, video: {resolution: 1, smooth: false}}),
-  7: value => ({...value, schema_version: 8, video: {...value.video, wide: false}})
+  7: value => ({...value, schema_version: 8, video: {...value.video, wide: false}}),
+  8: value => ({...value, schema_version: 9, partner_panel: false})
 };
 // Keep the ready connection so pagehide can start its transaction synchronously.
 let dwDatabase;
@@ -896,7 +944,7 @@ function validSettings(value) {
   return value && typeof value === 'object' && typeof value.stick_dpad === 'boolean' &&
     typeof value.volume === 'number' && Number.isFinite(value.volume) && value.volume >= 0 && value.volume <= 1 &&
     [1, 2, 3, 4].includes(value.scale) && [1, 2].includes(value.speed) && [0, 30, 60, 300].includes(value.autosave) &&
-    [1, 2, 3, 4].includes(value.video?.resolution) && typeof value.video.smooth === 'boolean' && typeof value.video.wide === 'boolean' &&
+    [1, 2, 3, 4].includes(value.video?.resolution) && typeof value.video.smooth === 'boolean' && typeof value.video.wide === 'boolean' && typeof value.partner_panel === 'boolean' &&
     lists(value.controls?.keyboard, c => typeof c === 'string' && c !== '') &&
     lists(value.controls?.gamepad, i => Number.isInteger(i) && i >= 0);
 }
@@ -1084,6 +1132,10 @@ function inputControls() {
     e.preventDefault();
     view.hidden = false;
     if (Module.keys.marks.length < 100) Module.keys.marks.push(Module.playtestSnapshot?.vblank ?? 0);
+  }, true);
+  addEventListener('keydown', e => {
+    if (e.code !== 'F9' || e.repeat || e.ctrlKey || e.altKey || e.metaKey || 'F9' in keys) return;
+    e.preventDefault(); Module.togglePartner();
   }, true);
   const arrows = bits => [...'↑→↓←'].map((arrow, i) => bits >> i & 1 ? arrow : '·').join('');
   (function frame() {

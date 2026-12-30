@@ -4,8 +4,8 @@ const path = require('path');
 const {errors, store} = require('./storage.cjs');
 const {padRead, input, running, expectLatched, fakePad, setPad} = require('./input_helpers.cjs');
 const CROSS = 1 << 14, CIRCLE = 1 << 13, SQUARE = 1 << 15;
-// docs/port/controls.md, as PortSettings v5.
-const DEFAULTS = {schema_version: 8, volume: 1, scale: 1, speed: 1, autosave: 60, video: {resolution: 1, smooth: false, wide: false}, stick_dpad: false, controls: {
+// docs/port/controls.md, as the current PortSettings.
+const DEFAULTS = {schema_version: 9, volume: 1, scale: 1, speed: 1, autosave: 60, video: {resolution: 1, smooth: false, wide: false}, partner_panel: false, stick_dpad: false, controls: {
   keyboard: {select: ['Backspace'], start: ['Enter'], up: ['ArrowUp', 'KeyW'], right: ['ArrowRight', 'KeyD'],
     down: ['ArrowDown', 'KeyS'], left: ['ArrowLeft', 'KeyA'], l2: ['Digit1'], r2: ['Digit3'], l1: ['KeyQ'],
     r1: ['KeyE'], triangle: ['KeyI'], circle: ['KeyL'], cross: ['KeyK'], square: ['KeyJ'], fast: ['KeyF']},
@@ -43,7 +43,7 @@ test('a reassigned key survives a reload and reaches PadRead', async ({page}, in
   await page.locator('#options summary').click();
   await expect(cell(page, 'cross', 'keys')).toHaveText('KeyZ');
   const stored = await record(page);
-  expect(stored.schema_version).toBe(8);
+  expect(stored.schema_version).toBe(9);
   expect(stored.controls.keyboard.cross).toEqual(['KeyZ']);
   await running(page);
   await expectKey(page, 'z', CROSS);
@@ -237,6 +237,13 @@ test('the stick option persists and drives the D-pad', async ({page}) => {
   await expectLatched(page, (await input(page)).seq + 1, padRead(1 << 4));
   expect(failures).toEqual([]);
 });
+test('a schema_version 8 record only gains the closed partner panel', async ({page}) => {
+  const {partner_panel, ...v8} = structuredClone(DEFAULTS);
+  Object.assign(v8, {schema_version: 8, volume: 0.4, video: {resolution: 3, smooth: true, wide: true}});
+  await seed(page, v8);
+  await options(page);
+  expect(await record(page)).toEqual({...v8, schema_version: 9, partner_panel: false});
+});
 test('a schema_version 1 record migrates without losing data', async ({page}, info) => {
   test.setTimeout(120000);
   const failures = errors(page);
@@ -247,7 +254,7 @@ test('a schema_version 1 record migrates without losing data', async ({page}, in
   await expect(cell(page, 'cross', 'keys')).toHaveText('KeyZ');
   await expect(page.locator('#stick-dpad')).toBeChecked();
   const migrated = await record(page);
-  expect(migrated).toEqual({schema_version: 8, volume: 1, scale: 1, speed: 1, autosave: 60, video: {resolution: 1, smooth: false, wide: false}, stick_dpad: true, unknown_future_field: {kept: [1, 2, 3]},
+  expect(migrated).toEqual({schema_version: 9, volume: 1, scale: 1, speed: 1, autosave: 60, video: {resolution: 1, smooth: false, wide: false}, partner_panel: false, stick_dpad: true, unknown_future_field: {kept: [1, 2, 3]},
     controls: {keyboard: {...Object.fromEntries(Object.keys(DEFAULTS.controls.keyboard).map(b => [b, []])),
       cross: ['KeyZ'], circle: ['KeyX'], start: ['Enter'], fast: ['KeyF']}, gamepad: DEFAULTS.controls.gamepad}});
   await running(page);
@@ -362,6 +369,34 @@ test('the screen scales by whole pixels, fits full screen and persists', async (
   await expectKey(page, 'k', CROSS);
   expect(failures).toEqual([]);
 });
+test('the partner panel never covers the screen and is remembered', async ({page}) => {
+  test.setTimeout(120000);
+  const failures = errors(page);
+  // Pixels of the screen under the panel, and whether the panel is inside the page.
+  const overlap = () => page.evaluate(() => {
+    const a = document.querySelector('#screen').getBoundingClientRect(), b = document.querySelector('#partner').getBoundingClientRect();
+    return [Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)),
+      b.width > 0 && b.left >= 0 && b.right <= innerWidth];
+  });
+  await running(page);
+  await expect(page.locator('#partner')).toBeHidden();
+  await page.keyboard.press('F9');
+  await expect(page.locator('#partner')).toBeVisible();
+  for (const width of [360, 700, 1280]) {
+    await page.setViewportSize({width, height: 720});
+    await expect.poll(overlap, {message: `${width} px`}).toEqual([0, true]);
+  }
+  await page.locator('#fullscreen').click();
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement?.id)).toBe('game');
+  await expect.poll(overlap, {message: 'full screen'}).toEqual([0, true]);
+  await page.evaluate(() => document.exitFullscreen());
+  await page.reload();
+  await expect(page.locator('#partner')).toBeVisible();
+  await page.locator('#partner-toggle').click();
+  await expect(page.locator('#partner')).toBeHidden();
+  await expect.poll(async () => (await store(page)).partner_panel).toBe(false);
+  expect(failures).toEqual([]);
+});
 test('the 3D resolution changes from the next frame, keeps the size on screen and persists', async ({page}) => {
   test.setTimeout(120000);
   const failures = errors(page);
@@ -418,7 +453,7 @@ test('fast forward does not take a key that the player already uses', async ({pa
   await options(page);
   await expect(cell(page, 'fast', 'keys')).toHaveText('—');
   const migrated = await record(page);
-  expect(migrated).toEqual({...v4, schema_version: 8, speed: 1, autosave: 60, video: {resolution: 1, smooth: false, wide: false}, controls: {
+  expect(migrated).toEqual({...v4, schema_version: 9, speed: 1, autosave: 60, video: {resolution: 1, smooth: false, wide: false}, partner_panel: false, controls: {
     keyboard: {...v4.controls.keyboard, fast: []}, gamepad: {...v4.controls.gamepad, fast: [11]}}});
   expect(failures).toEqual([]);
 });

@@ -90,6 +90,7 @@ void port_playtest_rand(int value) { if (active) { rand_count++; rand_last = (ui
 void port_playtest_overlay(unsigned value)
 {
     overlay = value;
+    if (plat_overlay) plat_overlay(value);
     if (active) fprintf(stderr, "playtest: overlay %u at VBlank %u\n", value, port_playtest_vblank());
 }
 unsigned port_playtest_overlay_id(void) { return overlay; }
