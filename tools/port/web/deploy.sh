@@ -35,6 +35,7 @@ d push --quiet "$image:$CI_COMMIT_SHA" >/dev/null
 digest=$(d image inspect --format '{{index .RepoDigests 0}}' "$image:$CI_COMMIT_SHA")
 [[ $digest == "$image@sha256:"* ]]
 echo "image: $digest"
+echo "DW1_WEB_DIGEST=${digest#*@}" > "${DW1_WEB_ENV:-/dev/null}" # for the public job
 if exists dw1-web; then
     if exists dw1-web-previous && [[ $(d inspect --format '{{.State.Health.Status}}' dw1-web) != healthy ]]; then
         d rm -f dw1-web >/dev/null # broken: the previous one is still the good one

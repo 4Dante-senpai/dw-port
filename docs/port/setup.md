@@ -816,7 +816,13 @@ hace falta base de datos, volúmenes, GPU ni el disco del juego en el servidor.
 **LXC:** Debian 12 o 13 sin privilegios, 1 CPU, 512 MB de RAM y 8 GB de disco. Con Docker adentro, activar `nesting` y `keyctl`
 en las opciones del contenedor. En uso, nginx ocupa unos 20 MB de RAM y la imagen 88 MB de disco.
 
-**Imagen:** la línea `image:` del job `private-deploy` del commit a publicar, siempre con digest. El registry no tiene TLS:
+**Desde GitLab:** el job manual `public` despliega por SSH el digest que `private-deploy` ya probó en ese pipeline
+(`deploy sha256:<digest>`) y juega la suite `deploy` contra el servidor. Si la imagen no arranca, el servidor vuelve solo a la
+anterior; si arranca y la suite falla, el job corre `rollback`. Usa las variables protegidas `DW1_PUBLIC_SSH_HOST`,
+`DW1_PUBLIC_SSH_KEY` y `DW1_PUBLIC_SSH_KNOWN_HOSTS` (las dos últimas de tipo File). Mientras no exista `DW1_PUBLIC_URL`, prueba
+contra `http://$DW1_PUBLIC_SSH_HOST:8080`: el Chromium de la suite acepta ese origen, el de un jugador no.
+
+**A mano:** la línea `image:` del job `private-deploy` del commit a publicar, siempre con digest. El registry no tiene TLS:
 agregarlo a `insecure-registries` de `/etc/docker/daemon.json` (ver arriba) y entrar con un deploy token del proyecto que solo
 tenga `read_registry`. Luego, con `port/web/deploy/compose.yaml` en el LXC:
 

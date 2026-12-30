@@ -20,7 +20,7 @@
 # A push runs class A, matching and the testing deploy. The long disc suites (up to ~12 h) run on a schedule or
 # with DW1_FULL=1 (git push -o ci.variable="DW1_FULL=1" origin main); tools/port/quick.sh covers a change before its push.
 # DW1_DEPLOY_ONLY=1 (git push -o ci.variable="DW1_DEPLOY_ONLY=1") runs only the testing deploy.
-stages: [test, disc, testing]
+stages: [test, disc, testing, public]
 
 variables:
   GIT_DEPTH: 0                         # preproc_check needs the merge-base with upstream/main
@@ -310,6 +310,15 @@ testing-rollback:
     - export PATH="/tmp/dw1-docker-cli:$PATH"
     - tools/port/testing/deploy.sh --rollback
 
+# What the browser suite "deploy" needs: the build, and the Memory card recorded by the native game.
+.deploy_suite:
+  script:
+    - cmake --preset native-headless
+    - cmake --build --preset native-headless
+    - cmake --preset web-release
+    - cmake --build --preset web-release
+    - tools/port/ci/ctest_no_skip.sh --preset web-release --output-on-failure -R "^(pack_disc|web_data_leak|native_cards)$"
+
 # Story 7.2: the image a player would use, on a private port of the deploy host. Public exposure is the owner's decision (7.3).
 private-deploy:
   extends: .testing_base
@@ -325,20 +334,60 @@ private-deploy:
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true" && ($CI_PIPELINE_SOURCE == "push" || $CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "schedule" || $DW1_DEPLOY_ONLY == "1")'
   environment:
     name: private
+  artifacts:                           # only the digest of the image this job tested, for the public job
+    reports:
+      dotenv: dw1-web.env
   script:
-    - cmake --preset native-headless
-    - cmake --build --preset native-headless
-    - cmake --preset web-release
-    - cmake --build --preset web-release
-    - tools/port/ci/ctest_no_skip.sh --preset web-release --output-on-failure -R "^(pack_disc|web_data_leak|native_cards)$"
+    - !reference [.deploy_suite, script]
     - tools/port/testing/install-docker.sh /tmp/dw1-docker-cli
     - export PATH="/tmp/dw1-docker-cli:$PATH"
     - |
       DW1_WEB_URL=$(python3 -c 'import os; from urllib.parse import urlsplit; host=urlsplit(os.environ["HUB_DOCKER_HOST"]).hostname; assert host; host="["+host+"]" if ":" in host else host; print("http://"+host+":"+os.environ.get("DW1_WEB_PORT", "8091"))')
       export DW1_WEB_URL
       export DW1_WEB_INSECURE_ORIGIN="$DW1_WEB_URL" DW1_WEB_EXPECTED_COMMIT="$CI_COMMIT_SHA"
-      tools/port/web/deploy.sh build/port/web-release
+      DW1_WEB_ENV=dw1-web.env tools/port/web/deploy.sh build/port/web-release
       if ! python3 -I -B port/web/tests/run.py build/port/web-release deploy --project chromium; then
         tools/port/web/deploy.sh --rollback || true
+        exit 1
+      fi
+
+# Story 7.3: the image private-deploy tested, by digest, on the public server. Only by hand, with the owner's approval.
+# That server goes back by itself when an image does not start, so rollback is only for one that starts and fails the suite.
+# Without DW1_PUBLIC_URL the suite uses the container's HTTP port, which its Chromium is told to trust; players need HTTPS.
+public:
+  extends: .testing_base
+  stage: public
+  resource_group: dw1-public
+  timeout: 2h
+  needs: [private-deploy]
+  rules:
+    - if: $CI_PROJECT_ID != "7" || $CI_PIPELINE_SOURCE == "merge_request_event"
+      when: never
+    - if: $DW1_FOCUS
+      when: never
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true" && ($CI_PIPELINE_SOURCE == "push" || $CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "schedule")'
+      when: manual
+      allow_failure: true
+  environment:
+    name: public
+  script:
+    - |
+      : "${DW1_PUBLIC_SSH_HOST:?}" "${DW1_PUBLIC_SSH_KEY:?}" "${DW1_PUBLIC_SSH_KNOWN_HOSTS:?}"
+      [[ ${DW1_WEB_DIGEST:-} =~ ^sha256:[0-9a-f]{64}$ ]] || { echo 'no digest from private-deploy' >&2; exit 1; }
+      command -v ssh
+    - !reference [.deploy_suite, script]
+    - |
+      DW1_WEB_URL=${DW1_PUBLIC_URL:-http://$DW1_PUBLIC_SSH_HOST:8080}
+      export DW1_WEB_URL DW1_WEB_EXPECTED_COMMIT="$CI_COMMIT_SHA"
+      case $DW1_WEB_URL in http://*) export DW1_WEB_INSECURE_ORIGIN="$DW1_WEB_URL";; esac
+      key=$(mktemp); trap 'rm -f "$key"' EXIT
+      cat "$DW1_PUBLIC_SSH_KEY" > "$key"    # ssh refuses the permissions of a File variable
+      remote() {
+        ssh -i "$key" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 \
+          -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$DW1_PUBLIC_SSH_KNOWN_HOSTS" "dw1deploy@$DW1_PUBLIC_SSH_HOST" "$1"
+      }
+      remote "deploy $DW1_WEB_DIGEST" || exit 1
+      if ! python3 -I -B port/web/tests/run.py build/port/web-release deploy --project chromium; then
+        remote rollback || true
         exit 1
       fi
