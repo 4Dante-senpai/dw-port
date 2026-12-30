@@ -70,3 +70,20 @@ dw1 --state-ranges dw1.ranges --load-state FILE ...
 - `web_state` (clase B) guarda en el mapa y en un combate de torneo, carga dentro de la partida, recarga la página,
   continúa y exige el digest nativo de la corrida sin interrupción; en vivo, exige que cuatro guardados en 20 s no
   agreguen resincronizaciones ni underruns.
+
+## Ranuras del jugador (historia 10.2)
+
+- Hay seis: claves `manual`, `slot-2` … `slot-6` del almacén `states`, cada una con su `-copy`, igual que el autosave. La
+  primera usa la clave del guardado manual de la v1: ese guardado aparece ahí sin migrar ni tocar nada.
+- El registro de una ranura suma `shot` (JPEG de 120 px de alto, data URL), `played` (minutos según el Juego,
+  `web_playtime`) y `name`. El de la v1 no los tiene y se muestra solo con su fecha. La captura contiene imagen del Juego: como
+  el resto del estado, nunca entra al repositorio.
+- Registro y copia se escriben en una sola transacción. Si el navegador no tiene espacio, la transacción se cancela entera
+  y la ranura queda como estaba.
+- Reemplazar y borrar piden un segundo clic en el mismo botón («¿Reemplazar?», «¿Borrar?») antes de 5 s; un doble clic
+  no confirma.
+- Una ranura de otro build conserva captura, fecha y nombre, no se puede cargar y recuerda que la partida de la Memory card
+  sigue disponible.
+- `web_state` prueba el guardado de la v1, la confirmación, el error de espacio (simulado: ninguno de los dos navegadores
+  permite fijar la cuota desde la prueba) y cargar en una página recién abierta con ×2, 3D al doble, sin temblor y 16:9, en el
+  mapa y en combate, contra el digest nativo.

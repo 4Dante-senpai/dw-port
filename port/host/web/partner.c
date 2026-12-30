@@ -1,5 +1,6 @@
 /* What the Shell's partner panel shows (partnerPanel in port/web/dev/index.html). It only reads: the main thread copies
  * the fields while the game runs, so nothing here can change the game's state. */
+#include <dw/clock.h>
 #include <dw/entity.h>
 #include <dw/params.h>
 #include <dw/partner.h>
@@ -40,3 +41,5 @@ EMSCRIPTEN_KEEPALIVE void *web_partner(void)
     __builtin_memcpy(view.name, PARTNER_ENTITY.name, sizeof(view.name));
     return &view;
 }
+/* Minutes played, as the game counts them, for the save slots. */
+EMSCRIPTEN_KEEPALIVE int web_playtime(void) { return PLAYTIME_HOURS * 60 + PLAYTIME_MINUTES; }
