@@ -32,7 +32,8 @@ try:
         raise ValueError('empty artifact/exception scope')
     deploy = [build / name for name in (
         'dw1.html', 'dw1.js', 'io_worker.js', 'audio_worklet.js', 'sw.js',
-        'dw1_pack.js', 'dw1_pack.wasm', 'us.tsv')]
+        'dw1_pack.js', 'dw1_pack.wasm', 'us.tsv',
+        'manifest.webmanifest', 'icon-192.png', 'icon-512.png')]
     if served:
         # Without the .br copies, compressed from these (deploy.spec.cjs compares both). dw1.wasm needs the map, in its own scope.
         deploy = [p for p in served.rglob('*') if p.is_file() and p.suffix != '.br' and p.name != 'dw1.wasm']

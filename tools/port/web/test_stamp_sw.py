@@ -19,7 +19,8 @@ class StampTest(unittest.TestCase):
             worker = directory / 'sw.js'
             worker.write_text(source)
             files = ['dw1.html', 'dw1.js', 'dw1.wasm', 'io_worker.js', 'audio_worklet.js',
-                     'dw1_pack.js', 'dw1_pack.wasm', 'us.tsv']
+                     'dw1_pack.js', 'dw1_pack.wasm', 'us.tsv',
+                     'manifest.webmanifest', 'icon-192.png', 'icon-512.png']
             for name in files:
                 (directory / name).write_bytes(b'asset')
             baseline = module.stamp(directory)

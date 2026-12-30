@@ -8,7 +8,8 @@ const h = require('./cards_helpers.cjs');
 const real = require('./cards_real.spec.cjs');
 const TYPES = {'/': 'text/html', '/index.html': 'text/html', '/dw1.html': 'text/html', '/dw1.js': 'text/javascript', '/dw1.wasm': 'application/wasm',
   '/io_worker.js': 'text/javascript', '/audio_worklet.js': 'text/javascript', '/sw.js': 'text/javascript', '/dw1_pack.js': 'text/javascript',
-  '/dw1_pack.wasm': 'application/wasm', '/us.tsv': 'text/plain', '/version.txt': 'text/plain'};
+  '/dw1_pack.wasm': 'application/wasm', '/us.tsv': 'text/plain', '/version.txt': 'text/plain',
+  '/manifest.webmanifest': 'application/manifest+json', '/icon-192.png': 'image/png', '/icon-512.png': 'image/png'};
 test('isolated page, headers, Brotli and nothing else served', async ({page, request}) => {
   const failures = errors(page), requests = await foreignRequests(page);
   await page.goto('/');

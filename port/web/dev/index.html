@@ -3,6 +3,10 @@
 <meta charset="utf-8">
 <title>Digimon World (port web)</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#153a40">
+<!-- With credentials: a login in front of the site also covers the manifest. -->
+<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
+<link rel="icon" href="/icon-192.png">
 <style>
   /* A virtual pet: the page is its shell and the header its LCD. */
   :root { color-scheme: dark; --shell: #153a40; --deep: #0d272c; --edge: #2f6168; --text: #edf3e4; --soft: #a9c4c0;
@@ -145,6 +149,7 @@
   <button id="load-pack" hidden disabled>Cargar Pack</button>
   <button id="play" disabled>Jugar</button>
   <p id="touch-note" hidden>Jugar con la pantalla táctil es experimental: falta medir si el juego corre a tiempo en un teléfono.</p>
+  <button id="install" hidden>Instalar como aplicación</button>
   <button id="continue" hidden>Continuar donde estaba</button>
   <button id="continue-previous" hidden>Continuar la partida anterior</button>
   <p id="state-warning" role="status"></p>
@@ -195,6 +200,15 @@ navigator.serviceWorker?.addEventListener('controllerchange', () => {
 });
 for (const event of ['pointerdown', 'keydown', 'dragenter'])
   addEventListener(event, () => { interacted = true; }, {capture:true, once:true});
+// Only over HTTPS: on another origin the installed page would lose its isolation, and with it the game.
+addEventListener('beforeinstallprompt', event => {
+  event.preventDefault();
+  if (location.protocol !== 'https:') return;
+  const button = document.querySelector('#install');
+  button.hidden = false;
+  button.onclick = () => { button.hidden = true; event.prompt(); };
+});
+addEventListener('appinstalled', () => { document.querySelector('#install').hidden = true; });
 const forever = new Promise(() => {});
 capabilities().then(missing => {
   if (!missing.length) { start().catch(e => { status.textContent = e.message; }); return; }

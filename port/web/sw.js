@@ -2,7 +2,8 @@
 const VERSION = 'unstamped';
 const CACHE = 'dw1-' + VERSION;
 const FILES = ['/', '/dw1.js', '/dw1.wasm', '/io_worker.js', '/audio_worklet.js',
-  '/dw1_pack.js', '/dw1_pack.wasm', '/us.tsv'];
+  '/dw1_pack.js', '/dw1_pack.wasm', '/us.tsv',
+  '/manifest.webmanifest', '/icon-192.png', '/icon-512.png'];
 self.addEventListener('install', event => event.waitUntil((async () => {
   try {
     const cache = await caches.open(CACHE);

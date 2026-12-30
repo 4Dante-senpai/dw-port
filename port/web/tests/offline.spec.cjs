@@ -14,7 +14,7 @@ test('program cache is complete, isolated and strictly scoped offline', async ({
     const cache = await caches.open((await caches.keys())[0]);
     return (await cache.keys()).map(r => new URL(r.url).pathname).sort();
   });
-  expect(keys).toEqual(['/', '/audio_worklet.js', '/dw1.js', '/dw1.wasm', '/dw1_pack.js', '/dw1_pack.wasm', '/io_worker.js', '/us.tsv', '/version.txt'].sort());
+  expect(keys).toEqual(['/', '/audio_worklet.js', '/dw1.js', '/dw1.wasm', '/dw1_pack.js', '/dw1_pack.wasm', '/icon-192.png', '/icon-512.png', '/io_worker.js', '/manifest.webmanifest', '/us.tsv', '/version.txt'].sort());
   await context.setOffline(true); await site.stop();
   await page.goto('/?offline=1');
   // Query navigation uses the cached Shell; the diagnostic query path is not the Launcher.
@@ -288,4 +288,17 @@ test('slow optional metadata cannot keep Play disabled', async ({page}) => {
   await page.locator('#disc').setInputFiles([h.bin(h.disc())]); await o.ready(page);
   fs.rmSync(path.join(site.dir, 'metadata-gate'));
   await o.controlled(page);
+});
+test('the browser accepts the page as an application', async ({page, context, browserName}) => {
+  test.skip(browserName !== 'chromium', 'only Chromium tells why a page cannot be installed');
+  await page.goto('/'); await o.controlled(page);
+  await context.setOffline(true); await site.stop();
+  await page.reload();
+  const cdp = await context.newCDPSession(page);
+  const manifest = await cdp.send('Page.getAppManifest');
+  expect(manifest.errors).toEqual([]);
+  expect(JSON.parse(manifest.data)).toMatchObject({id: '/', start_url: '/', display: 'standalone'});
+  const {installabilityErrors} = await cdp.send('Page.getInstallabilityErrors');
+  expect(installabilityErrors.map(e => e.errorId).filter(id => id !== 'in-incognito')).toEqual([]); // the test's profile
+  await context.setOffline(false);
 });

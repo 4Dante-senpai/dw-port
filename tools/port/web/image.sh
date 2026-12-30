@@ -5,7 +5,7 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/../../.." && pwd)
 out=${1:?context directory required}; build=${2:-$root/build/port/web-release}
 mkdir "$out" "$out/html"
-for file in dw1.html dw1.js dw1.wasm io_worker.js audio_worklet.js sw.js dw1_pack.js dw1_pack.wasm us.tsv; do
+for file in dw1.html dw1.js dw1.wasm io_worker.js audio_worklet.js sw.js dw1_pack.js dw1_pack.wasm us.tsv manifest.webmanifest icon-192.png icon-512.png; do
     cp "$build/$file" "$out/html/$file"
 done
 printf '%s\n' "${CI_COMMIT_SHA:-$(git -C "$root" rev-parse HEAD)}" > "$out/html/version.txt"

@@ -870,6 +870,10 @@ if(EMSCRIPTEN)
   configure_file(port/web/audio_worklet.js ${CMAKE_BINARY_DIR}/audio_worklet.js COPYONLY)
   configure_file(port/web/io_worker.js ${CMAKE_BINARY_DIR}/io_worker.js COPYONLY)
   configure_file(port/web/dev/index.html ${CMAKE_BINARY_DIR}/dw1.html COPYONLY)
+  configure_file(port/web/manifest.webmanifest ${CMAKE_BINARY_DIR}/manifest.webmanifest COPYONLY)
+  add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/icon-192.png ${CMAKE_BINARY_DIR}/icon-512.png
+    COMMAND python3 -I -B ${CMAKE_SOURCE_DIR}/tools/port/web/icons.py ${CMAKE_BINARY_DIR}
+    DEPENDS port/web/dev/index.html tools/port/web/icons.py)
   add_executable(dw1 port/host/web/main.c port/host/web/present_gl.c port/host/web/pace.c port/host/web/input.c port/host/web/audio.c port/host/web/card.c port/host/web/state.c port/host/web/partner.c port/backend/gpu_gl/gpu_gl.c
     ${DW1_PSYQ_STUBS} $<TARGET_OBJECTS:dw1_game_objs>)
   target_link_libraries(dw1 dw1_runtime dw1_web_audio_rate)
@@ -902,7 +906,8 @@ if(EMSCRIPTEN)
     COMMAND python3 -I -B ${CMAKE_SOURCE_DIR}/tools/port/web/stamp_sw.py ${CMAKE_BINARY_DIR}
     DEPENDS dw1 dw1_pack port/web/sw.js tools/port/web/stamp_sw.py
       ${CMAKE_BINARY_DIR}/dw1.html ${CMAKE_BINARY_DIR}/io_worker.js
-      ${CMAKE_BINARY_DIR}/audio_worklet.js ${CMAKE_BINARY_DIR}/us.tsv)
+      ${CMAKE_BINARY_DIR}/audio_worklet.js ${CMAKE_BINARY_DIR}/us.tsv
+      ${CMAKE_BINARY_DIR}/manifest.webmanifest ${CMAKE_BINARY_DIR}/icon-192.png ${CMAKE_BINARY_DIR}/icon-512.png)
   add_custom_target(web_sw ALL DEPENDS ${CMAKE_BINARY_DIR}/sw.js)
   add_test(NAME web_size_check COMMAND ${CMAKE_SOURCE_DIR}/tools/port/ci/size_check ${CMAKE_BINARY_DIR})
   # Emscripten's version walks a JavaScript stack trace on every instrumented game call (port/psyq/scene.c).
@@ -922,6 +927,7 @@ if(EMSCRIPTEN)
     SKIP_RETURN_CODE 77 FIXTURES_REQUIRED disc_pack)
   add_test(NAME web_sw_stamp COMMAND python3 -I -B
     ${CMAKE_SOURCE_DIR}/tools/port/web/test_stamp_sw.py)
+  add_test(NAME web_icons COMMAND python3 -I -B ${CMAKE_SOURCE_DIR}/tools/port/web/test_icons.py)
   foreach(suite offline offline_real)
     add_test(NAME web_${suite} COMMAND python3 -I -B
       ${CMAKE_SOURCE_DIR}/port/web/tests/run.py ${CMAKE_BINARY_DIR} ${suite})
