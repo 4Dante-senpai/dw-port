@@ -74,11 +74,26 @@ static void show(int w, int h, int detail)
     for (int y = 0; y < h; y++) memcpy(&shown.pixels[4 * y * w], &actual[4 * (h - 1 - y) * w], 4 * w);
     atomic_fetch_add(&shown.seq, 1);
 }
+/* The browser took the GPU away (driver reset, sleep). The software picture goes on without WebGL, so the game does not
+ * stop; the video options come back when the page is loaded again. */
+static int lost;
+static _Atomic int lose; /* tests only */
+EMSCRIPTEN_KEEPALIVE void web_context_lose(void) { lose = 1; }
+static int context_lost(void)
+{
+    if (lost) return 1;
+    if (atomic_exchange(&lose, 0)) EM_ASM({ GL.currentContext.GLctx.getExtension('WEBGL_lose_context').loseContext(); });
+    if (!emscripten_is_webgl_context_lost(context)) return 0;
+    lost = 1;
+    gpu_gl_enable(0, 0, 0);
+    fprintf(stderr, "dw1: WebGL context lost, the software picture goes on\n");
+    return 1;
+}
 static int asked_scale, asked_smooth, asked_wide; /* the last request; what is in use can be less (gpu_gl_enable) */
 void web_renderer_reload(void)
 {
     asked_scale = plat_renderer_scale; asked_smooth = plat_renderer_smooth; asked_wide = plat_renderer_wide;
-    if (context) gpu_gl_enable(asked_scale, asked_smooth, asked_wide);
+    if (context && !lost) gpu_gl_enable(asked_scale, asked_smooth, asked_wide);
 }
 /* --renderer-check: the whole VRAM of both Renderers. Differences stay in it, so not every frame needs a look. */
 static void compare(long frame)
@@ -135,6 +150,11 @@ static void present(long frame)
     for (int i = 0; i < w * h; i++) {
         rgba[4*i] = display[i] >> 16; rgba[4*i+1] = display[i] >> 8;
         rgba[4*i+2] = display[i]; rgba[4*i+3] = 255;
+    }
+    if (context_lost()) {
+        for (int i = 0; i < h; i++) memcpy(&actual[4 * i * w], &rgba[4 * (h - 1 - i) * w], 4 * w);
+        show(w, h, 1);
+        return;
     }
     int x, y, gl = gpu_gl_scale() && gpu_display_origin(&x, &y) && w * h * gpu_gl_scale() * gpu_gl_scale() <= PIXELS;
     int n = gl ? gpu_gl_scale() : 1;

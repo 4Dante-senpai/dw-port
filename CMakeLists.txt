@@ -876,7 +876,7 @@ if(EMSCRIPTEN)
   target_link_options(dw1 PRIVATE -Wl,--Map=${CMAKE_BINARY_DIR}/dw1.map -Wl,--fatal-warnings -sINITIAL_MEMORY=67108864 -sALLOW_MEMORY_GROWTH=0
     -sEMULATE_FUNCTION_POINTER_CASTS=1 -sOFFSCREENCANVAS_SUPPORT=1 -sPTHREAD_POOL_SIZE=5 -sEXIT_RUNTIME=0
     --pre-js ${CMAKE_SOURCE_DIR}/port/web/thread_storage_guard.js
-    -sEXPORTED_FUNCTIONS=_main,_io_mailbox_address,_web_control_address,_web_input_address,_web_frame_address,_web_audio_address,_web_audio_delivery_address,_web_audio_enable,_web_card_address,_web_card_attach,_web_state_address,_web_state_buffer,_web_renderer_set,_web_wide_frames,_card_image_data -sEXPORTED_RUNTIME_METHODS=callMain
+    -sEXPORTED_FUNCTIONS=_main,_io_mailbox_address,_web_control_address,_web_input_address,_web_frame_address,_web_audio_address,_web_audio_delivery_address,_web_audio_enable,_web_card_address,_web_card_attach,_web_state_address,_web_state_buffer,_web_renderer_set,_web_wide_frames,_web_context_lose,_card_image_data -sEXPORTED_RUNTIME_METHODS=callMain
     -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sGL_ASSERTIONS=1)
   # test_gpu.html: the GPU cases on the WebGL2 Renderer (suite gpu).
   add_executable(test_gpu port/backend/tests/test_gpu.c port/backend/gpu_gl/gpu_gl.c)
@@ -932,6 +932,9 @@ if(EMSCRIPTEN)
   add_test(NAME web_input COMMAND python3 -I -B
     ${CMAKE_SOURCE_DIR}/port/web/tests/run.py ${CMAKE_BINARY_DIR} input)
   set_tests_properties(web_input PROPERTIES TIMEOUT 600)
+  add_test(NAME web_context COMMAND python3 -I -B
+    ${CMAKE_SOURCE_DIR}/port/web/tests/run.py ${CMAKE_BINARY_DIR} context)
+  set_tests_properties(web_context PROPERTIES TIMEOUT 300)
   add_test(NAME web_audio COMMAND python3 -I -B
     ${CMAKE_SOURCE_DIR}/port/web/tests/run.py ${CMAKE_BINARY_DIR} audio)
   set_tests_properties(web_audio PROPERTIES TIMEOUT 900)

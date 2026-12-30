@@ -21,6 +21,8 @@ Tres opciones de la Shell, por defecto apagadas («original»): **Resolución 3D
   paquete se reconoce por su dirección de memoria y su valor. Por encima de ×1 el 3D usa siempre esas posiciones.
 - Las animaciones de textura que copian VRAM (`MoveImage`) copian píxeles de consola, sin detalle añadido.
 - Si WebGL2 falla o no admite texturas tan grandes, se baja la resolución o sigue el Renderer software.
+- Si el navegador pierde el contexto WebGL con el Juego en marcha (reinicio del driver, suspensión), sigue la imagen del
+  software en 4:3; las opciones de video vuelven al recargar la página.
 - «Polígonos sin temblor» las usa también a ×1 y aplica corrección de perspectiva a las texturas.
 
 ## Pruebas
@@ -29,4 +31,5 @@ Tres opciones de la Shell, por defecto apagadas («original»): **Resolución 3D
 - `web_renderer`: compara la VRAM de los dos Renderers cada 10 cuadros en dos Escenas. Con `DW1_RENDERER=1`, la suite
   `starts` lo hace en las 13.
 - `web_video`: título (2D) idéntico a ×3; un mapa con personajes 3D gana detalle solo en ellos y conserva el digest.
+- `web_context`: con el contexto WebGL perdido, la imagen sigue avanzando y es la correcta.
 - `gte`: posiciones precisas de un vértice en movimiento con la cámara quieta.

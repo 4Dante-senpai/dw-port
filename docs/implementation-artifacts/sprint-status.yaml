@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 10-11-2026 12:35
-last_updated: 12-30-2026 15:46
+last_updated: 12-30-2026 16:52
 project: dw-port
 project_key: NOKEY
 tracking_system: file-system
@@ -403,7 +403,7 @@ action_items:
     action: "Recover the picture, or warn and offer to continue, when the browser
       loses the WebGL context, with a test that forces it"
     owner: "dev"
-    status: open
+    status: done
     ref: "docs/implementation-artifacts/epic-5-retro-2026-12-30.md"
   - id: "epic-5-retro-item-29-measure-firefox-and-a-modest-computer-wh"
     epic: 5
