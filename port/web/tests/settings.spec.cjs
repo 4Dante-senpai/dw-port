@@ -5,7 +5,7 @@ const {errors, store} = require('./storage.cjs');
 const {padRead, input, running, expectLatched, fakePad, setPad} = require('./input_helpers.cjs');
 const CROSS = 1 << 14, CIRCLE = 1 << 13, SQUARE = 1 << 15;
 // docs/port/controls.md, as the current PortSettings.
-const DEFAULTS = {schema_version: 10, volume: 1, scale: 1, speed: 1, autosave: 60, video: {resolution: 1, smooth: false, wide: false}, partner_panel: false, game: {short_fades: false}, stick_dpad: false, controls: {
+const DEFAULTS = {schema_version: 11, volume: 1, scale: 1, speed: 1, autosave: 60, video: {resolution: 1, smooth: false, wide: false}, partner_panel: false, game: {short_fades: false}, rewind: false, stick_dpad: false, controls: {
   keyboard: {select: ['Backspace'], start: ['Enter'], up: ['ArrowUp', 'KeyW'], right: ['ArrowRight', 'KeyD'],
     down: ['ArrowDown', 'KeyS'], left: ['ArrowLeft', 'KeyA'], l2: ['Digit1'], r2: ['Digit3'], l1: ['KeyQ'],
     r1: ['KeyE'], triangle: ['KeyI'], circle: ['KeyL'], cross: ['KeyK'], square: ['KeyJ'], fast: ['KeyF']},
@@ -238,11 +238,11 @@ test('the stick option persists and drives the D-pad', async ({page}) => {
   expect(failures).toEqual([]);
 });
 test('a schema_version 8 record only gains what came later, turned off', async ({page}) => {
-  const {partner_panel, game, ...v8} = structuredClone(DEFAULTS);
+  const {partner_panel, game, rewind, ...v8} = structuredClone(DEFAULTS);
   Object.assign(v8, {schema_version: 8, volume: 0.4, video: {resolution: 3, smooth: true, wide: true}});
   await seed(page, v8);
   await options(page);
-  expect(await record(page)).toEqual({...v8, schema_version: 10, partner_panel: false, game: {short_fades: false}});
+  expect(await record(page)).toEqual({...v8, schema_version: 11, partner_panel: false, game: {short_fades: false}, rewind: false});
 });
 test('a schema_version 1 record migrates without losing data', async ({page}, info) => {
   test.setTimeout(120000);
@@ -254,7 +254,7 @@ test('a schema_version 1 record migrates without losing data', async ({page}, in
   await expect(cell(page, 'cross', 'keys')).toHaveText('KeyZ');
   await expect(page.locator('#stick-dpad')).toBeChecked();
   const migrated = await record(page);
-  expect(migrated).toEqual({schema_version: 10, volume: 1, scale: 1, speed: 1, autosave: 60, video: {resolution: 1, smooth: false, wide: false}, partner_panel: false, game: {short_fades: false}, stick_dpad: true, unknown_future_field: {kept: [1, 2, 3]},
+  expect(migrated).toEqual({schema_version: 11, volume: 1, scale: 1, speed: 1, autosave: 60, video: {resolution: 1, smooth: false, wide: false}, partner_panel: false, game: {short_fades: false}, rewind: false, stick_dpad: true, unknown_future_field: {kept: [1, 2, 3]},
     controls: {keyboard: {...Object.fromEntries(Object.keys(DEFAULTS.controls.keyboard).map(b => [b, []])),
       cross: ['KeyZ'], circle: ['KeyX'], start: ['Enter'], fast: ['KeyF']}, gamepad: DEFAULTS.controls.gamepad}});
   await running(page);
@@ -453,7 +453,7 @@ test('fast forward does not take a key that the player already uses', async ({pa
   await options(page);
   await expect(cell(page, 'fast', 'keys')).toHaveText('—');
   const migrated = await record(page);
-  expect(migrated).toEqual({...v4, schema_version: 10, speed: 1, autosave: 60, video: {resolution: 1, smooth: false, wide: false}, partner_panel: false, game: {short_fades: false}, controls: {
+  expect(migrated).toEqual({...v4, schema_version: 11, speed: 1, autosave: 60, video: {resolution: 1, smooth: false, wide: false}, partner_panel: false, game: {short_fades: false}, rewind: false, controls: {
     keyboard: {...v4.controls.keyboard, fast: []}, gamepad: {...v4.controls.gamepad, fast: [11]}}});
   expect(failures).toEqual([]);
 });
