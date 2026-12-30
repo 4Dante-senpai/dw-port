@@ -699,6 +699,10 @@ void port_scene_finish(void)
     trace = NULL;
 }
 #else
+/* -finstrument-functions asks for the caller on every game call and nothing reads it. Emscripten's own version takes
+ * it from a JavaScript stack trace: 77 % of the game thread in some battles (triage row 48). */
+void *emscripten_return_address(int level);
+void *emscripten_return_address(int level) { (void)level; return NULL; }
 extern void runMainMenu(void);
 extern int32_t MOV_playMovie(int32_t movie_id);
 void __cyg_profile_func_enter(void *function, void *caller)

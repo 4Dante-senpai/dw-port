@@ -897,6 +897,8 @@ if(EMSCRIPTEN)
       ${CMAKE_BINARY_DIR}/audio_worklet.js ${CMAKE_BINARY_DIR}/us.tsv)
   add_custom_target(web_sw ALL DEPENDS ${CMAKE_BINARY_DIR}/sw.js)
   add_test(NAME web_size_check COMMAND ${CMAKE_SOURCE_DIR}/tools/port/ci/size_check ${CMAKE_BINARY_DIR})
+  # Emscripten's version walks a JavaScript stack trace on every instrumented game call (port/psyq/scene.c).
+  add_test(NAME web_return_address COMMAND sh -c "! grep -n emscripten_return_address ${CMAKE_BINARY_DIR}/dw1.js")
   add_test(NAME web_size_check_synthetic COMMAND node
     ${CMAKE_SOURCE_DIR}/tools/port/ci/test_size_check.cjs)
   add_test(NAME web_long COMMAND python3 -I -B
