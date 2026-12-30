@@ -139,6 +139,74 @@ development_status:
   8-4-registro-de-funciones-no-verificadas-y-make-compare: done
   8-5-entorno-de-testing-en-el-homelab: done
   epic-8-retrospective: optional
+  # v2, optional improvements (docs/planning-artifacts/epics-v2.md): after the v1 closes
+  epic-10: backlog
+  10-1-panel-del-digimon: backlog
+  10-2-ranuras-de-guardado-con-captura: backlog
+  10-3-fundidos-más-cortos: backlog
+  10-4-rebobinar: backlog
+  10-5-controles-táctiles: backlog
+  10-6-instalar-como-aplicación: backlog
+  epic-10-retrospective: optional
+
+  epic-11: backlog
+  11-1-inventario-de-textos-y-formato-de-la-traducción: backlog
+  11-2-letras-del-español: backlog
+  11-3-cambio-de-idioma-en-caliente: backlog
+  11-4-diálogos-en-español-primera-parte: backlog
+  11-5-diálogos-en-español-segunda-parte: backlog
+  11-6-menús-objetos-y-combate-en-español: backlog
+  11-7-carteles-y-textos-dibujados: backlog
+  11-8-letra-en-alta-resolución: backlog
+  11-9-revisión-completa-en-pantalla: backlog
+  epic-11-retrospective: optional
+
+  epic-12: backlog
+  12-1-guía-de-evoluciones: backlog
+  12-2-mapa-y-reclutas: backlog
+  12-3-logros: backlog
+  epic-12-retrospective: optional
+
+  epic-13: backlog
+  13-1-segundo-mando: backlog
+  13-2-vs-completo-en-la-misma-computadora: backlog
+  13-3-estudio-de-sincronización: backlog
+  13-4-invitación-y-conexión: backlog
+  13-5-combate-online: backlog
+  13-6-cortes-abandono-y-revancha: backlog
+  epic-13-retrospective: optional
+
+  epic-14: backlog
+  14-1-combates-parejos: backlog
+  14-2-equipos-de-tres: backlog
+  14-3-elección-por-turnos: backlog
+  14-4-estudio-de-control-directo: backlog
+  epic-14-retrospective: optional
+
+  epic-15: backlog
+  15-1-filtro-de-tv-antigua: backlog
+  15-2-música-propia: backlog
+  15-3-paquete-de-texturas: backlog
+  15-4-fondos-de-mapa-en-alta-resolución: backlog
+  15-5-generar-el-paquete-en-casa: backlog
+  15-6-estudio-de-más-cuadros-por-segundo: backlog
+  15-7-movimiento-más-fluido: backlog
+  epic-15-retrospective: optional
+
+  epic-16: backlog
+  16-1-correcciones-opcionales: backlog
+  16-2-modo-aleatorio-de-objetos-y-reclutas: backlog
+  16-3-modo-aleatorio-de-enemigos: backlog
+  16-4-dificultad: backlog
+  16-5-partida-nueva: backlog
+  epic-16-retrospective: optional
+
+  epic-17: backlog
+  17-1-guardar-una-repetición: backlog
+  17-2-ver-una-repetición: backlog
+  17-3-sincronizar-memory-cards: backlog
+  17-4-conflictos-y-copias-anteriores: backlog
+  epic-17-retrospective: optional
 action_items:
   - id: "epic-2-retro-item-1-fix-gssortot-over-the-ot-without-termina"
     epic: 2

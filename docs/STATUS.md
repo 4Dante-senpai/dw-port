@@ -63,6 +63,8 @@
   se adapta al celular. Teclas que siguen tras soltarlas: abierto, la sesión ahora las cuenta (triage 46).
 - Una Memory card dañada ya no cuelga la carga (triage 43). Falta desplegarlo: el deploy espera al 255 para no cargar el
   runner durante las pruebas de reloj.
+- v2 opcional aprobada por el dueño el 2026-12-30: 8 épicas (10 a 17) y 44 historias en
+  `docs/planning-artifacts/epics-v2.md`. Empieza al cerrar la v1; todo viene apagado por defecto.
 - Pruebas por capas: `tools/port/quick.sh` para lo que toca un cambio; los pipelines largos con disco corren
   solo programados o con `DW1_FULL=1`, y `DW1_FOCUS` corre tests puntuales (`docs/port/testing-env.md`).
 - Partida del dueño: `memory_cards/nunemon.mcd` (privada, fuera de Git).

@@ -431,6 +431,9 @@ web, con y sin ventana.
 - No hay cuentas, nube ni sincronización de saves.
 - No se rebalancea ni cambia la lógica del juego.
 
+Estos no objetivos valen para la v1. El dueño aprobó el 2026-12-30 una v2 opcional con multijugador, traducción y
+cambios en las reglas: `docs/planning-artifacts/epics-v2.md`.
+
 ## 8. Alcance de la v1
 
 ### 8.1 Dentro
