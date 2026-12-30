@@ -391,3 +391,6 @@ bloques nuevos están bajo DW1_PORT. `resume69-matching.log` confirma
 | `src/vs/vs_main.c` | `VS_startFighterMove` | Al terminar la carga de un ataque definitivo, `tech` se usaba sin valor (triage 49) | `playtest_shadow_off_map_1` (ASan) |
 | `src/main/partner_impl.c` | `handlePraiseScold` | Al retar tras un rechazo, `happinessDelta` quedaba sin valor; toma el que encuentra la PS1 en `$s1`: el índice del compañero en `WORLD_OBJECTS` (triage 50) | `native-asan` con `-ftrivial-auto-var-init=pattern` |
 | `src/vs/vs_intro.c` | `VS__runIntro` | `prev` no tenía valor en el primer cuadro; parte de 0 (triage 50) | `scene_starts` (`vs`) |
+| `src/main/fade.c` | `PORT_SHORT_FADE` | Condición de la opción «Fundidos cortos», apagada por defecto (historia 10.3) | `scene_short_fades`, `scene_starts` (`kar_short`) |
+| `src/main/fade.c` | `renderFadeIn` | Con la opción, el contador avanza de a dos (historia 10.3) | `scene_short_fades`, `scene_starts` (`kar_short`) |
+| `src/main/fade.c` | `renderFadeOut` | Con la opción, el contador y el oscurecimiento avanzan de a dos (historia 10.3) | `scene_short_fades`, `scene_starts` (`kar_short`) |

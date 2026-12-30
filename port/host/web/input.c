@@ -12,6 +12,7 @@
 #include "state.h"
 #include "../../psyq/clock.h"
 #include "../../psyq/crt.h"
+#include "../../psyq/options.h"
 #include "../../psyq/playtest.h"
 
 extern void port_pad_latch(uint16_t wire);
@@ -20,11 +21,11 @@ extern uint32_t port_pad_value(void);
 
 /* u32 words shared with the Shell (inputControls in port/web/dev/index.html uses these indices):
  * mask and sample number (main thread: mask first, then the number), then the number, VBlank and
- * PadRead value of the last latch (game thread). */
-enum { MASK, SEQ, LATCHED_SEQ, LATCHED_VBLANK, PAD_VALUE, WORDS };
+ * PadRead value of the last latch (game thread), and the game options (main thread). */
+enum { MASK, SEQ, LATCHED_SEQ, LATCHED_VBLANK, PAD_VALUE, OPTIONS, WORDS };
 static _Atomic uint32_t block[WORDS];
 EMSCRIPTEN_KEEPALIVE void *web_input_address(void) { return block; }
-typedef struct { uint32_t vblank; uint16_t mask; } ReplayEvent;
+typedef struct { uint32_t vblank; uint16_t mask; int64_t options; /* -1: unchanged */ } ReplayEvent;
 static ReplayEvent *events;
 static size_t event_count, next_event;
 static int replay, replay_absolute;
@@ -35,10 +36,13 @@ static int read_events(const char *path)
 {
     FILE *file = fopen(path, "r");
     if (!file) return -1;
-    char line[128], k[64], mask[64], extra, *end;
+    char line[128], k[64], mask[64], options[64], extra, *end;
     int failed = 0;
     while (fgets(line, sizeof(line), file)) {
-        if (sscanf(line, "%63s %63s %c", k, mask, &extra) != 2) { failed = 1; break; }
+        int fields = sscanf(line, "%63s %63s %63s %c", k, mask, options, &extra);
+        if (fields != 2 && fields != 3) { failed = 1; break; }
+        int64_t changed = fields == 3 ? strtoll(options, &end, 16) : -1;
+        if (fields == 3 && (*end || changed < 0 || changed > PORT_OPTIONS_ALL)) { failed = 1; break; }
         errno = 0;
         unsigned long vblank = strtoul(k, &end, 10);
         if (errno || k[0] < '0' || k[0] > '9' || *end || vblank > UINT32_MAX ||
@@ -49,7 +53,7 @@ static int read_events(const char *path)
         ReplayEvent *next = realloc(events, (event_count + 1) * sizeof(*events));
         if (!next) { failed = 1; break; }
         events = next;
-        events[event_count++] = (ReplayEvent){vblank, value};
+        events[event_count++] = (ReplayEvent){vblank, value, changed};
     }
     failed |= ferror(file) != 0;
     failed |= fclose(file) != 0;
@@ -73,8 +77,10 @@ void plat_input_vblank(void)
     if (!(replay && replay_absolute) && !port_playtest_started()) return;
     if (replay || web_state_replaying()) {
         uint32_t now = replay_absolute ? clock_vblanks() : port_playtest_vblank();
-        while (next_event < event_count && events[next_event].vblank <= now)
+        while (next_event < event_count && events[next_event].vblank <= now) {
+            if (events[next_event].options >= 0) port_options = (uint32_t)events[next_event].options;
             replay_mask = events[next_event++].mask;
+        }
         if (replay_absolute) port_pad_latch(replay_mask); /* scenes compared with the reference emulator */
         else port_pad_latch_always(replay_mask);
         web_state_vblank();
@@ -84,6 +90,7 @@ void plat_input_vblank(void)
     if (port_capture_active()) return;
     web_pace_vblank();
     uint32_t seq = atomic_load(&block[SEQ]);
+    port_options = atomic_load(&block[OPTIONS]) & PORT_OPTIONS_ALL;
     port_pad_latch_always((uint16_t)atomic_load(&block[MASK]));
     web_state_vblank();
     atomic_store(&block[PAD_VALUE], port_pad_value());

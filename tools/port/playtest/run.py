@@ -174,7 +174,7 @@ def execute(binary, pack, inputs, work, vblanks, card=None, hang_seconds=60, fro
         replay.unlink(missing_ok=True)
     else:
         inputs = Path(inputs).resolve()
-        bot.read_inputs(inputs)  # fail before starting the game
+        bot.read_inputs(inputs, options=True)  # fail before starting the game
         shutil.copyfile(inputs, replay)
     cmd = [str(Path(binary).resolve()), '--headless', '--pack', str(Path(pack).resolve()), '--inputs', str(replay),
            '--inputs-from', 'frame0', '--vblanks', str(vblanks), '--digest', str(work / 'digest.txt'),
@@ -496,15 +496,19 @@ def main(argv=None):
                 result['build'] = builds[0]
                 raise PrefixFailure(result)
         try:
+            # An exact replay goes as it is: a player's recording may carry game options, which the bot does not know.
+            exact = verbatim and Path(prefix).suffix != '.toml'
             events, end = bot.resolve_prefix(prefix, binaries[0], pack, work / 'prefix', pristine,
-                                             launch=launch_prefix) if prefix else ([], 0)
+                                             launch=launch_prefix) if prefix and not exact else ([], 0)
         except PrefixFailure as error:
             return dict(seed=seed, runs=[error.result], digests_match=True)
         limit = max(a.vblanks, end + 600) if a.smoke else end + a.vblanks if a.soak and not verbatim else a.vblanks
         # --inputs replays the exact session. Otherwise the first build plays with the bot and records;
         # the others replay that recording.
         generated = work / 'generated.txt'
-        if verbatim:
+        if exact:
+            shutil.copyfile(prefix, generated)
+        elif verbatim:
             bot.write_inputs(generated, events)
         results = []
         for n, binary in enumerate(binaries):

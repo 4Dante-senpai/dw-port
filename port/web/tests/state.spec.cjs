@@ -61,6 +61,21 @@ for (const [name, save] of [['trn', 3600], ['std', 5000]]) {
 
 // As a player does it: no recording to follow after the load, only the inputs in the state. The native replay of the
 // whole recording is the uninterrupted game.
+// The digest of the native build playing a recording made here.
+function nativeDigest(bytes, inputs, end) {
+  const work = fs.mkdtempSync(path.join(process.env.DW1_WEB_BUILD, 'state-native-'));
+  fs.writeFileSync(path.join(work, '1.mcd'), bytes);
+  fs.writeFileSync(path.join(work, 'inputs.txt'), inputs);
+  const root = path.resolve(__dirname, '../../..');
+  const native = spawnSync(path.join(root, 'build/port/native-headless-release/dw1'), ['--headless', '--pack', path.join(process.env.DW1_WEB_BUILD, 'us.pack'),
+    '--card1', '1.mcd', '--card2', '2.mcd', '--inputs', 'inputs.txt', '--inputs-from', 'frame0', '--vblanks', String(end),
+    '--digest', 'digest.txt', '--digest-every', '60'], {cwd: work, encoding: 'utf8', timeout: 900000});
+  expect(native.status, native.stderr).toBe(0);
+  const lines = fs.readFileSync(path.join(work, 'digest.txt'), 'utf8').trim().split('\n');
+  fs.rmSync(work, {recursive: true});
+  return lines.at(-1).split(' ').at(-1);
+}
+
 test('a battle saved from a live game, loaded twice, matches native', async ({page}) => {
   test.setTimeout(1800000);
   const failures = errors(page), end = 6600;
@@ -82,6 +97,9 @@ test('a battle saved from a live game, loaded twice, matches native', async ({pa
   // At x2 from here on: the speed belongs to the Shell, so saving and loading must give the same game.
   await page.locator('#speed').click();
   await expect(page.locator('#speed')).toHaveText('Velocidad ×2');
+  // A game option turned on in the middle of a game is part of its recording, and so of the replay after the load.
+  await page.locator('#short_fades').check();
+  await expect.poll(() => page.evaluate(() => Module.recordedInputs)).toMatch(/^\d+ [0-9a-f]{4} 1$/m);
   // Saving in the same battle needs a copy of this game, not of the one the page was playing before the load.
   await open(page);
   await replace(page, 'manual');
@@ -96,18 +114,9 @@ test('a battle saved from a live game, loaded twice, matches native', async ({pa
   await caughtUp();
   await finish(page);
   const result = await page.evaluate(() => Module.playtestSnapshot);
-  const work = fs.mkdtempSync(path.join(process.env.DW1_WEB_BUILD, 'state-native-'));
-  fs.writeFileSync(path.join(work, '1.mcd'), bytes);
-  fs.writeFileSync(path.join(work, 'inputs.txt'), result.inputs);
-  const root = path.resolve(__dirname, '../../..');
-  const native = spawnSync(path.join(root, 'build/port/native-headless-release/dw1'), ['--headless', '--pack', path.join(process.env.DW1_WEB_BUILD, 'us.pack'),
-    '--card1', '1.mcd', '--card2', '2.mcd', '--inputs', 'inputs.txt', '--inputs-from', 'frame0', '--vblanks', String(end),
-    '--digest', 'digest.txt', '--digest-every', '60'], {cwd: work, encoding: 'utf8', timeout: 900000});
-  expect(native.status, native.stderr).toBe(0);
-  const lines = fs.readFileSync(path.join(work, 'digest.txt'), 'utf8').trim().split('\n');
-  fs.rmSync(work, {recursive: true});
+  expect(result.inputs.match(/ 1$/gm)).toHaveLength(1);
+  expect(result.digest).toBe(nativeDigest(bytes, result.inputs, end));
   expect(result.vblank).toBe(end);
-  expect(result.digest).toBe(lines.at(-1).split(' ').at(-1));
   expect(failures).toEqual([]);
 });
 
@@ -349,5 +358,34 @@ for (const [name, save] of [['trn', 2600], ['std', 5000]]) test(`${name}: a slot
   const shown = await page.evaluate(() => Module.frames.shown);
   await expect.poll(() => page.evaluate(() => Module.frames.shown), {timeout: 60000}).toBeGreaterThan(shown + 10);
   expect(await page.evaluate(() => new Uint32Array(HEAPU8.buffer, Module._web_frame_address(), 5)[4])).toBe(2);
+  expect(failures).toEqual([]);
+});
+
+// Story 10.3 (NFR-12): the option was on when the copy was taken and is off in the Shell that loads it, so the
+// recovered part has short fades and the rest long ones. Native plays the recording the same way.
+test('a state brings back the game options it was played with', async ({page}) => {
+  test.setTimeout(900000);
+  const failures = errors(page), end = 3900, bytes = fs.readFileSync(path.join(directory, 'kar_short.mcd'));
+  await seed(page, 'us.pack', fs.readFileSync(`${process.env.DW1_WEB_BUILD}/us.pack.sha256`, 'utf8').trim());
+  await shell(page);
+  await card(page, 0, bytes);
+  await page.goto('/?cards=1&pack=1&frames=0&replay=playtest_start_kar_short&vblanks=10000&record-inputs=1&capture-mark=runMainMenu&capture-vblank=1000000&states=1');
+  await until(page, 2500);
+  expect(await page.evaluate(() => Module.states.store('auto'))).toBe(true);
+  await until(page, 3000); // the zone changes from 2958
+  await page.evaluate(() => Module.states.leave());
+  await page.goto('/');
+  await expect(page.locator('#short_fades')).not.toBeChecked();
+  const saved = await page.evaluate(() => readState('auto'));
+  expect(saved.copy.vblank).toBeGreaterThan(2352);
+  expect(saved.copy.vblank).toBeLessThan(2958);
+  expect(saved.until).toBeGreaterThanOrEqual(3000);
+  expect(saved.inputs).not.toMatch(/ 1$/m); // only the copy knows
+  await page.goto(`/?cards=1&pack=1&frames=0&vblanks=${end}&record-inputs=1&digest=1&digest-every=60&states=1&continue=auto`);
+  await finish(page);
+  const result = await page.evaluate(() => Module.playtestSnapshot);
+  expect(result.inputs.match(/^\d+ [0-9a-f]{4} [0-9a-f]+$/gm).map(line => line.split(' ')[2])).toEqual(['1', '0']);
+  expect(result.digest).toBe(nativeDigest(bytes, result.inputs, end));
+  expect(result.digest).not.toBe(nativeDigest(bytes, result.inputs.replace(/ [01]$/gm, ''), end));
   expect(failures).toEqual([]);
 });

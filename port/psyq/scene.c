@@ -12,11 +12,14 @@
 #include "playtest.h"
 #include "state.h"
 #include "savestate.h"
+#include "options.h"
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
 #endif
 static FILE *resolved_output;
+uint32_t port_options;
 static unsigned resolved_mask;
+static uint32_t resolved_options;
 static int recording;
 #ifndef __EMSCRIPTEN__
 static FILE *audio_open(const char *path, const char *mode);
@@ -25,7 +28,7 @@ static void record_prepare(const PortCapture *config)
 {
     const char *path = config->record_inputs ? config->record_inputs : config->resolved_inputs;
     recording = config->record_inputs != NULL;
-    resolved_mask = 0;
+    resolved_mask = 0; resolved_options = 0;
     if (path) {
 #ifndef __EMSCRIPTEN__
         resolved_output = recording ? fopen(path, "w") : audio_open(path, "w");
@@ -43,14 +46,18 @@ static void record_finish(void)
 void port_scene_resolved_input(uint16_t mask)
 {
     if (recording && !port_playtest_started()) return;
-    if (resolved_output && mask != resolved_mask) {
-        if (fprintf(resolved_output, "%u %04x\n", recording ? port_playtest_vblank() : clock_vblanks(), mask) < 0 || fflush(resolved_output)) {
+    if (resolved_output && (mask != resolved_mask || port_options != resolved_options)) {
+        /* The game options go in a third column, only when they change. */
+        char options[16] = "";
+        if (port_options != resolved_options) snprintf(options, sizeof(options), " %x", (unsigned)port_options);
+        resolved_options = port_options;
+        if (fprintf(resolved_output, "%u %04x%s\n", recording ? port_playtest_vblank() : clock_vblanks(), mask, options) < 0 || fflush(resolved_output)) {
             perror("scene: resolved inputs"); exit(1);
         }
 #ifdef __EMSCRIPTEN__
         if (recording) MAIN_THREAD_EM_ASM({
-            Module.recordedInputs = (Module.recordedInputs || "") + $0 + ' ' + $1.toString(16).padStart(4, '0') + '\n';
-        }, port_playtest_vblank(), mask);
+            Module.recordedInputs = (Module.recordedInputs || "") + $0 + ' ' + $1.toString(16).padStart(4, '0') + UTF8ToString($2) + '\n';
+        }, port_playtest_vblank(), mask, options);
 #endif
         resolved_mask = mask;
     }
@@ -96,6 +103,7 @@ static void timing_point(const char *event, const char *label)
     if (fputs("}}\n", timing) < 0 || fflush(timing)) { perror("scene: timing trace"); exit(1); }
 }
 static unsigned buttons, held, rand_index;
+static int64_t event_options; /* -1: unchanged */
 static int have_previous;
 typedef struct { char name[128]; char type[8]; unsigned count, width; void *address; } Variable;
 static Variable *variables;
@@ -343,14 +351,19 @@ static unsigned checkpoint_number(const char *text, int base)
 static void input_fail(const char *message) { fprintf(stderr, "scene: %s\n", message); exit(2); }
 static void read_event(void)
 {
-    char line[256], frame[64], mask[64], extra, *end;
+    char line[256], frame[64], mask[64], options[64], extra, *end;
     pending = 0;
     if (!input || !fgets(line, sizeof(line), input)) {
         if (input && ferror(input)) fail("cannot read inputs");
         return;
     }
-    if (sscanf(line, "%63s %63s %c", frame, mask, &extra) != 2)
-        input_fail("invalid inputs (expected increasing VBlank and hex mask)");
+    int fields = sscanf(line, "%63s %63s %63s %c", frame, mask, options, &extra);
+    if (fields != 2 && fields != 3) input_fail("invalid inputs (expected increasing VBlank and hex mask)");
+    event_options = -1;
+    if (fields == 3) {
+        event_options = strtoll(options, &end, 16);
+        if (*end || event_options < 0 || event_options > PORT_OPTIONS_ALL) input_fail("unknown game options in the inputs");
+    }
     errno = 0;
     unsigned long value = strtoul(frame, &end, 10);
     if (errno || frame[0] < '0' || frame[0] > '9' || *end || value > UINT32_MAX)
@@ -426,7 +439,11 @@ static void latch(void)
     int from_mark = config->inputs_from && !strcmp(config->inputs_from, "mark");
     if (!(from_mark ? have_mark : have_origin)) return;
     uint32_t k = clock_vblanks() - (from_mark ? mark : origin);
-    while (pending && event_k <= k) { held = buttons; read_event(); }
+    while (pending && event_k <= k) {
+        held = buttons;
+        if (event_options >= 0) port_options = (uint32_t)event_options;
+        read_event();
+    }
     /* From a mark, the scenes compared with the reference emulator; from frame 0, recordings of play. */
     if (from_mark) port_pad_latch((uint16_t)held);
     else port_pad_latch_always((uint16_t)held);
@@ -624,6 +641,7 @@ void port_scene_state(PortStateVisit visit)
 {
     visit(&have_origin, sizeof(have_origin)); visit(&origin, sizeof(origin));
     visit(&origin_cycle, sizeof(origin_cycle)); visit(&resolved_mask, sizeof(resolved_mask));
+    visit(&resolved_options, sizeof(resolved_options)); visit(&port_options, sizeof(port_options));
 }
 void port_scene_start(void)
 {
@@ -723,7 +741,11 @@ void port_scene_audio_output_init(void) {}
 void port_scene_prepare(const PortCapture *config) { record_prepare(config); }
 void port_scene_origin(void) {}
 void port_scene_start(void) {}
-void port_scene_state(PortStateVisit visit) { visit(&resolved_mask, sizeof(resolved_mask)); }
+void port_scene_state(PortStateVisit visit)
+{
+    visit(&resolved_mask, sizeof(resolved_mask));
+    visit(&resolved_options, sizeof(resolved_options)); visit(&port_options, sizeof(port_options));
+}
 void port_scene_tick(void) {}
 void port_scene_finish(void) { record_finish(); }
 int port_scene_complete(void) { return 0; }
