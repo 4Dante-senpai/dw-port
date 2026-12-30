@@ -146,6 +146,30 @@ videos y el modo VS muestra «Sin compañero por ahora»: hay compañero desde q
 el overlay de videos, que precede siempre al título. Lo prueba `web_partner` (clase B): valores de una partida editada, título, VS y final del
 Juego, con el digest nativo.
 
+## Pantalla táctil (historia 10.5)
+
+En un teléfono o tableta la cruceta y los botones aparecen al empezar; en una computadora con pantalla táctil, al primer toque y hasta que se use el teclado. Van
+debajo de la pantalla en vertical y a los costados en horizontal, nunca encima: el tamaño se limita para dejarles lugar
+desde 360 px de ancho, y si un múltiplo entero desperdicia más de un cuarto del lugar la imagen se suaviza. Las esquinas de la cruceta son diagonales.
+
+- Cada dedo mantiene lo que tiene debajo: deslizarlo cambia de botón y sacarlo suelta. También suelta todo una llamada, una
+  notificación que tome el foco o pasar a otra aplicación.
+- Se suma al teclado y al gamepad, y queda en la grabación igual que ellos.
+- **Es experimental:** no se midió en un teléfono real. La página lo avisa y muestra bajo los botones el porcentaje de cuadros a
+  tiempo desde que empezó el juego; NFR-2 pide 99 % en 10 minutos.
+- `web_input` prueba los 14 botones, varios a la vez, el deslizamiento, la interrupción y que nada tape la pantalla en seis
+  tamaños, en vertical, horizontal y pantalla completa.
+
+### Prueba en un teléfono (pendiente, del dueño)
+
+1. Abrir la versión con HTTPS en Chrome de Android, con la batería por encima del 30 % y sin ahorro de energía.
+2. La primera vez hace falta el Pack: en la página privada se carga solo; en otra, elegir el `.bin` del disco copiado al teléfono.
+   Después, tocar «Jugar» y jugar 10 minutos: mapa, un cambio de zona y un combate.
+3. Mantener una dirección y tocar X a la vez; girar el teléfono; recibir una llamada o abrir otra aplicación con un botón
+   apretado y volver: el personaje no tiene que seguir caminando solo.
+4. Salir de pantalla completa y anotar el modelo del teléfono y la línea «Cuadros a tiempo: … % en … min». Con 99 % o más se quita el aviso de
+   experimental; con menos, queda.
+
 ## Save states (historia 9.4)
 
 - «Partidas guardadas» tiene seis ranuras con captura, fecha, tiempo de juego y un nombre editable (historia 10.2). Se guarda
