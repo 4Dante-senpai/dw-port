@@ -167,3 +167,27 @@ test('a live game autosaves without hiccups and the Shell offers to continue it'
   await expect(page.locator('#continue')).toBeHidden();
   expect(failures).toEqual([]);
 });
+// The owner's crash of 2026-12-30: the copy says the WebGL2 Renderer is on, and a page that has just opened has no context.
+for (const now of [2, 1]) test(`«Continuar» a game saved at 2x goes on at ${now}x`, async ({page}, info) => {
+  test.setTimeout(400000);
+  const failures = errors(page), name = 'trn';
+  await seed(page, 'us.pack', fs.readFileSync(`${process.env.DW1_WEB_BUILD}/us.pack.sha256`, 'utf8').trim());
+  await shell(page);
+  await card(page, 0, fs.readFileSync(path.join(directory, name + '.mcd')));
+  await page.goto(`/?cards=1&pack=1&frames=0&replay=playtest_start_${name}&vblanks=9000&record-inputs=1&capture-mark=runMainMenu&capture-vblank=1000000&states=1`);
+  await until(page, 2400);
+  await page.evaluate(() => Module._web_renderer_set(2, 0, 0));
+  const copies = await page.evaluate(() => Module.states.copies());
+  await expect.poll(() => page.evaluate(() => Module.states.copies()), {timeout: 120000}).toBeGreaterThan(copies + 1);
+  expect(await page.evaluate(() => Module.states.store('auto'))).toBe(true);
+  await page.goto('/');
+  await page.locator('#options').evaluate(details => { details.open = true; });
+  await page.locator('#resolution').selectOption(String(now));
+  await page.locator('#continue').click();
+  await expect.poll(() => page.evaluate(() => window.Module?.continued ?? 0), {timeout: 60000}).toBeGreaterThan(2000);
+  await expect.poll(() => page.evaluate(() => Module.states.replaying()), {timeout: 120000}).toBe(false);
+  const shown = await page.evaluate(() => Module.frames.shown);
+  await expect.poll(() => page.evaluate(() => Module.frames.shown), {timeout: 60000}).toBeGreaterThan(shown + 10);
+  expect(await page.evaluate(() => new Uint32Array(HEAPU8.buffer, Module._web_frame_address(), 5)[1])).toBe(320 * now);
+  expect(failures).toEqual([]);
+});

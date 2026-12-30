@@ -12,6 +12,7 @@
 #include "../plat.h"
 #include "../../backend/gpu.h"
 #include "../../backend/gpu_gl/gpu_gl.h"
+#include "../../backend/gpu_shadow.h"
 #include "../../psyq/port.h"
 #include "pace.h"
 extern int plat_pattern, plat_validation, plat_renderer_check;
@@ -92,8 +93,12 @@ static int context_lost(void)
 static int asked_scale, asked_smooth, asked_wide; /* the last request; what is in use can be less (gpu_gl_enable) */
 void web_renderer_reload(void)
 {
+    /* A loaded state brings the shadow of the page that saved it. «Continuar» loads before the first frame makes the
+     * context: nothing to draw on yet, so that frame asks again. */
+    if (!context || lost) gpu_set_shadow(NULL);
+    if (!context) { asked_scale = asked_smooth = asked_wide = 0; return; }
     asked_scale = plat_renderer_scale; asked_smooth = plat_renderer_smooth; asked_wide = plat_renderer_wide;
-    if (context && !lost) gpu_gl_enable(asked_scale, asked_smooth, asked_wide);
+    if (!lost) gpu_gl_enable(asked_scale, asked_smooth, asked_wide);
 }
 /* --renderer-check: the whole VRAM of both Renderers. Differences stay in it, so not every frame needs a look. */
 static void compare(long frame)
