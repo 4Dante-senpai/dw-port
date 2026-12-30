@@ -380,6 +380,9 @@ public:
       DW1_WEB_URL=${DW1_PUBLIC_URL:-http://$DW1_PUBLIC_SSH_HOST:8080}
       export DW1_WEB_URL DW1_WEB_EXPECTED_COMMIT="$CI_COMMIT_SHA"
       case $DW1_WEB_URL in http://*) export DW1_WEB_INSECURE_ORIGIN="$DW1_WEB_URL";; esac
+      # Behind a login every request is redirected: the suite would fail and roll back a good image.
+      code=$(curl -s -o /dev/null -m 20 -w '%{http_code}' "$DW1_WEB_URL/version.txt") || true
+      [[ $code != 30? ]] || { echo "$DW1_WEB_URL asks for a login: unset DW1_PUBLIC_URL to test the container's port" >&2; exit 1; }
       key=$(mktemp); trap 'rm -f "$key"' EXIT
       cat "$DW1_PUBLIC_SSH_KEY" > "$key"    # ssh refuses the permissions of a File variable
       remote() {
