@@ -8,6 +8,7 @@
 #include "../../psyq/clock.h"
 #include "../../psyq/crt.h"
 #include "../../psyq/savestate.h"
+#include "../../psyq/playtest.h"
 #include "input.h"
 #include "state.h"
 
@@ -102,8 +103,8 @@ void web_pace(void)
             /* Fast forward asks for more than some machines give: running late is expected there. */
             if (speed == 1 && previous_speed == 1) {
                 atomic_fetch_add(&control[RESYNCHRONIZATIONS], 1);
-                fprintf(stderr, "dw1: pacing resynchronization vblank=%u late_ns=%llu\n",
-                        vblank - anchor_vblank, (unsigned long long)(now - deadline));
+                fprintf(stderr, "dw1: pacing resynchronization vblank=%u playtest=%u late_ns=%llu\n",
+                        vblank - anchor_vblank, port_playtest_vblank(), (unsigned long long)(now - deadline));
             }
             deadline = now;
             remainder = 0;

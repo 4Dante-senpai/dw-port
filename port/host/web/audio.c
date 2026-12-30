@@ -32,7 +32,15 @@ void web_audio_ramp(int value) { ramp = value; }
 static void produce(const int16_t *pcm, unsigned frames, void *arg)
 {
     (void)arg;
-    if (web_state_replaying()) { previous_delivery = 0; return; }
+    /* A loaded battle replays in silence: the ring running dry meanwhile is not an underrun. */
+    static int silent;
+    static uint32_t underruns;
+    if (web_state_replaying()) {
+        if (!silent) underruns = atomic_load(&rate.underruns);
+        silent = 1; previous_delivery = 0;
+        return;
+    }
+    if (silent) { silent = 0; atomic_store(&rate.underruns, underruns); }
     _Atomic uint32_t *pause = web_control_address();
     double now = emscripten_get_now();
     if (previous_delivery && !atomic_load(pause) && atomic_load(pause + 4) == previous_pauses) {

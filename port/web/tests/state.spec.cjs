@@ -64,6 +64,9 @@ test('a battle saved from a live game, loaded twice, matches native', async ({pa
   await page.bringToFront();
   const caughtUp = () => expect.poll(() => page.evaluate(() => window.Module?.continued !== undefined && !Module.states.replaying()), {timeout: 300000}).toBe(true);
   await caughtUp();
+  // The frames of the fast replay are not counted as missed ones.
+  const frames = await page.evaluate(() => Module.frames);
+  expect(frames.presented - frames.shown).toBeLessThan(60);
   // At x2 from here on: the speed belongs to the Shell, so saving and loading must give the same game.
   await page.locator('#speed').click();
   await expect(page.locator('#speed')).toHaveText('Velocidad ×2');
@@ -125,6 +128,11 @@ test('a live game autosaves without hiccups and the Shell offers to continue it'
   expect(after.vblank - before.vblank).toBeGreaterThan(1000);
   expect(after.resynchronizations).toBe(before.resynchronizations);
   expect(after.underruns).toBe(before.underruns);
+  // A load replays up to the saved VBlank in silence: that is not an underrun either.
+  await page.evaluate(() => Module.states.restore('auto'));
+  await expect.poll(() => page.evaluate(() => Module.states.replaying()), {timeout: 60000}).toBe(false);
+  await page.waitForTimeout(3000);
+  expect(await page.evaluate(() => Module.audioStats().underruns)).toBe(before.underruns);
   // The same at x2, where the ring has less margin.
   await page.locator('#speed').click();
   await page.waitForTimeout(1000);

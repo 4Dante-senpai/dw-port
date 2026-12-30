@@ -631,7 +631,7 @@ function showFrames() {
   const header = new Int32Array(HEAPU8.buffer, address, 5); // sequence, size, pixels, and output pixels per console pixel
   // Tests compare frames painted and frames the game presented (long.spec.cjs).
   const frames = Module.frames = {shown: 0, presented: 0};
-  let image, last = 0;
+  let image, last = 0, replayed = 0;
   (function paint() {
     requestAnimationFrame(paint);
     const seq = Atomics.load(header, 0), width = header[1], height = header[2], detail = header[4];
@@ -640,9 +640,10 @@ function showFrames() {
     image.data.set(HEAPU8.subarray(header[3], header[3] + width * height * 4));
     // The game thread started the next frame: its own animation frame paints that one.
     if (Atomics.load(header, 0) !== seq) return;
+    // A loaded battle replays faster than the screen: those frames are not meant to be seen.
+    if (Module.states?.replaying()) replayed += (seq - last) / 2; else frames.shown++;
     last = seq;
-    frames.shown++;
-    frames.presented = seq / 2;
+    frames.presented = seq / 2 - replayed;
     if (screen.width !== width || screen.height !== height || screen.detail !== detail) {
       screen.width = width; screen.height = height; screen.detail = detail;
       layoutScreen();
