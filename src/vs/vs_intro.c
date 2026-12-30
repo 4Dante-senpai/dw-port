@@ -392,6 +392,9 @@ void VS__runIntro(stage)
 		VS_tickFrame();
 	}
 
+#ifdef DW1_PORT
+	prev = 0; /* never set for the first frame */
+#endif
 	while (ENTITY_TABLE[1]->anim.animFlag & 1) {
 		pad = PadRead(1);
 		VS_tickFrame();

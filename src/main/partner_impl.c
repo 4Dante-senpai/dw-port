@@ -1126,6 +1126,14 @@ void handlePraiseScold(state)
 		if (ITEM_SCOLD_FLAG == 1) {
 			disciplineDelta = 8;
 			ITEM_SCOLD_FLAG = 2;
+#ifdef DW1_PORT
+			/* Never set here: the PS1 finds in $s1 the index that tickObjects is at, the partner's. */
+			for (happinessDelta = 0; happinessDelta < NUM_WORLD_OBJECTS - 1; happinessDelta++) {
+				if (WORLD_OBJECTS[happinessDelta].objectId != -1 && WORLD_OBJECTS[happinessDelta].tick == partnerTick) {
+					break;
+				}
+			}
+#endif
 		} else {
 			disciplineDelta = 2;
 			happinessDelta = -10;

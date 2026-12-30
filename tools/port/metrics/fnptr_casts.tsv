@@ -99,8 +99,8 @@ callback	src/std/std_main.c	3696	58	(RenderFunction)STD_renderBracketIntro);	EMU
 callback	src/std/std_main.c	4660	28	(RenderFunction)STD_renderTimeoutText);	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
 callback	src/std/std_main.c	5495	25	(RenderFunction)STD_renderPlayerMarker);	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
 callback	src/std/std_main.c	5496	25	(RenderFunction)STD_renderPlayerMarker);	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
-callback	src/std/std_main.c	7562	26	(TickFunction)STD_tickCommandMenu, (RenderFunction)STD_renderCommandMenu);	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
-callback	src/std/std_main.c	7562	61	(RenderFunction)STD_renderCommandMenu);	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
+callback	src/std/std_main.c	7566	26	(TickFunction)STD_tickCommandMenu, (RenderFunction)STD_renderCommandMenu);	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
+callback	src/std/std_main.c	7566	61	(RenderFunction)STD_renderCommandMenu);	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
 callback	src/std/std_setup.c	694	40	(RenderFunction)STD_renderArena0);	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
 callback	src/std/std_setup.c	697	40	(RenderFunction)STD_renderArena1);	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
 callback	src/trn/trn_hud.c	203	83	(RenderFunction)TRN_renderPostTrainingStatsBox);	EMULATE_FUNCTION_POINTER_CASTS (web); cdecl (native)
@@ -630,10 +630,10 @@ non-prototype	src/main/partner.c	764	17	(&PARTNER_ENTITY.digimonEntity.entity, 0
 non-prototype	src/main/partner.c	783	17	(&PARTNER_ENTITY.digimonEntity.entity, 2);	C default argument promotions; direct ABI checked by wasm-ld
 non-prototype	src/main/partner.c	887	19	(&PARTNER_ENTITY.digimonEntity.entity,	C default argument promotions; direct ABI checked by wasm-ld
 non-prototype	src/main/partner.c	972	17	(&PARTNER_ENTITY.digimonEntity.entity,	C default argument promotions; direct ABI checked by wasm-ld
-non-prototype	src/main/partner_impl.c	1641	18	(&PARTNER_ENTITY.digimonEntity.entity, 0xb);	C default argument promotions; direct ABI checked by wasm-ld
-non-prototype	src/main/partner_impl.c	1901	13	(PARTNER_ENTITY.name, 0, 120);	C default argument promotions; direct ABI checked by wasm-ld
-non-prototype	src/main/partner_impl.c	1902	22	(PARTNER_ENTITY.name) / 2;	C default argument promotions; direct ABI checked by wasm-ld
-non-prototype	src/main/partner_impl.c	1904	13	(MAIN_D_801225A0, nameLength * GLYPH_WIDTH, 120);	C default argument promotions; direct ABI checked by wasm-ld
+non-prototype	src/main/partner_impl.c	1649	18	(&PARTNER_ENTITY.digimonEntity.entity, 0xb);	C default argument promotions; direct ABI checked by wasm-ld
+non-prototype	src/main/partner_impl.c	1909	13	(PARTNER_ENTITY.name, 0, 120);	C default argument promotions; direct ABI checked by wasm-ld
+non-prototype	src/main/partner_impl.c	1910	22	(PARTNER_ENTITY.name) / 2;	C default argument promotions; direct ABI checked by wasm-ld
+non-prototype	src/main/partner_impl.c	1912	13	(MAIN_D_801225A0, nameLength * GLYPH_WIDTH, 120);	C default argument promotions; direct ABI checked by wasm-ld
 non-prototype	src/main/partner_impl.c	460	19	(1, rotX, rotY, rotZ);	C default argument promotions; direct ABI checked by wasm-ld
 non-prototype	src/main/partner_impl.c	462	16	(ENTITY_TABLE[1], 0);	C default argument promotions; direct ABI checked by wasm-ld
 non-prototype	src/main/partner_impl.c	569	14	((int16_t)type, 1);	DW1_PORT direct ABI correction
@@ -789,9 +789,9 @@ non-prototype	src/std/std_main.c	4723	14	(0x1a2, 0);	DW1_PORT direct ABI correct
 non-prototype	src/std/std_main.c	5841	20	(0, 2, &attack.position, entity, 0x11);	C default argument promotions; direct ABI checked by wasm-ld
 non-prototype	src/std/std_main.c	6197	14	(stat, value, 0x3e7);	C default argument promotions; direct ABI checked by wasm-ld
 non-prototype	src/std/std_main.c	6207	18	(MOVE_DATA[tech].special, 1, &attack->position, entity, MOVE_DATA[tech].iframes + 0x10);	C default argument promotions; direct ABI checked by wasm-ld
-non-prototype	src/std/std_main.c	7505	13	(MOVE_NAMES[tech], 0, (i * 12) + 0xd8);	C default argument promotions; direct ABI checked by wasm-ld
-non-prototype	src/std/std_main.c	7507	13	(STD_COMMAND_NAMES[cmd - 1], 0, (i * 12) + 0xd8);	C default argument promotions; direct ABI checked by wasm-ld
-non-prototype	src/std/std_main.c	7580	14	(0x198, i);	DW1_PORT direct ABI correction
+non-prototype	src/std/std_main.c	7509	13	(MOVE_NAMES[tech], 0, (i * 12) + 0xd8);	C default argument promotions; direct ABI checked by wasm-ld
+non-prototype	src/std/std_main.c	7511	13	(STD_COMMAND_NAMES[cmd - 1], 0, (i * 12) + 0xd8);	C default argument promotions; direct ABI checked by wasm-ld
+non-prototype	src/std/std_main.c	7584	14	(0x198, i);	DW1_PORT direct ABI correction
 non-prototype	src/std/std_setup.c	286	24	(arena);	C default argument promotions; direct ABI checked by wasm-ld
 non-prototype	src/std/std_setup.c	486	14	(0xfa2, 0);	DW1_PORT direct ABI correction
 non-prototype	src/std/std_setup.c	487	14	(0xfa0, 0);	DW1_PORT direct ABI correction
@@ -1012,17 +1012,17 @@ non-prototype	src/vs/vs_intro.c	237	14	(DIGIMON_NAME(entity->type)) / 2;	C defau
 non-prototype	src/vs/vs_intro.c	263	17	(entity, 0x21);	C default argument promotions; direct ABI checked by wasm-ld
 non-prototype	src/vs/vs_intro.c	273	14	(0x1ab, id);	DW1_PORT direct ABI correction
 non-prototype	src/vs/vs_intro.c	283	15	(0x1a9, id);	DW1_PORT direct ABI correction
-non-prototype	src/vs/vs_intro.c	410	14	(0x1aa, 0);	DW1_PORT direct ABI correction
-non-prototype	src/vs/vs_intro.c	435	14	(0x1aa, 0);	DW1_PORT direct ABI correction
-non-prototype	src/vs/vs_intro.c	546	14	(DIGIMON_NAME(ENTITY_TABLE[id]->type)) / 2;	C default argument promotions; direct ABI checked by wasm-ld
-non-prototype	src/vs/vs_intro.c	553	18	(ENTITY_TABLE[id], 0x23);	C default argument promotions; direct ABI checked by wasm-ld
-non-prototype	src/vs/vs_intro.c	588	20	(DIGIMON_NAME(ENTITY_TABLE[id]->type)) / 2;	C default argument promotions; direct ABI checked by wasm-ld
-non-prototype	src/vs/vs_main.c	1824	13	(MOVE_NAMES[tech], 0, (i * 12) + 0xd8);	C default argument promotions; direct ABI checked by wasm-ld
-non-prototype	src/vs/vs_main.c	1826	13	(VS_COMMAND_NAMES[cmd - 1], 0, (i * 12) + 0xd8);	C default argument promotions; direct ABI checked by wasm-ld
+non-prototype	src/vs/vs_intro.c	413	14	(0x1aa, 0);	DW1_PORT direct ABI correction
+non-prototype	src/vs/vs_intro.c	438	14	(0x1aa, 0);	DW1_PORT direct ABI correction
+non-prototype	src/vs/vs_intro.c	549	14	(DIGIMON_NAME(ENTITY_TABLE[id]->type)) / 2;	C default argument promotions; direct ABI checked by wasm-ld
+non-prototype	src/vs/vs_intro.c	556	18	(ENTITY_TABLE[id], 0x23);	C default argument promotions; direct ABI checked by wasm-ld
+non-prototype	src/vs/vs_intro.c	591	20	(DIGIMON_NAME(ENTITY_TABLE[id]->type)) / 2;	C default argument promotions; direct ABI checked by wasm-ld
+non-prototype	src/vs/vs_main.c	1828	13	(MOVE_NAMES[tech], 0, (i * 12) + 0xd8);	C default argument promotions; direct ABI checked by wasm-ld
+non-prototype	src/vs/vs_main.c	1830	13	(VS_COMMAND_NAMES[cmd - 1], 0, (i * 12) + 0xd8);	C default argument promotions; direct ABI checked by wasm-ld
 non-prototype	src/vs/vs_main.c	553	14	(stat, value, 0x3e7);	C default argument promotions; direct ABI checked by wasm-ld
 non-prototype	src/vs/vs_main.c	563	18	(0, 1, &attack->position, entity, 0x11);	C default argument promotions; direct ABI checked by wasm-ld
 non-prototype	src/vs/vs_main.c	662	20	(0, 2, &attack.position, entity, 0x11);	C default argument promotions; direct ABI checked by wasm-ld
-non-prototype	src/vs/vs_main.c	821	22	((int16_t)((&digimon->entity == ENTITY_TABLE[1]) ? 0 : 1), tech);	C default argument promotions; direct ABI checked by wasm-ld
+non-prototype	src/vs/vs_main.c	825	22	((int16_t)((&digimon->entity == ENTITY_TABLE[1]) ? 0 : 1), tech);	C default argument promotions; direct ABI checked by wasm-ld
 non-prototype	src/vs/vs_scene.c	1282	14	(0xfb9, 0);	DW1_PORT direct ABI correction
 non-prototype	src/vs/vs_scene.c	1284	14	(0x1b2, 0);	DW1_PORT direct ABI correction
 non-prototype	src/vs/vs_scene.c	1285	14	(0x1b2, 1);	DW1_PORT direct ABI correction

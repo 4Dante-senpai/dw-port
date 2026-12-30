@@ -386,3 +386,8 @@ bloques nuevos están bajo DW1_PORT. `resume69-matching.log` confirma
 | `src/main/main.c` | `main` (inicio) | Con un save state pendiente salta directo al bucle principal (historia 9.3) | `scene_starts` |
 | `src/main/main.c` | `main` (`port_resume`) | Etiqueta de ese salto (historia 9.3) | `scene_starts` |
 | `src/main/main.c` | `main` (bucle principal) | Punto seguro para guardar o cargar el estado entre dos frames (historia 9.3) | `scene_starts` |
+| `src/btl/battle_main.c` | `BTL_startQueuedMove` | Al terminar la carga de un ataque definitivo, `tech` se usaba sin valor (triage 49) | `playtest_shadow_off_map_1` (ASan) |
+| `src/std/std_main.c` | `STD_startQueuedMove` | Al terminar la carga de un ataque definitivo, `tech` se usaba sin valor (triage 49) | `playtest_shadow_off_map_1` (ASan) |
+| `src/vs/vs_main.c` | `VS_startFighterMove` | Al terminar la carga de un ataque definitivo, `tech` se usaba sin valor (triage 49) | `playtest_shadow_off_map_1` (ASan) |
+| `src/main/partner_impl.c` | `handlePraiseScold` | Al retar tras un rechazo, `happinessDelta` quedaba sin valor; toma el que encuentra la PS1 en `$s1`: el índice del compañero en `WORLD_OBJECTS` (triage 50) | `native-asan` con `-ftrivial-auto-var-init=pattern` |
+| `src/vs/vs_intro.c` | `VS__runIntro` | `prev` no tenía valor en el primer cuadro; parte de 0 (triage 50) | `scene_starts` (`vs`) |

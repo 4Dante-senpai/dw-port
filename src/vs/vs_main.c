@@ -811,6 +811,10 @@ void VS_startFighterMove(DigimonEntity *digimon, DigimonEntity *target, FighterD
 			entityLookAtLocation(&digimon->entity, &target->entity.posData->location);
 			return;
 		}
+#ifdef DW1_PORT
+		/* Never set here: the PS1 reads what the caller left in $s3. No finisher has the bit tested below. */
+		tech = entityGetTechFromAnim(&digimon->entity, fighter->queuedAnim);
+#endif
 	} else {
 		tech = entityGetTechFromAnim(&digimon->entity, fighter->queuedAnim);
 		if (tech >= 0x3a && tech < 0x71) {
