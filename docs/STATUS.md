@@ -65,7 +65,8 @@
   1 corte de sonido; no cumple. Causa corregida (triage 48): la misma sesión repetida da 0 cortes y 99,98 % a tiempo en
   Chromium y Firefox. Falta una sesión del dueño con esta versión, y decidir si se mide en la notebook de referencia.
 - La Shell tiene diseño propio: cabecera como la pantalla de una mascota virtual, con un huevo dibujado para el port, y
-  se adapta al celular. Teclas que siguen tras soltarlas: cerrado, es la caminata del juego al cruzar puertas (triage 46).
+  se adapta al celular. Teclas que siguen tras soltarlas (triage 46): reabierto; en puertas es la caminata del juego, fuera de ellas
+  el juego frena apenas recibe la suelta. `F8` muestra las teclas recibidas y marca el momento; falta una sesión con marcas.
 - Una Memory card dañada ya no cuelga la carga (triage 43). Desplegado en testing (pipeline 278).
 - v2 opcional aprobada por el dueño el 2026-12-30: 8 épicas (10 a 17) y 44 historias en
   `docs/planning-artifacts/epics-v2.md`. Empieza al cerrar la v1; todo viene apagado por defecto.

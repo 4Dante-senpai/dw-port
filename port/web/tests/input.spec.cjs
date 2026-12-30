@@ -220,6 +220,18 @@ test('releases that never arrive or arrive late are counted', async ({page}) => 
   expect(keys.late_releases).toBeGreaterThanOrEqual(1);
   expect(keys.max_release_ms).toBeGreaterThanOrEqual(75);
 });
+test('F8 shows the directions held and received, and marks the moment', async ({page}) => {
+  await running(page);
+  const view = page.locator('#keys-view');
+  await expect(view).toBeHidden();
+  await page.keyboard.press('F8');
+  await page.keyboard.down('w'); await page.keyboard.down('d');
+  await expect(view).toHaveText(/Navegador ↑→··\s+Juego\s+↑→··\s+Marcas\s+1/);
+  await page.keyboard.up('w'); await page.keyboard.up('d');
+  await expect(view).toHaveText(/Navegador ····\s+Juego\s+····/);
+  await page.keyboard.press('F8');
+  expect(await page.evaluate(() => Module.keys.marks.length)).toBe(2);
+});
 test('scene captures apply no live input', async ({page}) => {
   const failures = errors(page);
   // A mark the game never reaches keeps the capture active; the run ends at its frame limit.

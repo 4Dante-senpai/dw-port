@@ -119,6 +119,17 @@ deja «Avance rápido» sin asignar si el jugador ya usaba `F` o el botón 11.
 Solo cambia el reloj de pared (AD-8): una partida grabada da el mismo estado a cualquier velocidad. El audio se acelera
 (sube el tono) promediando muestras; si la máquina no llega al factor pedido, el audio sigue la velocidad real.
 
+## Indicador de teclas (`F8`)
+
+Durante el juego, `F8` muestra arriba a la izquierda las direcciones que tiene apretadas el navegador y las que recibió
+el juego, y guarda una marca del momento en la sesión de testing (`performance.keys.marks` de `meta.json`: VBlank desde
+el frame 0, con hasta 1 s de atraso). Cada `F8` agrega otra marca. El indicador queda visible hasta recargar la página;
+si `F8` está asignada a un botón, no hace nada.
+
+Sirve para ubicar una demora al soltar. Si las flechas se apagan y el personaje sigue, está entre el juego y la imagen.
+Si las flechas siguen encendidas con las teclas ya sueltas, está antes del navegador (teclado o sistema) o en la
+pantalla, porque el indicador se dibuja junto con la imagen.
+
 ## Save states (historia 9.4)
 
 - «Guardar estado» y «Cargar estado», durante el juego, usan una única posición. Cargar funciona en cualquier momento,

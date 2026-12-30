@@ -383,7 +383,7 @@ action_items:
     action: "Read performance.keys of the next owner session and close or fix triage
       row 46"
     owner: "dev"
-    status: done
+    status: in-progress
     ref: "docs/implementation-artifacts/epic-6-retro-2026-12-30.md"
   - id: "epic-8-retro-item-26-assign-the-dw1-data-runner-to-personal-d"
     epic: 8

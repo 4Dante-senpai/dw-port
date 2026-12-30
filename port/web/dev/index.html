@@ -68,13 +68,16 @@
     #controls th, #controls td { padding-right: 4px; }
     #controls .remap { padding: 6px; }
   }
-  #game:fullscreen > :not(#screen) { display: none; }
+  #game:fullscreen > :not(#screen, #keys-view) { display: none; }
+  #keys-view:not([hidden]) { display: block; position: fixed; top: 8px; left: 8px; z-index: 1; padding: 6px 10px; background: #000; color: #fff;
+    font: 700 22px/1.3 ui-monospace, monospace; white-space: pre; text-align: left; pointer-events: none; }
 </style>
 <ul id="capabilities" hidden></ul>
 <p id="instance" hidden>Digimon World ya está abierto en otra pestaña. Esta pestaña continúa cuando la otra se cierre.</p>
 <div id="game" hidden>
   <canvas id="canvas" width="320" height="240" hidden></canvas>
   <canvas id="screen" width="320" height="240"></canvas>
+  <output id="keys-view" aria-live="off" hidden></output>
   <button id="pause" hidden>Pausa</button>
   <button id="fullscreen">Pantalla completa</button>
   <button id="save-state" hidden>Guardar estado</button>
@@ -1049,7 +1052,7 @@ function inputControls() {
   Module.input = () => ({mask: Atomics.load(words, 0), seq: Atomics.load(words, 1),
     latchedSeq: Atomics.load(words, 2), latchedVblank: Atomics.load(words, 3) >>> 0, padValue: Atomics.load(words, 4) >>> 0});
   // For the session: releases the browser never sent, or that waited for the main thread (triage row 46).
-  Module.keys = {lost_releases: 0, late_releases: 0, max_release_ms: 0};
+  Module.keys = {lost_releases: 0, late_releases: 0, max_release_ms: 0, marks: []};
   // Browser shortcuts, focused Shell controls (Enter on Pausa) and a finished run keep their keys.
   const ignored = e => !(e.code in keys) || e.ctrlKey || e.altKey || e.metaKey ||
     e.target?.closest?.('button,summary,input,select,textarea,a') || Module.finished !== undefined;
@@ -1072,7 +1075,23 @@ function inputControls() {
   }, true);
   // Keys released while unfocused never send keyup.
   addEventListener('blur', () => { held.clear(); publish(); });
-  (function frame() { if (Module.finished === undefined) { publish(); requestAnimationFrame(frame); } })();
+  // F8 shows the directions the browser holds and the ones the game received, and marks the moment in the session
+  // (to the last digest VBlank, up to 1 s earlier).
+  const view = document.querySelector('#keys-view');
+  addEventListener('keydown', e => {
+    if (e.code !== 'F8' || e.repeat || 'F8' in keys) return;
+    e.preventDefault();
+    view.hidden = false;
+    if (Module.keys.marks.length < 100) Module.keys.marks.push(Module.playtestSnapshot?.vblank ?? 0);
+  }, true);
+  const arrows = bits => [...'↑→↓←'].map((arrow, i) => bits >> i & 1 ? arrow : '·').join('');
+  (function frame() {
+    if (Module.finished !== undefined) return;
+    publish();
+    // PadRead swaps the two wire bytes, so its directions start at bit 12.
+    if (!view.hidden) view.textContent = `Navegador ${arrows(Atomics.load(words, 0) >> 4)}\nJuego     ${arrows(Atomics.load(words, 4) >> 12)}\nMarcas    ${Module.keys.marks.length}`;
+    requestAnimationFrame(frame);
+  })();
 }
 async function launch() {
   document.querySelector('#launcher').hidden = false;
