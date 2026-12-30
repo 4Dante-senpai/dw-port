@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 10-11-2026 12:35
-last_updated: 12-30-2026 05:36
+last_updated: 12-30-2026 15:46
 project: dw-port
 project_key: NOKEY
 tracking_system: file-system
@@ -117,14 +117,14 @@ development_status:
   9-4-save-states-y-autosave: done
   epic-9-retrospective: done
 
-  epic-5: in-progress
+  epic-5: done
   5-1-renderer-webgl2-idéntico-a-1: done
   5-2-escala-de-resolución-de-1-a-4: done
   5-3-sin-wobble: done
   5-4-relación-de-aspecto-16-9: done
   5-5-opciones-de-video-en-la-shell: done
   5-6-rendimiento-en-el-hardware-de-referencia: done
-  epic-5-retrospective: optional
+  epic-5-retrospective: done
 
   epic-7: in-progress
   7-1-contenedor-nginx-con-coop-coep: done
@@ -398,3 +398,16 @@ action_items:
     owner: "dev"
     status: open
     ref: "docs/implementation-artifacts/epic-8-retro-2026-12-30.md"
+  - id: "epic-5-retro-item-28-recover-the-picture-or-warn-and-offer-to"
+    epic: 5
+    action: "Recover the picture, or warn and offer to continue, when the browser
+      loses the WebGL context, with a test that forces it"
+    owner: "dev"
+    status: open
+    ref: "docs/implementation-artifacts/epic-5-retro-2026-12-30.md"
+  - id: "epic-5-retro-item-29-measure-firefox-and-a-modest-computer-wh"
+    epic: 5
+    action: "Measure Firefox and a modest computer when someone has them"
+    owner: "Demian"
+    status: open
+    ref: "docs/implementation-artifacts/epic-5-retro-2026-12-30.md"

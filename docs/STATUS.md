@@ -33,7 +33,7 @@
   PS1 no se notan y en el port lo cerraban o lo trababan (triage 28 a 40), ya corregidos y en testing.
 - Épica 9: 9.1 (escala entera y pantalla completa) y 9.2 (×2 y avance rápido) hechas. 9.3 y 9.4 hechas: save states y
   autosave por copia de memoria, sin Asyncify (`docs/port/save-states.md`), con el mismo digest que nativo en Chromium y
-  Firefox. Épica cerrada (`epic-9-retro-2026-12-29.md`). Épica 5 en curso: Renderer WebGL2 idéntico a 1×, resolución
+  Firefox. Épica cerrada (`epic-9-retro-2026-12-29.md`). Épica 5 cerrada: Renderer WebGL2 idéntico a 1×, resolución
   3D ×1 a ×4 y polígonos sin temblor, y 16:9 en las arenas, elegibles en la Shell (`docs/port/video.md`). 5.6
   tiene una sesión larga del dueño en Chrome, a ×2, ×4 de resolución y 16:9, sin quejas de fluidez; falta medir con las
   opciones de video por defecto y en Firefox (`docs/port/setup.md`).
@@ -65,7 +65,8 @@
   1 corte de sonido; no cumple. Causa corregida (triage 48): la misma sesión repetida da 0 cortes y 99,98 % a tiempo en
   Chromium y Firefox. Sesión del 2026-12-30 (29,9 minutos, `1b16f43`): Chrome cumple, 100,00 % a tiempo,
   99,69 % pintados, 0 cortes y 0 resincronizaciones (`docs/port/perf/l4-20261230.md`). El dueño cerró la 5.6 con
-  esta medición; Firefox y la notebook de referencia quedan en espera, sin medir y sin bloquear. Sigue la retro de la Épica 5.
+  esta medición; Firefox y la notebook de referencia quedan en espera, sin medir y sin bloquear. Épica 5 cerrada
+  (`epic-5-retro-2026-12-30.md`); queda abierto recuperar la imagen si el navegador pierde el contexto WebGL.
 - La Shell tiene diseño propio: cabecera como la pantalla de una mascota virtual, con un huevo dibujado para el port, y
   se adapta al celular. Teclas que siguen tras soltarlas (triage 46): corregido; el modelo de PsyQ congelaba el control 1,55 s cada
   28,7 s; confirmado por el dueño. `F8` muestra las teclas recibidas y marca el momento.
