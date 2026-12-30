@@ -43,7 +43,7 @@ test('a reassigned key survives a reload and reaches PadRead', async ({page}, in
   await page.locator('#options summary').click();
   await expect(cell(page, 'cross', 'keys')).toHaveText('KeyZ');
   const stored = await record(page);
-  expect(stored.schema_version).toBe(9);
+  expect(stored.schema_version).toBe(11);
   expect(stored.controls.keyboard.cross).toEqual(['KeyZ']);
   await running(page);
   await expectKey(page, 'z', CROSS);
