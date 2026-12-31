@@ -19,7 +19,7 @@
   no repite sus combates posteriores.
 - Abiertos: `web_long` (triage 21), Pack perdido en contextos efímeros de Chromium (triage 19) y un
   pipeline completo verde (~12 h).
-- Pipeline completo 301 (`8730f4c`, 2026-12-31): `native-disc` pasa entero; `web-disc` falla solo en `web_state`,
+- Pipeline completo 301 (`8730f4c`, 2026-12-31): `native-disc` y `native-asan-disc` pasan enteros; `web-disc` falla solo en `web_state`,
   por un mensaje de Playwright y no del port (triage 53, corregido). Pasa `web_long`: Firefox muestra el 99,33 % de los cuadros
   y Chromium el 99,48 % (límite 99 %), sin underruns ni resincronizaciones y a 60,01 Hz fuera de las cargas. El
   margen de Firefox es de 0,33 puntos. Falta repetir la corrida completa con el arreglo.
