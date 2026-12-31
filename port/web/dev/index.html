@@ -67,6 +67,7 @@
   #screen { display: block; position: relative; margin: 0 auto; image-rendering: pixelated; box-shadow: 0 0 0 10px var(--deep); }
   #game:fullscreen { display: grid; place-items: center; padding: 0; background: #000; }
   #game:fullscreen #screen { box-shadow: none; }
+  #game.touch-below:fullscreen { align-items: start; }
   @media (max-width: 520px) {
     #lcd { grid-template-columns: 72px 1fr; gap: 4px 14px; padding: 14px; }
     #egg { width: 72px; height: 72px; }
@@ -82,9 +83,23 @@
   #partner dl { display: grid; grid-template-columns: auto auto; justify-content: space-between; margin: 0; }
   #partner dd { margin: 0; text-align: right; }
   #partner.side { position: absolute; top: 0; right: 0; margin: 0; }
-  #game:fullscreen > :not(#screen, #keys-view, #partner) { display: none; }
+  #game:fullscreen > :not(#screen, #keys-view, #partner, #touch) { display: none; }
+  #game:fullscreen #touch { position: absolute; bottom: 8px; left: 0; right: 0; }
+  #game:fullscreen #touch.beside { top: auto; max-width: none; padding: 0 8px; }
   #game:fullscreen #partner { position: absolute; top: auto; right: auto; bottom: 8px; margin: 0; }
   #game:fullscreen #partner.side { top: 8px; right: 8px; bottom: auto; }
+  /* Beside the screen or below it, never on top (layoutScreen). A cell may hold two buttons: the corners of the D-pad. */
+  #touch { display: flex; justify-content: space-between; align-items: flex-end; width: 100%; max-width: 480px; margin: 18px auto 0;
+    touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  #touch.beside { position: absolute; top: 0; left: 0; max-width: none; margin: 0; pointer-events: none; }
+  #touch > div { display: grid; grid-template-columns: repeat(3, 48px); grid-auto-rows: 48px; pointer-events: auto; }
+  /* The gap between buttons is a transparent border: a finger that slides across it never touches nothing. */
+  #touch span { display: grid; place-items: center; border: 2px solid transparent; border-radius: 12px; background: var(--deep) padding-box; box-shadow: inset 0 0 0 2px var(--edge);
+    font: 700 16px/1 system-ui, sans-serif; }
+  #touch span:empty { background: none; box-shadow: none; }
+  #touch span.wide { font-size: 11px; }
+  #touch span.down { background: var(--go) padding-box; color: #22150a; }
+  #touch span.corner.down { background: none; }
   #keys-view:not([hidden]) { display: block; position: fixed; top: 8px; left: 8px; z-index: 1; padding: 6px 10px; background: #000; color: #fff;
     font: 700 22px/1.3 ui-monospace, monospace; white-space: pre; text-align: left; pointer-events: none; }
 </style>
@@ -93,12 +108,14 @@
 <div id="game" hidden>
   <canvas id="canvas" width="320" height="240" hidden></canvas>
   <canvas id="screen" width="320" height="240"></canvas>
+  <div id="touch" hidden></div>
   <output id="keys-view" aria-live="off" hidden></output>
   <button id="pause" hidden>Pausa</button>
   <button id="fullscreen">Pantalla completa</button>
   <button id="rewind" hidden>Rebobinar 10 s (F7)</button>
   <span id="state-status" role="status"></span>
   <button id="partner-toggle" hidden aria-controls="partner">Estado del Digimon (F9)</button>
+  <p id="touch-rate" hidden></p>
   <button id="record-inputs" hidden>Descargar inputs</button>
   <section id="partner" aria-label="Estado del Digimon" hidden><p id="partner-name"></p><dl></dl></section>
 </div>
@@ -127,6 +144,7 @@
   <p id="settings-warning"></p>
   <button id="load-pack" hidden disabled>Cargar Pack</button>
   <button id="play" disabled>Jugar</button>
+  <p id="touch-note" hidden>Jugar con la pantalla táctil es experimental: falta medir si el juego corre a tiempo en un teléfono.</p>
   <button id="continue" hidden>Continuar donde estaba</button>
   <button id="continue-previous" hidden>Continuar la partida anterior</button>
   <p id="state-warning" role="status"></p>
@@ -290,16 +308,26 @@ function layoutScreen() {
   // The size is that of the console pixels: a higher 3D resolution only adds detail.
   const detail = screen.detail || 1, width = screen.width / detail, height = screen.height / detail;
   const panel = document.querySelector('#partner'), full = !!document.fullscreenElement;
+  const touch = document.querySelector('#touch'), game = document.querySelector('#game');
+  // Room for the touch controls: two columns of 144 px beside the screen when even the smallest one leaves it, or below.
+  const columns = touch.hidden ? 0 : 144, beside = columns && (innerWidth - width / ratio >= 2 * columns && innerWidth > innerHeight);
+  touch.classList.toggle('beside', !!beside);
   // The largest multiple that leaves these margins around the centred screen.
   const fit = (x, y) => Math.floor(Math.min((innerWidth - 2 * x) * ratio / width, (innerHeight - 2 * y) * ratio / height));
   // The open panel takes the side where the screen stays larger.
   const side = panel.hidden ? 0 : fit(panel.offsetWidth + 16, 0), below = panel.hidden ? 0 : fit(0, panel.offsetHeight + 16);
-  const multiple = Math.max(1, !full ? Math.round(portSettings.scale * ratio) : panel.hidden ? fit(0, 0) : Math.max(side, below));
+  // A phone has no room to spare: where a whole multiple would leave a quarter of it empty, the browser smooths the picture.
+  const room = Math.min((beside ? (full ? innerWidth - 16 : game.clientWidth) - 2 * columns : full ? innerWidth : game.clientWidth) * ratio / width,
+    full ? (innerHeight - (beside ? 0 : touch.offsetHeight + 16)) * ratio / height : Math.round(portSettings.scale * ratio));
+  const multiple = columns ? Math.floor(room) < room * 0.75 ? room : Math.floor(room) : Math.max(1, !full ? Math.round(portSettings.scale * ratio) : panel.hidden ? fit(0, 0) : Math.max(side, below));
   panel.classList.toggle('side', full ? side >= below
-    : (document.querySelector('#game').clientWidth - width * multiple / ratio) / 2 >= panel.offsetWidth + 20);
-  panel.style.visibility = full && Math.max(side, below) < 1 ? 'hidden' : '';
+    : !columns && (game.clientWidth - width * multiple / ratio) / 2 >= panel.offsetWidth + 20);
+  panel.style.visibility = full && (columns || Math.max(side, below) < 1) ? 'hidden' : '';
+  game.classList.toggle('touch-below', !!columns && !beside);
   screen.style.width = width * multiple / ratio + 'px';
   screen.style.height = height * multiple / ratio + 'px';
+  // The page's buttons start below the columns even if the screen is shorter.
+  screen.style.marginBottom = beside && !full ? Math.max(0, touch.offsetHeight - 10 - height * multiple / ratio) + 'px' : '';
   // Nearest neighbour would drop some of the pixels, unevenly.
   screen.style.imageRendering = multiple % detail ? 'auto' : '';
   // Centring can leave it between two device pixels, which makes uneven pixels too: move it to where a CSS pixel
@@ -310,6 +338,73 @@ function layoutScreen() {
     return '0';
   };
   screen.style.left = snap(box.left + scrollX); screen.style.top = snap(box.top + scrollY);
+}
+// The buttons of the pad on the screen, for touch. Each finger holds what is under it, and only while it is there.
+const TOUCH = [
+  [['L2', 'l2'], ['L1', 'l1'], ['Select', 'select', 'wide'],
+    ['', 'up left', 'corner'], ['▲', 'up'], ['', 'up right', 'corner'], ['◀', 'left'], [''], ['▶', 'right'],
+    ['', 'down left', 'corner'], ['▼', 'down'], ['', 'down right', 'corner']],
+  [['Start', 'start', 'wide'], ['R1', 'r1'], ['R2', 'r2'], [''], ['△', 'triangle'], [''], ['□', 'square'], [''], ['○', 'circle'], [''], ['✕', 'cross'], ['']]
+];
+function touchControls(changed) {
+  const root = document.querySelector('#touch'), fingers = new Map();
+  for (const half of TOUCH) {
+    const side = document.createElement('div');
+    for (const [text, buttons = '', kind] of half) {
+      const cell = document.createElement('span');
+      cell.textContent = text;
+      if (kind) cell.className = kind;
+      if (buttons) {
+        cell.dataset.buttons = buttons;
+        cell.setAttribute('role', 'button'); cell.setAttribute('aria-label', buttons.split(' ').map(button => LABELS[button]).join(' y '));
+      }
+      side.append(cell);
+    }
+    root.append(side);
+  }
+  const mask = () => { let all = 0; for (const [, cell] of fingers) for (const button of cell?.dataset.buttons.split(' ') ?? []) all |= 1 << BUTTONS[button]; return all; };
+  let last = 0;
+  function update() {
+    const held = mask();
+    if (held === last) return;
+    last = held;
+    for (const cell of root.querySelectorAll('[data-buttons]')) {
+      const own = cell.dataset.buttons.split(' ').reduce((bits, button) => bits | 1 << BUTTONS[button], 0);
+      cell.classList.toggle('down', (held & own) === own);
+    }
+    changed(held);
+  }
+  const under = e => { const cell = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('[data-buttons]'); return root.contains(cell) ? cell : null; };
+  root.addEventListener('pointerdown', e => { e.preventDefault(); fingers.set(e.pointerId, under(e)); update(); });
+  addEventListener('pointermove', e => { if (fingers.has(e.pointerId)) { fingers.set(e.pointerId, under(e)); update(); } });
+  for (const type of ['pointerup', 'pointercancel']) addEventListener(type, e => { if (fingers.delete(e.pointerId)) update(); });
+  const release = () => { fingers.clear(); update(); };
+  // A call, a notification or another app: the browser may never send the end of the touch.
+  addEventListener('blur', release);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') release(); });
+  root.addEventListener('contextmenu', e => e.preventDefault());
+  // A screen reader activates a button with a click and no finger.
+  root.addEventListener('click', e => {
+    const cell = e.target.closest('[data-buttons]');
+    if (e.detail || !cell) return;
+    fingers.set('click', cell); update();
+    setTimeout(() => { fingers.delete('click'); update(); }, 100);
+  });
+  // The measure a phone needs (docs/port/controls.md): NFR-2 asks for 99 % of the time since the start.
+  const rate = document.querySelector('#touch-rate');
+  setInterval(() => {
+    const {late, frames, paced} = Module.control?.() ?? {}; // as tools/port/perf/run_l4.py
+    if (root.hidden || !frames) return;
+    rate.hidden = false;
+    const percent = 100 * (1 - late / frames);
+    rate.textContent = `Experimental en pantalla táctil. Cuadros a tiempo: ${(Math.floor(Math.max(0, percent) * 10) / 10).toLocaleString('es')} % en ${Math.floor(paced / 3600)} min${percent < 99 ? '. Este dispositivo no llega al ritmo del juego' : ''}.`;
+  }, 5000);
+  // A phone shows them at once; a laptop with a touch screen, at the first touch.
+  const show = () => { if (root.hidden) { root.hidden = false; layoutScreen(); } };
+  if (matchMedia('(pointer: coarse)').matches) { show(); return; }
+  addEventListener('pointerdown', e => { if (e.pointerType === 'touch') show(); });
+  // And only until the player goes back to the keyboard.
+  addEventListener('keydown', () => { if (!root.hidden && !fingers.size) { root.hidden = rate.hidden = true; layoutScreen(); } });
 }
 function scaleControls() {
   const scale = document.querySelector('#scale'), button = document.querySelector('#fullscreen');
@@ -336,6 +431,8 @@ function speedControls() {
 // portSettings.game and a checkbox with the same id.
 const GAME_OPTIONS = {short_fades: 1};
 const gameOptions = () => Object.entries(GAME_OPTIONS).reduce((mask, [name, bit]) => mask | (portSettings.game[name] ? bit : 0), 0);
+// Not measured on a real phone yet (story 10.5): the page says so.
+if (matchMedia('(pointer: coarse)').matches) document.querySelector('#touch-note').hidden = false;
 function gameOptionControls() {
   for (const name in GAME_OPTIONS) {
     const box = document.getElementById(name);
@@ -1256,14 +1353,16 @@ function inputControls() {
     }
     return mask;
   }
+  let touched = 0;
   function publish() {
-    let mask = gamepads();
+    let mask = gamepads() | touched;
     for (const code of held) mask |= keys[code];
     Atomics.store(speed, 0, mask & 1 << BUTTONS.fast ? FAST_FORWARD : portSettings.speed);
     Atomics.store(words, 0, mask & 0xffff);
     Atomics.store(words, 1, ++seq);
     return seq;
   }
+  touchControls(held => { touched = held; publish(); });
   Module.input = () => ({mask: Atomics.load(words, 0), seq: Atomics.load(words, 1),
     latchedSeq: Atomics.load(words, 2), latchedVblank: Atomics.load(words, 3) >>> 0, padValue: Atomics.load(words, 4) >>> 0});
   // For the session: releases the browser never sent, or that waited for the main thread (triage row 46).

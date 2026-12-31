@@ -246,3 +246,165 @@ test('scene captures apply no live input', async ({page}) => {
   await page.keyboard.up('Enter');
   expect(failures).toEqual([]);
 });
+
+// Story 10.5 (FR-25): the pad on the screen. Synthetic pointers reach the same listeners in both browsers; the last
+// test sends real touches through Chromium.
+test.describe('touch', () => {
+  test.use({hasTouch: true, viewport: {width: 360, height: 640}});
+  const cell = (page, buttons) => page.locator(`#touch [data-buttons="${buttons}"]`);
+  // One event of a finger at the centre of a cell, or at a point.
+  async function finger(page, type, id, target) {
+    const box = typeof target === 'string' ? await cell(page, target).boundingBox() : null;
+    const [x, y] = box ? [box.x + box.width / 2, box.y + box.height / 2] : target ?? [0, 0];
+    await page.evaluate(([type, id, x, y]) => (document.elementFromPoint(x, y) ?? document.body).dispatchEvent(
+      new PointerEvent(type, {pointerId: id, pointerType: 'touch', clientX: x, clientY: y, bubbles: true, cancelable: true})), [type, id, x, y]);
+  }
+  const latched = async (page, wire) => expectLatched(page, (await input(page)).seq, padRead(wire));
+  const show = async page => {
+    if (await page.locator('#touch').isHidden()) await finger(page, 'pointerdown', 99, [1, 1]);
+    await finger(page, 'pointerup', 99, [1, 1]);
+    await expect(page.locator('#touch')).toBeVisible();
+  };
+
+  test('each of the 14 buttons reaches PadRead from the screen, several at once', async ({page}) => {
+    test.setTimeout(120000);
+    const failures = errors(page);
+    await running(page);
+    await show(page);
+    for (const button of BUTTONS) {
+      const name = button.name.toLowerCase();
+      await finger(page, 'pointerdown', 1, name);
+      await latched(page, 1 << button.bit);
+      await finger(page, 'pointerup', 1, name);
+      await latched(page, 0);
+    }
+    // Two directions with one finger, two more buttons with others, and a key: all held together.
+    await finger(page, 'pointerdown', 1, 'up right');
+    await finger(page, 'pointerdown', 2, 'cross');
+    await finger(page, 'pointerdown', 3, 'l1');
+    await page.keyboard.down('Enter');
+    await latched(page, 1 << 4 | 1 << 5 | 1 << 14 | 1 << 10 | 1 << 3);
+    await expect(cell(page, 'up')).toHaveClass(/down/);
+    await expect(page.locator('#touch-rate')).toContainText('Cuadros a tiempo', {timeout: 8000});
+    await page.keyboard.up('Enter');
+    // Sliding along the D-pad changes the direction; leaving a button releases it, and coming back presses it again.
+    await finger(page, 'pointermove', 1, 'down');
+    await latched(page, 1 << 6 | 1 << 14 | 1 << 10);
+    await finger(page, 'pointermove', 2, [180, 5]);
+    await latched(page, 1 << 6 | 1 << 10);
+    await finger(page, 'pointermove', 2, 'cross');
+    await latched(page, 1 << 6 | 1 << 14 | 1 << 10);
+    // The browser takes one touch away; then a call covers the page.
+    await finger(page, 'pointercancel', 3, 'l1');
+    await latched(page, 1 << 6 | 1 << 14);
+    await page.evaluate(() => dispatchEvent(new Event('blur')));
+    await latched(page, 0);
+    await finger(page, 'pointerdown', 4, 'square');
+    await latched(page, 1 << 15);
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', {configurable: true, value: 'hidden'});
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect((await input(page)).mask).toBe(0); // the game is paused: it reads this when the page comes back
+    await page.evaluate(() => { delete document.visibilityState; document.dispatchEvent(new Event('visibilitychange')); });
+    await latched(page, 0);
+    // A screen reader's click is a short press.
+    await cell(page, 'cross').evaluate(element => element.click());
+    await expect(cell(page, 'cross')).toHaveClass(/down/);
+    await expect(cell(page, 'cross')).not.toHaveClass(/down/);
+    await latched(page, 0);
+    await finger(page, 'pointermove', 1, 'up'); // a finger that was already released holds nothing
+    await latched(page, 0);
+    expect(failures).toEqual([]);
+  });
+
+  test('the controls never cover the screen at 360 px, upright or on its side', async ({page}) => {
+    test.setTimeout(120000);
+    const failures = errors(page);
+    await running(page);
+    await show(page);
+    // Pixels of the screen under a control, controls out of the page, and controls over each other.
+    const layout = () => page.evaluate(() => {
+      const box = element => element.getBoundingClientRect(), screen = box(document.querySelector('#screen'));
+      const cells = [...document.querySelectorAll('#touch [data-buttons]')].map(box), full = !!document.fullscreenElement;
+      const buttons = full ? [] : [...document.querySelectorAll('#game button, #game select, #game input, #game label')].map(box).filter(b => b.width);
+      const over = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
+      return {covering: cells.filter(cell => over(cell, screen) || buttons.some(button => over(cell, button))).length, outside: cells.filter(cell => cell.left < 0 || cell.right > innerWidth || full && (cell.top < 0 || cell.bottom > innerHeight)).length,
+        mixed: cells.filter((cell, i) => cells.some((other, j) => i < j && over(cell, other))).length,
+        small: cells.filter(cell => cell.width < 40 || cell.height < 40).length, screen: screen.width >= Math.min(innerWidth, innerHeight) * 0.6 && screen.left >= 0 && screen.right <= innerWidth};
+    });
+    const good = {covering: 0, outside: 0, mixed: 0, small: 0, screen: true};
+    for (const [width, height] of [[360, 640], [640, 360], [568, 320], [667, 375], [412, 915], [915, 412]]) {
+      await page.setViewportSize({width, height});
+      await expect.poll(layout, {message: `${width}x${height}`}).toEqual(good);
+    }
+    // On its side everything fits without scrolling.
+    await page.setViewportSize({width: 640, height: 360});
+    await expect.poll(() => page.evaluate(() => { const game = document.querySelector('#game').getBoundingClientRect(), touch = document.querySelector('#touch').getBoundingClientRect(); return touch.bottom - game.top; })).toBeLessThanOrEqual(360);
+    // Nor do a larger size, 16:9 or the partner panel push them out.
+    await page.locator('#scale').click();
+    await expect.poll(layout).toEqual(good);
+    await page.locator('#wide').check();
+    await page.locator('#partner-toggle').click();
+    await expect.poll(() => page.evaluate(() => document.querySelector('#screen').width)).toBe(426);
+    for (const [width, height] of [[360, 640], [640, 360], [568, 320]]) {
+      await page.setViewportSize({width, height});
+      await expect.poll(layout, {message: `wide ${width}x${height}`}).toEqual(good);
+    }
+    for (const [width, height] of [[360, 640], [640, 360]]) {
+      await page.setViewportSize({width, height});
+      await page.locator('#fullscreen').click();
+      await expect.poll(() => page.evaluate(() => document.fullscreenElement?.id)).toBe('game');
+      await expect.poll(layout, {message: `full screen ${width}x${height}`}).toEqual(good);
+      await page.evaluate(() => document.exitFullscreen());
+      await expect.poll(() => page.evaluate(() => document.fullscreenElement)).toBe(null);
+    }
+    expect(failures).toEqual([]);
+  });
+
+  test('real touches: two fingers, one slides off', async ({page, browserName}) => {
+    test.skip(browserName !== 'chromium', 'only the DevTools protocol sends real multi-touch');
+    test.setTimeout(120000);
+    const failures = errors(page);
+    await running(page);
+    await show(page);
+    const session = await page.context().newCDPSession(page);
+    const at = async (buttons, id) => { const box = await cell(page, buttons).boundingBox(); return {x: box.x + box.width / 2, y: box.y + box.height / 2, id}; };
+    const send = (type, touchPoints) => session.send('Input.dispatchTouchEvent', {type, touchPoints});
+    const right = await at('right', 1), cross = await at('cross', 2), scrolled = await page.evaluate(() => scrollY);
+    await send('touchStart', [right]);
+    await send('touchStart', [right, cross]);
+    await latched(page, 1 << 5 | 1 << 14);
+    await send('touchMove', [right, {...cross, y: cross.y - 200}]);
+    await latched(page, 1 << 5);
+    await send('touchEnd', []);
+    await latched(page, 0);
+    await send('touchStart', [right]);
+    await latched(page, 1 << 5);
+    await send('touchCancel', []);
+    await latched(page, 0);
+    expect(await page.evaluate(() => scrollY)).toBe(scrolled); // the page does not move under the fingers
+    expect(failures).toEqual([]);
+  });
+});
+test.describe('phone', () => {
+  test.skip(({browserName}) => browserName !== 'chromium', 'Playwright only emulates a phone in Chromium');
+  test.use({hasTouch: true, isMobile: true, deviceScaleFactor: 2, viewport: {width: 360, height: 740}});
+  test('the controls are there from the start, with the warning', async ({page}) => {
+    test.setTimeout(120000);
+    await page.goto('/');
+    await expect(page.locator('#touch-note')).toBeVisible();
+    await running(page);
+    await expect(page.locator('#touch')).toBeVisible();
+    // At two device pixels per CSS pixel no whole multiple fills a phone in 16:9.
+    await page.locator('#wide').check();
+    await expect.poll(() => page.evaluate(() => document.querySelector('#screen').getBoundingClientRect().width)).toBeGreaterThan(300);
+  });
+});
+test('without a touch screen there are no touch controls', async ({page}) => {
+  test.setTimeout(120000);
+  await running(page);
+  await expect(page.locator('#touch')).toBeHidden();
+  await page.goto('/');
+  await expect(page.locator('#touch-note')).toBeHidden();
+});
