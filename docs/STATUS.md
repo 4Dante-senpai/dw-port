@@ -19,6 +19,10 @@
   no repite sus combates posteriores.
 - Abiertos: `web_long` (triage 21), Pack perdido en contextos efímeros de Chromium (triage 19) y un
   pipeline completo verde (~12 h).
+- Pipeline completo 301 (`8730f4c`, 2026-12-31): `native-disc` pasa entero; `web-disc` falla solo en `web_state`,
+  por un mensaje de Playwright y no del port (triage 53, corregido). Pasa `web_long`: Firefox muestra el 99,33 % de los cuadros
+  y Chromium el 99,48 % (límite 99 %), sin underruns ni resincronizaciones y a 60,01 Hz fuera de las cargas. El
+  margen de Firefox es de 0,33 puntos. Falta repetir la corrida completa con el arreglo.
 - Historia 6.16 (bot con objetivos) hecha: seis modos en `run.py --bot-mode`. En 12 semillas y 36.000
   VBlanks desde `newgame` visita 8 pantallas y termina 9 combates (azar: 4 y 0) y llega a TRN. Los 17
   tests `playtest_` con disco pasan en release. Halló un fallo del juego, ya corregido:
