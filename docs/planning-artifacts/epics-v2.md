@@ -18,10 +18,11 @@ mode: autónomo (lista de mejoras aprobada por el dueño el 2026-12-30; los men�
 Mejoras que el dueño aprobó el 2026-12-30. La v1 (`epics.md`, épicas 2 a 9) no cambia y tiene prioridad: la v2 no frena
 sus cierres. No hay PRD ni documento de UX propios de la v2: los requisitos están en este documento. Las épicas siguen la numeración de la v1.
 
-La v2 levanta para sí tres "No objetivos" del PRD (§7): multijugador, traducciones y cambios en las reglas. Siguen fuera
+La v2 levanta para sí cuatro "No objetivos" del PRD (§7): multijugador, traducciones, cambios en las reglas y, desde el
+2026-12-31, cuentas con partidas en la nube (épica 18). Siguen fuera
 las versiones JP y PAL y la carga de otros juegos.
 
-**Orden:** 10 → 11 → 12 → 13 → 14 → 15 → 16 → 17. Solo la 14 necesita otra épica de la v2 (la 13); las demás se pueden
+**Orden:** 10 → 18 → 11 → 12 → 13 → 14 → 15 → 16 → 17 (el dueño pidió la 18 a continuación de la 10). Solo la 14 necesita otra épica de la v2 (la 13); las demás se pueden
 adelantar. Las historias se hacen en orden dentro de cada épica.
 
 ## Inventario de requisitos
@@ -52,7 +53,8 @@ adelantar. Las historias se hacen en orden dentro de cada épica.
 - FR-42: Modo aleatorio.
 - FR-43: Dificultad ajustable y partida nueva+.
 - FR-44: Compartir y ver repeticiones.
-- FR-45: Sincronizar partidas entre equipos del usuario.
+- FR-45: Partidas en la nube: las Memory cards del jugador se guardan en el servidor propio y siguen en sus otros equipos.
+- FR-46: Cuenta con login externo (Google o similar), sin contraseñas propias.
 
 ### Requisitos no funcionales
 
@@ -67,6 +69,8 @@ Los NFR-1 a NFR-10 de la v1 siguen vigentes, con estos agregados:
   público lo decide el dueño (7.3).
 - NFR-14 Red solo por pedido: enmienda de NFR-5. Únicamente el VS online y la sincronización usan la red, y solo después de que el
   usuario los active. La Imagen del disco y el Pack nunca salen del equipo.
+- NFR-15 Datos mínimos: la cuenta guarda un identificador, un apodo y las Memory cards. Nada de contraseñas ni del mail. El
+  jugador puede bajar sus datos y borrarlos.
 
 ### Requisitos adicionales de la arquitectura
 
@@ -100,10 +104,12 @@ Sin documento de UX. Las pantallas nuevas usan los estilos de `port/web/dev/inde
 | FR-42 | 16.2, 16.3 |
 | FR-43 | 16.4, 16.5 |
 | FR-44 | 17.1, 17.2 |
-| FR-45 | 17.3, 17.4 |
+| FR-45 | 18.4, 18.5 |
+| FR-46 | 18.1, 18.2, 18.3 |
 | NFR-11, NFR-12 | 10.3 crea el mecanismo; lo usa toda historia que cambie el estado del Juego |
 | NFR-13 | 11.1, 15.5 |
-| NFR-14 | 13.4, 13.5, 17.3 |
+| NFR-14 | 13.4, 13.5, 18.4 |
+| NFR-15 | 18.1, 18.3, 18.6 |
 
 ## Lista de épicas
 
@@ -116,7 +122,8 @@ Sin documento de UX. Las pantallas nuevas usan los estilos de `port/web/dev/inde
 | 14 Arena | Combates parejos, por equipos y con elección por turnos |
 | 15 Imagen y sonido | Filtro de TV, texturas y música propias, movimiento más fluido |
 | 16 Volver a jugarlo | Errores corregidos, modo aleatorio, dificultad y partida nueva+ |
-| 17 Compartir y sincronizar | Comparte repeticiones y sigue su partida en otro equipo |
+| 17 Compartir repeticiones | Guarda un momento de su partida y lo muestra |
+| 18 Cuenta y partidas en la nube | Entra con su cuenta de Google y sigue su partida en cualquier equipo |
 
 ## Epic 10: Comodidades de partida
 
@@ -732,9 +739,10 @@ para seguir con mis recuerdos (FR-43).
 **And** la partida original queda intacta en su ranura
 **And** los eventos del comienzo funcionan con lo conservado, comprobado con los tramos automáticos de la 6.7
 
-## Epic 17: Compartir y sincronizar
+## Epic 17: Compartir repeticiones
 
-El jugador muestra lo que hizo y sigue su partida en otro equipo.
+El jugador muestra lo que hizo. Las historias 17.3 y 17.4 (sincronizar con un código, sin cuentas) pasaron a la épica 18 el
+2026-12-31.
 
 ### Story 17.1: Guardar una repetición
 
@@ -765,7 +773,66 @@ para verla en mi propio Juego (FR-44).
 **And** si es de otro build o el estado difiere, avisa en vez de mostrar algo distinto
 **And** un archivo dañado o manipulado se rechaza sin afectar la página
 
-### Story 17.3: Sincronizar Memory cards
+## Epic 18: Cuenta y partidas en la nube
+
+El jugador entra con una cuenta que ya tiene y encuentra su partida en cualquier equipo. Pedida por el dueño el 2026-12-31,
+para después de la épica 10.
+
+**Reglas de la épica:**
+
+- Es opcional: sin cuenta, sin conexión o con el servidor caído, el Juego funciona y guarda en el navegador como hoy.
+- Solo suben Memory cards. Los save states y las ranuras no: contienen memoria del Juego con datos del disco y no sirven en otro build.
+- El servicio va en rutas nuevas del mismo origen y no cambia las que ya existen. `/sessions/` sigue respondiendo 404 en el servidor público.
+- Abrir el servicio a otras personas es publicar: lo aprueba el dueño, como la 7.3.
+
+### Story 18.1: Estudio y decisiones
+
+Como dueño,
+quiero decidir con información cómo se guardan las cuentas y las partidas,
+para no rehacer el servicio después (FR-45, FR-46, NFR-15).
+
+**Criterios de aceptación:**
+
+**Given** la página actual, con COOP, COEP y CSP, detrás de un login del servidor
+**When** se estudian el login, la base y dónde corre el servicio
+**Then** un ADR elige el proveedor de login, la base, el lenguaje del servicio, el despliegue y las copias de seguridad
+**And** una prueba mínima muestra que el login por redirección vuelve a la página sin perder el aislamiento que necesita el Juego
+**And** el dueño decide quién puede entrar (solo él, invitados o cualquiera) y si convive con el login actual del servidor
+**And** el dueño decide si el servidor puede leer las Memory cards o si van cifradas desde el navegador; cifradas, recuperarlas
+en otro equipo pide una clave aparte
+
+### Story 18.2: Servicio y base de datos
+
+Como dueño,
+quiero un servicio chico con su base en mi servidor,
+para guardar las partidas sin depender de otra empresa (FR-45, FR-46).
+
+**Criterios de aceptación:**
+
+**Given** las decisiones de la 18.1
+**When** se despliega el servicio
+**Then** corre en su propio contenedor, con la base en un volumen, y la imagen de la página sigue siendo de solo lectura
+**And** la base se respalda sola y una prueba restaura un respaldo
+**And** las claves del login y de la base no están en el repositorio, en la imagen ni en los registros
+**And** actualizar el servicio conserva los datos, y con el servicio caído la página y el Juego siguen andando
+
+### Story 18.3: Entrar con mi cuenta
+
+Como jugador,
+quiero entrar con mi cuenta de Google,
+para no crear otra contraseña (FR-46, NFR-15).
+
+**Criterios de aceptación:**
+
+**Given** la página abierta sin cuenta
+**When** el jugador toca «Entrar» y acepta en Google
+**Then** vuelve a la página con la sesión iniciada y elige un apodo
+**And** el servidor guarda un identificador y el apodo, sin mail ni contraseña
+**And** la sesión va en una cookie que el código de la página no puede leer, vence y se cierra con «Salir»
+**And** las pruebas usan un proveedor de login simulado y cubren un ingreso cancelado, uno manipulado y una sesión vencida
+**And** sin entrar, la página no hace ningún pedido al servicio
+
+### Story 18.4: Memory cards en la nube
 
 Como jugador,
 quiero mis Memory cards en mis otros equipos,
@@ -773,15 +840,16 @@ para seguir la partida donde la dejé (FR-45, NFR-14).
 
 **Criterios de aceptación:**
 
-**Given** dos navegadores vinculados con un código
-**When** el jugador guarda en el Juego en uno y abre el otro
+**Given** una cuenta con las partidas en la nube activadas
+**When** el jugador guarda en el Juego en un equipo y abre la página en otro
 **Then** el segundo ofrece la partida más nueva
-**And** los datos se cifran en el navegador: el servidor propio no puede leerlos
-**And** viene apagada; al desactivarla se puede borrar lo guardado en el servidor
-**And** sin conexión el Juego funciona igual y sincroniza después
-**And** no sincroniza save states ni el Pack
+**And** vienen apagadas; al activarlas, las Memory cards que ya estaban en el navegador no se pierden ni se pisan
+**And** sin conexión el Juego funciona igual y sube los cambios después
+**And** cada subida lleva el hash de su contenido y el de la versión de la que parte: una Memory card dañada o basada en una versión vieja no
+reemplaza a la guardada
+**And** el servicio acepta solo Memory cards de 128 KB con formato válido, con límite de pedidos, y nadie puede leer ni cambiar las de otra cuenta
 
-### Story 17.4: Conflictos y copias anteriores
+### Story 18.5: Conflictos y copias anteriores
 
 Como jugador,
 quiero elegir qué partida conservar si jugué en dos equipos,
@@ -794,3 +862,25 @@ para no perder progreso (FR-45).
 **Then** la Shell muestra las dos con su fecha y su contenido, y no reemplaza ninguna sin elección
 **And** se conservan las últimas 5 copias y se pueden restaurar
 **And** un corte durante la sincronización deja la copia anterior o la nueva, nunca una dañada
+
+### Story 18.6: Mis datos
+
+Como jugador,
+quiero bajar y borrar lo que el servidor guarda de mí,
+para decidir sobre mis datos (NFR-15).
+
+**Criterios de aceptación:**
+
+**Given** una cuenta con partidas guardadas
+**When** el jugador pide sus datos
+**Then** baja sus Memory cards, con las copias anteriores, en el formato que ya importa la página
+**And** «Borrar mi cuenta» pide confirmación, borra la cuenta, las copias y las sesiones, y no toca lo guardado en el navegador
+**And** la página explica qué se guarda, dónde y cuánto tardan los respaldos en olvidarlo
+
+## En espera: tablas de clasificaciones
+
+Sin historias, por decisión del dueño (2026-12-31). Usarían las cuentas de la épica 18. Antes hay que resolver con el dueño las trampas y
+las Memory cards editadas:
+
+- El hash de la última Memory card no alcanza: cada guardado legítimo lo cambia, y quien edita la partida puede calcular el nuevo.
+- Subir la grabación de los botones para que el servidor repita la partida queda descartado por intrusivo.
