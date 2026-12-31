@@ -783,6 +783,10 @@ para después de la épica 10.
 - Es opcional: sin cuenta, sin conexión o con el servidor caído, el Juego funciona y guarda en el navegador como hoy.
 - Solo suben Memory cards. Los save states y las ranuras no: contienen memoria del Juego con datos del disco y no sirven en otro build.
 - El servicio va en rutas nuevas del mismo origen y no cambia las que ya existen. `/sessions/` sigue respondiendo 404 en el servidor público.
+- **Decidido por el dueño (2026-12-31):** puede entrar cualquiera que tenga cuenta del proveedor; quién llega a la página lo filtra, mientras
+  dure la etapa de pruebas, el login que ya tiene el servidor. El servicio se hace desde el principio como si fuera público.
+- **Decidido por el dueño (2026-12-31):** el servidor puede leer las Memory cards, para sacar métricas. No van cifradas desde el
+  navegador, y la página lo dice antes de activar las partidas en la nube.
 - Abrir el servicio a otras personas es publicar: lo aprueba el dueño, como la 7.3.
 
 ### Story 18.1: Estudio y decisiones
@@ -797,9 +801,8 @@ para no rehacer el servicio después (FR-45, FR-46, NFR-15).
 **When** se estudian el login, la base y dónde corre el servicio
 **Then** un ADR elige el proveedor de login, la base, el lenguaje del servicio, el despliegue y las copias de seguridad
 **And** una prueba mínima muestra que el login por redirección vuelve a la página sin perder el aislamiento que necesita el Juego
-**And** el dueño decide quién puede entrar (solo él, invitados o cualquiera) y si convive con el login actual del servidor
-**And** el dueño decide si el servidor puede leer las Memory cards o si van cifradas desde el navegador; cifradas, recuperarlas
-en otro equipo pide una clave aparte
+**And** el login del Juego no depende del que hoy protege al servidor: quitar ese filtro no cambia las cuentas ni las partidas
+**And** el ADR dice qué métricas se sacan de las Memory cards y para qué, sin guardar más datos que los necesarios
 
 ### Story 18.2: Servicio y base de datos
 
@@ -843,7 +846,8 @@ para seguir la partida donde la dejé (FR-45, NFR-14).
 **Given** una cuenta con las partidas en la nube activadas
 **When** el jugador guarda en el Juego en un equipo y abre la página en otro
 **Then** el segundo ofrece la partida más nueva
-**And** vienen apagadas; al activarlas, las Memory cards que ya estaban en el navegador no se pierden ni se pisan
+**And** vienen apagadas; antes de activarlas la página avisa que el servidor las lee para sacar métricas
+**And** al activarlas, las Memory cards que ya estaban en el navegador no se pierden ni se pisan
 **And** sin conexión el Juego funciona igual y sube los cambios después
 **And** cada subida lleva el hash de su contenido y el de la versión de la que parte: una Memory card dañada o basada en una versión vieja no
 reemplaza a la guardada
@@ -875,7 +879,8 @@ para decidir sobre mis datos (NFR-15).
 **When** el jugador pide sus datos
 **Then** baja sus Memory cards, con las copias anteriores, en el formato que ya importa la página
 **And** «Borrar mi cuenta» pide confirmación, borra la cuenta, las copias y las sesiones, y no toca lo guardado en el navegador
-**And** la página explica qué se guarda, dónde y cuánto tardan los respaldos en olvidarlo
+**And** borrar la cuenta borra también las métricas que se puedan asociar a ella
+**And** la página explica qué se guarda, para qué, dónde y cuánto tardan los respaldos en olvidarlo
 
 ## En espera: tablas de clasificaciones
 
