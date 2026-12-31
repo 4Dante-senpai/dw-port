@@ -171,7 +171,10 @@ test('a live game autosaves without hiccups and the Shell offers to continue it'
   await page.goto('/');
   const record = await page.evaluate(() => readState('auto'));
   expect(record.until).toBeGreaterThanOrEqual(last);
-  expect(record.inputs).toMatch(/ 4000\n\d+ 0000\n$/);
+  // A copy may start between the key and the way out: then the key is in what came before the copy.
+  const copy = await page.evaluate(() => readState('auto-copy'));
+  expect(copy.id).toBe(record.copy.id);
+  expect(copy.inputs + record.inputs).toMatch(/ 4000\n\d+ 0000\n$/);
   // A new game does not cost this one: its first autosave moves it to «partida anterior».
   await page.goto(`/?cards=1&pack=1&frames=0&replay=playtest_start_${name}&vblanks=6000&capture-mark=runMainMenu&capture-vblank=1000000&states=1`);
   await until(page, 2600);
