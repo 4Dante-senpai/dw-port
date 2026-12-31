@@ -5,6 +5,11 @@
 #include <dw/version.h>
 
 #include "common.h"
+#ifdef DW1_PORT
+#include "../../port/psyq/options.h"
+/* Fades of 20 frames or more count two per frame, always through even numbers: the game waits for FADE_OUT_CURRENT == 10. */
+#define PORT_SHORT_FADE(length, count) ((port_options & PORT_OPTION_SHORT_FADES) && (length) > 20 && ((count) & 1))
+#endif
 
 int16_t FADE_DATA;
 int16_t FADE_IN_TARGET;
@@ -119,6 +124,9 @@ void renderFadeIn(int16_t instanceId)
 		renderFade(progress);
 
 		FADE_IN_CURRENT++;
+#ifdef DW1_PORT
+		if (PORT_SHORT_FADE(FADE_IN_TARGET, FADE_IN_CURRENT)) FADE_IN_CURRENT++;
+#endif
 	} else {
 		FADE_IN_CURRENT = 0;
 		removeObject(4005, instanceId);
@@ -139,6 +147,12 @@ void renderFadeOut(void)
 	renderFade(next);
 
 	FADE_OUT_CURRENT++;
+#ifdef DW1_PORT
+	if (PORT_SHORT_FADE(FADE_DATA, FADE_OUT_CURRENT)) {
+		FADE_OUT_CURRENT++;
+		FADE_PROGRESS += 160 / FADE_DATA;
+	}
+#endif
 }
 
 void renderFade(uint8_t progress)

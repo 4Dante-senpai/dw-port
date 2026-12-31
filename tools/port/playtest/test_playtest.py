@@ -162,6 +162,10 @@ class PlaytestTests(unittest.TestCase):
             self.inputs.write_text(text)
             with self.assertRaises(ValueError):
                 bot.read_inputs(self.inputs)
+        self.inputs.write_text('0 0000 1\n5 4000\n')  # game options: only for an exact replay
+        self.assertEqual(bot.read_inputs(self.inputs, options=True), [(0, 0), (5, 0x4000)])
+        with self.assertRaises(ValueError):
+            bot.read_inputs(self.inputs)
 
     def test_bot_determinism_and_prefix(self):
         prefix = [(0, 0), (30, 8), (40, 0)]
@@ -444,6 +448,13 @@ class PlaytestTests(unittest.TestCase):
             events = bot.read_inputs(out / f'trial-{n:04d}/generated.txt')
             self.assertEqual(events[0], (10, 0x4000))  # the recording keeps changes only: no (0, 0)
             self.assertTrue(any(k > 10 for k, _ in events))
+
+    def test_inputs_with_game_options_reach_the_host_whole(self):
+        self.inputs.write_text('10 4000 1\n20 0000\n30 0000 0\n')
+        out = self.root / 'options'
+        self.assertEqual(runner.main(['--build', str(self.fake(GAME)), '--inputs', str(self.inputs), '--vblanks', '120',
+                                     '--output', str(out)]), 0)
+        self.assertEqual((out / 'trial-0000/build-0/inputs.txt').read_bytes(), self.inputs.read_bytes())
 
     def test_nonfinite_timeout_and_stale_reports(self):
         out = self.root / 'reports'

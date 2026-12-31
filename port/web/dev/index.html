@@ -144,6 +144,7 @@
     </select></label>
     <label><input id="smooth" type="checkbox"> Polígonos sin temblor</label>
     <label><input id="wide" type="checkbox"> Pantalla ancha 16:9</label></span>
+    <span id="game-options"><label><input id="short_fades" type="checkbox"> Fundidos cortos</label></span>
     <label>Guardado automático <select id="autosave">
       <option value="0">No</option><option value="30">Cada 30 s</option><option value="60">Cada minuto</option><option value="300">Cada 5 minutos</option>
     </select></label>
@@ -223,6 +224,7 @@ async function start() {
   scaleControls();
   speedControls();
   autosaveControls();
+  gameOptionControls();
   videoControls();
   if (!location.search) { launch(); return; }
   const args = ['--frames', query.get('frames') || '1', ...(query.get('pattern') === '1' ? ['--pattern'] : []),
@@ -328,6 +330,17 @@ function speedControls() {
   button.onclick = () => { portSettings.speed = 3 - portSettings.speed; render(); saveSettings(); button.blur(); };
   render();
 }
+// Changes to the game itself, one bit each as in port/psyq/options.h (docs/port/game-options.md). Each has a field in
+// portSettings.game and a checkbox with the same id.
+const GAME_OPTIONS = {short_fades: 1};
+const gameOptions = () => Object.entries(GAME_OPTIONS).reduce((mask, [name, bit]) => mask | (portSettings.game[name] ? bit : 0), 0);
+function gameOptionControls() {
+  for (const name in GAME_OPTIONS) {
+    const box = document.getElementById(name);
+    box.checked = portSettings.game[name];
+    box.onchange = () => { portSettings.game[name] = box.checked; saveSettings(); window.Module?.publishOptions?.(); box.blur(); };
+  }
+}
 function autosaveControls() {
   const select = document.querySelector('#autosave');
   select.value = portSettings.autosave;
@@ -412,7 +425,7 @@ function boot(args, audioContext, resume = query.get('continue')) {
   cancelRemap?.();
   document.querySelector('#launcher').hidden = true;
   document.querySelector('#game').hidden = false;
-  document.querySelector('#game').append(document.querySelector('#volume-control'), document.querySelector('#scale'), document.querySelector('#speed'), document.querySelector('#video-controls'), document.querySelector('#slots'));
+  document.querySelector('#game').append(document.querySelector('#volume-control'), document.querySelector('#scale'), document.querySelector('#speed'), document.querySelector('#video-controls'), document.querySelector('#game-options'), document.querySelector('#slots'));
   // Its buttons start a game: the running one brings its own list (saveStates).
   document.querySelector('#slot-list').replaceChildren(); document.querySelector('#slots').hidden = true;
   window.Module = {
@@ -832,11 +845,11 @@ const LABELS = {select: 'Select', start: 'Start', up: 'Arriba', right: 'Derecha'
   fast: 'Avance rápido'};
 const FAST_FORWARD = 4;
 // PortSettings (AD-13): JSON with snake_case keys in IndexedDB "dw1", store "settings", key "port_settings".
-const SETTINGS_VERSION = 9;
+const SETTINGS_VERSION = 10;
 let portSettings, settingsWritable = false, cancelRemap;
 // The default mapping of docs/port/controls.md: keyboard codes and W3C standard gamepad indices.
 function defaultSettings() {
-  return {schema_version: SETTINGS_VERSION, stick_dpad: false, volume: 1, scale: 1, speed: 1, autosave: 60, video: {resolution: 1, smooth: false, wide: false}, partner_panel: false, controls: {
+  return {schema_version: SETTINGS_VERSION, stick_dpad: false, volume: 1, scale: 1, speed: 1, autosave: 60, video: {resolution: 1, smooth: false, wide: false}, partner_panel: false, game: {short_fades: false}, controls: {
     keyboard: {select: ['Backspace'], start: ['Enter'], up: ['ArrowUp', 'KeyW'], right: ['ArrowRight', 'KeyD'],
       down: ['ArrowDown', 'KeyS'], left: ['ArrowLeft', 'KeyA'], l2: ['Digit1'], r2: ['Digit3'], l1: ['KeyQ'],
       r1: ['KeyE'], triangle: ['KeyI'], circle: ['KeyL'], cross: ['KeyK'], square: ['KeyJ'], fast: ['KeyF']},
@@ -865,7 +878,8 @@ const MIGRATIONS = {
   5: value => ({...value, schema_version: 6, autosave: 60}),
   6: value => ({...value, schema_version: 7, video: {resolution: 1, smooth: false}}),
   7: value => ({...value, schema_version: 8, video: {...value.video, wide: false}}),
-  8: value => ({...value, schema_version: 9, partner_panel: false})
+  8: value => ({...value, schema_version: 9, partner_panel: false}),
+  9: value => ({...value, schema_version: 10, game: {short_fades: false}})
 };
 // Keep the ready connection so pagehide can start its transaction synchronously.
 let dwDatabase;
@@ -1029,6 +1043,7 @@ function validSettings(value) {
     typeof value.volume === 'number' && Number.isFinite(value.volume) && value.volume >= 0 && value.volume <= 1 &&
     [1, 2, 3, 4].includes(value.scale) && [1, 2].includes(value.speed) && [0, 30, 60, 300].includes(value.autosave) &&
     [1, 2, 3, 4].includes(value.video?.resolution) && typeof value.video.smooth === 'boolean' && typeof value.video.wide === 'boolean' && typeof value.partner_panel === 'boolean' &&
+    Object.keys(GAME_OPTIONS).every(name => typeof value.game?.[name] === 'boolean') &&
     lists(value.controls?.keyboard, c => typeof c === 'string' && c !== '') &&
     lists(value.controls?.gamepad, i => Number.isInteger(i) && i >= 0);
 }
@@ -1146,7 +1161,9 @@ function controlsEditor() {
 // The main thread samples; the game thread latches the last sample at each VBlank (port/host/web/input.c).
 function inputControls() {
   // Indices of the enum in port/host/web/input.c.
-  const words = new Int32Array(HEAPU8.buffer, Module._web_input_address(), 5);
+  const words = new Int32Array(HEAPU8.buffer, Module._web_input_address(), 6);
+  Module.publishOptions = () => Atomics.store(words, 5, gameOptions());
+  Module.publishOptions();
   const speed = new Int32Array(HEAPU8.buffer, Module._web_control_address() + 6 * 4, 1); // SPEED in port/host/web/pace.c
   const stick = document.querySelector('#stick-dpad');
   const held = new Set();

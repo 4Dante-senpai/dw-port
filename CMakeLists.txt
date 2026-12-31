@@ -518,6 +518,9 @@ if(NOT EMSCRIPTEN)
     # Edited save cards that load an overlay in minutes (triage row 28: fishing divided by zero on entry).
     add_test(NAME scene_starts COMMAND python3 -I -B ${CMAKE_SOURCE_DIR}/tools/port/scenes/starts.py
       $<TARGET_FILE:dw1> ${CMAKE_BINARY_DIR}/scenes/starts)
+    add_test(NAME scene_short_fades COMMAND python3 -I -B ${CMAKE_SOURCE_DIR}/tools/port/scenes/test_short_fades.py
+      $<TARGET_FILE:dw1> ${CMAKE_BINARY_DIR}/scenes/short_fades)
+    set_tests_properties(scene_short_fades PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT ${DW1_PLAYTEST_TIMEOUT} FIXTURES_REQUIRED disc_pack)
     set_tests_properties(scene_starts PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT ${DW1_PLAYTEST_TIMEOUT} FIXTURES_REQUIRED disc_pack)
     add_test(NAME scene_maps COMMAND ${CMAKE_COMMAND} -E env DW1_JOBS=4 python3 -I -B ${CMAKE_SOURCE_DIR}/tools/port/scenes/starts.py
       $<TARGET_FILE:dw1> ${CMAKE_BINARY_DIR}/scenes/maps maps)

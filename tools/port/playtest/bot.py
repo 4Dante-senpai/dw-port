@@ -34,10 +34,13 @@ FIGHT_GS = (1, 2, 3, 4)  # GAME_STATE values that are a fight
 SLEEPY, HUNGRY, UNHAPPY, INJURED, SICK = 1, 4, 16, 32, 64
 
 
-def read_inputs(path):
+def read_inputs(path, options=False):
+    """(VBlank, mask) pairs. With options, a third column of game options is accepted, and dropped."""
     events = []
     for line in Path(path).read_text().splitlines():
         fields = line.split()
+        if len(fields) == 3 and options:
+            int(fields.pop(), 16)
         if len(fields) != 2:
             raise ValueError('expected VBlank and hex mask')
         k, mask = int(fields[0]), int(fields[1], 16)

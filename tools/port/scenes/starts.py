@@ -66,6 +66,8 @@ STARTS = {
     "fish_map6": (3, 9000, dict(screen=6, hour=12), FISHING),
     "fish_map8": (3, 6000, dict(screen=8)),
     "kar": (5, 14000, dict(screen=235, hour=12), dict(at=(400, 0), inputs=taps(1700, 2300) + ",2340 0080,2352 0000" + taps(2440, 14000))),
+    # The same walk with the short fades (port/psyq/options.h) turned on just before leaving the map.
+    "kar_short": (5, 4500, dict(screen=235, hour=12), dict(at=(400, 0), inputs=taps(1700, 2300) + ",2340 0080 1,2352 0000" + taps(2440, 4500))),
     "dget": (12, 6000, dict(screen=0xD0)),
     "std": (2, 10000, dict(screen=0xD0, hour=12), TOURNAMENT),
     "trn2": (13, 6000, dict(screen=107), dict(at=(-750, 950), inputs=taps(1700, 6000))),

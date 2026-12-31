@@ -91,8 +91,8 @@ Se guarda en IndexedDB (base `dw1`, almacén `settings`, clave `port_settings`) 
 instante, como JSON con claves `snake_case`:
 
 ```json
-{"schema_version": 9, "stick_dpad": false, "volume": 1, "scale": 1, "speed": 1, "autosave": 60,
- "video": {"resolution": 1, "smooth": false, "wide": false}, "partner_panel": false,
+{"schema_version": 10, "stick_dpad": false, "volume": 1, "scale": 1, "speed": 1, "autosave": 60,
+ "video": {"resolution": 1, "smooth": false, "wide": false}, "partner_panel": false, "game": {"short_fades": false},
  "controls": {"keyboard": {"cross": ["KeyK"], "up": ["ArrowUp", "KeyW"]},
               "gamepad": {"cross": [0], "l2": [6]}}}
 ```
