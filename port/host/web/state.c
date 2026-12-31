@@ -37,7 +37,8 @@ int plat_state_pending(void) { return atomic_load(&words[LOAD]) != 0; }
 void plat_state_point(void)
 {
     web_partner_present();
-    if (atomic_load(&words[LOAD])) {
+    uint32_t loaded = atomic_exchange(&words[LOAD], 0);
+    if (loaded) {
         if (!loading || loading_size != port_state_size()) { fprintf(stderr, "savestate: wrong size\n"); exit(1); }
         port_state_get(loading);
         web_audio_bind();
@@ -45,12 +46,10 @@ void plat_state_point(void)
         web_input_load("state.txt");
         web_pace_restart();
         web_state_vblank();
-        /* From here on, not at the request: the abandoned run could still record an input. */
-        MAIN_THREAD_EM_ASM({ Module.states.loaded(); });
     }
     if (!port_state_size()) return; /* this page keeps no states */
     /* A load needs its own copy at once: the last one belongs to the run it abandoned. */
-    uint32_t now = port_playtest_vblank(), taken = atomic_load(&words[COPIES]), loaded = atomic_exchange(&words[LOAD], 0);
+    uint32_t now = port_playtest_vblank(), taken = atomic_load(&words[COPIES]);
     if (!loaded && taken && now - atomic_load(&words[BASE_VBLANK]) < COPY_VBLANKS) return;
     /* Alternate buffers: the Shell reads the last copy while the next one is written. */
     void **copy = &copies[taken & 1];
@@ -62,4 +61,7 @@ void plat_state_point(void)
     atomic_store(&words[BASE_ADDRESS], (uint32_t)(uintptr_t)*copy);
     atomic_store(&words[BASE_VBLANK], now);
     atomic_store(&words[COPIES], taken + 1);
+    /* Not at the request: the abandoned run could still record an input. Nor before this copy: the Shell would take
+     * the last one of that run for the current game. */
+    if (loaded) MAIN_THREAD_EM_ASM({ Module.states.loaded(); });
 }

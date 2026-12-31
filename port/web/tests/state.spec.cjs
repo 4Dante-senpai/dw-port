@@ -389,3 +389,100 @@ test('a state brings back the game options it was played with', async ({page}) =
   expect(result.digest).not.toBe(nativeDigest(bytes, result.inputs.replace(/ [01]$/gm, ''), end));
   expect(failures).toEqual([]);
 });
+
+// Story 10.4 (FR-24). In the world the game goes back to a copy; in a battle it replays up to 10 s before.
+for (const [name, save, wait] of [['trn', 2600, false], ['std', 5000, true]]) test(`${name}: rewinds 10 s or more, with every video option, and matches native`, async ({page}, info) => {
+  test.setTimeout(1800000);
+  const failures = errors(page), bytes = fs.readFileSync(path.join(directory, name + '.mcd')), end = save + 2400;
+  await seed(page, 'us.pack', fs.readFileSync(`${process.env.DW1_WEB_BUILD}/us.pack.sha256`, 'utf8').trim());
+  await shell(page);
+  await card(page, 0, bytes);
+  await page.goto(`/?cards=1&pack=1&frames=0&replay=playtest_start_${name}&vblanks=20000&record-inputs=1&capture-mark=runMainMenu&capture-vblank=1000000&states=1`);
+  await until(page, save);
+  expect(await page.evaluate(() => Module.states.store('manual'))).toBe(true);
+  await page.goto('/');
+  await expect(page.locator('#rewind-enabled')).not.toBeChecked();
+  await page.locator('#options').evaluate(details => { details.open = true; });
+  await page.locator('#rewind-enabled').check();
+  await page.goto(`/?cards=1&pack=1&frames=0&vblanks=${end}&record-inputs=1&digest=1&digest-every=60&states=1&continue=manual`);
+  await expect.poll(() => page.evaluate(() => window.Module?.continued !== undefined && !Module.states.replaying()), {timeout: 300000}).toBe(true);
+  await page.bringToFront();
+  await page.locator('#speed').click();
+  await page.locator('#resolution').selectOption('2');
+  await page.locator('#smooth').check();
+  await page.locator('#wide').check();
+  // Left is held across the point the game goes back to; Square is only pressed in what is undone.
+  const from = await vblank(page);
+  await page.keyboard.down('ArrowLeft');
+  await until(page, from + (wait ? 900 : 1200));
+  await page.keyboard.up('ArrowLeft');
+  await page.keyboard.press('KeyJ', {delay: 200});
+  await expect.poll(() => page.evaluate(() => Module.recordedInputs)).toMatch(/ 8000$/m);
+  await page.keyboard.press('F7');
+  await expect(page.locator('#state-status')).toContainText('Rebobinado', {timeout: 300000});
+  await expect(page.locator('#state-status')).toContainText('Memory card');
+  const rewound = await page.evaluate(() => Module.states.rewound);
+  console.log(`${name} ${info.project.name}: ${JSON.stringify(rewound)}`);
+  expect(rewound.from - rewound.until).toBeGreaterThanOrEqual(600);
+  if (wait) { expect(rewound.from - rewound.until).toBe(600); await expect(page.locator('#state-status')).toContainText('de espera'); }
+  else expect(rewound.until).toBe(rewound.copy);
+  expect(rewound.until).toBeGreaterThan(from);
+  expect(await page.evaluate(() => Module.recordedInputs)).toMatch(/ 0080\n/);
+  expect(await page.evaluate(() => Module.recordedInputs)).not.toMatch(/ 8000$/m);
+  await page.keyboard.press('KeyK', {delay: 200});
+  await finish(page);
+  const result = await page.evaluate(() => Module.playtestSnapshot);
+  expect(result.vblank).toBe(end);
+  expect(result.digest).toBe(nativeDigest(bytes, result.inputs, end));
+  expect(failures).toEqual([]);
+});
+
+test('rewinding costs nothing until used: off by default, on time and within its memory when on', async ({page}, info) => {
+  test.setTimeout(900000);
+  const failures = errors(page), name = 'trn';
+  await seed(page, 'us.pack', fs.readFileSync(`${process.env.DW1_WEB_BUILD}/us.pack.sha256`, 'utf8').trim());
+  await shell(page);
+  await card(page, 0, fs.readFileSync(path.join(directory, name + '.mcd')));
+  await page.goto(`/?cards=1&pack=1&frames=0&replay=playtest_start_${name}&vblanks=9000&record-inputs=1&capture-mark=runMainMenu&capture-vblank=1000000&states=1`);
+  await until(page, 2600);
+  await expect(page.locator('#rewind')).toBeHidden();
+  expect(await page.evaluate(() => Module.states.kept())).toEqual({copies: 0, bytes: 0});
+  expect(await page.evaluate(() => Module.states.store('auto'))).toBe(true);
+  await page.goto('/');
+  await page.locator('#options').evaluate(details => { details.open = true; });
+  await page.locator('#rewind-enabled').check();
+  await page.locator('#continue').click();
+  await expect.poll(() => page.evaluate(() => window.Module?.continued ?? 0), {timeout: 60000}).toBeGreaterThan(2000);
+  await expect(page.locator('#rewind')).toBeVisible();
+  await expect(page.locator('#rewind')).toBeDisabled();
+  await page.waitForTimeout(5000);
+  const before = await page.evaluate(() => ({...Module.control(), ...Module.audioStats()}));
+  await page.waitForTimeout(75000); // long enough to fill the limit and reuse the first copies
+  const after = await page.evaluate(() => ({...Module.control(), ...Module.audioStats()}));
+  const kept = await page.evaluate(() => Module.states.kept());
+  console.log(`${info.project.name}: ${JSON.stringify(kept)}, ${after.late - before.late} late of ${after.paced - before.paced}`);
+  expect(kept.copies).toBe(Math.floor((64 << 20) / (kept.bytes / kept.copies)));
+  expect(kept.bytes).toBeLessThanOrEqual(64 << 20);
+  expect((after.late - before.late) / (after.paced - before.paced)).toBeLessThan(0.01);
+  expect(after.underruns).toBe(before.underruns);
+  // The autosave is taken again at once, and it is of the game that goes on.
+  const old = await page.evaluate(() => readState('auto'));
+  await page.locator('#rewind').click();
+  await expect.poll(async () => (await page.evaluate(() => readState('auto'))).copy.id).not.toBe(old.copy.id);
+  const auto = await page.evaluate(() => readState('auto')), first = await page.evaluate(() => Module.states.rewound);
+  expect(auto.copy.vblank).toBe(first.copy);
+  expect(auto.until).toBeGreaterThanOrEqual(auto.copy.vblank);
+  await page.evaluate(() => { delete Module.states.rewound; });
+  await expect(page.locator('#rewind')).toBeEnabled();
+  // One after another, each at least 10 s earlier than the last.
+  for (let i = 0; i < 3; i++) {
+    const vblank = await page.evaluate(() => Module.states.vblank());
+    await page.locator('#rewind').click();
+    await expect.poll(() => page.evaluate(() => Module.states.rewound?.from ?? 0)).toBeGreaterThanOrEqual(vblank);
+    const rewound = await page.evaluate(() => Module.states.rewound);
+    expect(rewound.from - rewound.until).toBeGreaterThanOrEqual(600);
+    await page.evaluate(() => { delete Module.states.rewound; });
+    await expect(page.locator('#rewind')).toBeEnabled();
+  }
+  expect(failures).toEqual([]);
+});

@@ -96,6 +96,7 @@
   <output id="keys-view" aria-live="off" hidden></output>
   <button id="pause" hidden>Pausa</button>
   <button id="fullscreen">Pantalla completa</button>
+  <button id="rewind" hidden>Rebobinar 10 s (F7)</button>
   <span id="state-status" role="status"></span>
   <button id="partner-toggle" hidden aria-controls="partner">Estado del Digimon (F9)</button>
   <button id="record-inputs" hidden>Descargar inputs</button>
@@ -148,6 +149,7 @@
     <label>Guardado automático <select id="autosave">
       <option value="0">No</option><option value="30">Cada 30 s</option><option value="60">Cada minuto</option><option value="300">Cada 5 minutos</option>
     </select></label>
+    <label><input id="rewind-enabled" type="checkbox"> Poder rebobinar (usa hasta 64 MB de memoria)</label>
     <table id="controls">
       <thead><tr><th>PlayStation</th><th>Teclado</th><th>Gamepad</th><th></th></tr></thead>
       <tbody></tbody>
@@ -345,6 +347,9 @@ function autosaveControls() {
   const select = document.querySelector('#autosave');
   select.value = portSettings.autosave;
   select.onchange = () => { portSettings.autosave = Number(select.value); saveSettings(); };
+  const rewind = document.querySelector('#rewind-enabled');
+  rewind.checked = portSettings.rewind;
+  rewind.onchange = () => { portSettings.rewind = rewind.checked; saveSettings(); };
 }
 // Both apply from the next frame (port/host/web/present_gl.c); "original" is the software Renderer.
 function applyVideo() {
@@ -570,7 +575,7 @@ async function saveStates(resume) {
   const build = stateBuild(dw1State);
   const message = document.querySelector('#state-status');
   const copies = {}; // the copy each stored record belongs to
-  let loading;
+  let loading, progress = 'Recuperando la partida…';
   const busy = () => loading || read(VBLANK) < read(UNTIL);
   // Recorded inputs up to a VBlank, and after it. The cut is near the end, whatever the length of the game.
   const split = (text, vblank) => {
@@ -643,22 +648,68 @@ async function saveStates(resume) {
     if (busy()) throw Error('ya hay una carga en curso');
     if (!state || state.build !== build) throw Error('el estado es de otra versión del port');
     if (copy?.id !== state.copy.id) throw Error('el estado guardado está incompleto');
-    // The line before the cut holds the buttons that were down at the copy.
-    const down = copy.inputs.slice(copy.inputs.lastIndexOf('\n', copy.inputs.length - 2) + 1);
-    FS.writeFile('state.txt', down + state.inputs);
-    HEAPU8.set(new Uint8Array(copy.data), Module._web_state_buffer(copy.data.byteLength));
-    loading = {before: copy.inputs, vblank: state.copy.vblank};
-    const finished = new Promise(resolve => { loading.done = resolve; });
-    Atomics.store(words, UNTIL, state.until);
-    Atomics.store(words, LOAD, 1);
-    // Any other stored copy belongs to the game being abandoned.
-    for (const other in copies) delete copies[other];
+    const finished = load(new Uint8Array(copy.data), copy.inputs, state.copy.vblank, state.until, state.inputs);
     copies[name] = state.copy;
     own = name === 'auto';
+    past.length = 0;
     return {finished};
+  }
+  // Puts the game back at a copy; it replays `inputs` up to the VBlank `until`.
+  function load(data, before, vblank, until, inputs) {
+    // The line before the cut holds the buttons that were down at the copy.
+    const down = before.slice(before.lastIndexOf('\n', before.length - 2) + 1);
+    FS.writeFile('state.txt', down + inputs);
+    HEAPU8.set(data, Module._web_state_buffer(data.length));
+    loading = {before, vblank};
+    const finished = new Promise(resolve => { loading.done = resolve; });
+    Atomics.store(words, UNTIL, until);
+    Atomics.store(words, LOAD, 1);
+    // Any stored copy belongs to the game being abandoned.
+    for (const other in copies) delete copies[other];
+    return finished;
+  }
+  // Rewinding: the last copies of this game, oldest first, in memory only. The limit is in docs/port/save-states.md.
+  const REWIND_BYTES = 64 << 20, REWIND_VBLANKS = 600;
+  const past = [];
+  let kept = 0, rate = 200; // VBlanks replayed per second, measured each time rewinding has to wait
+  function keep() {
+    const taken = read(COPIES);
+    if (taken === kept || busy()) return;
+    kept = taken;
+    const vblank = read(BASE_VBLANK), address = read(BASE_ADDRESS), size = read(SIZE);
+    if (vblank <= past.at(-1)?.vblank) return; // the one a load takes at once
+    // The oldest buffer is reused, so a long game allocates nothing.
+    const data = (past.length + 1) * size > REWIND_BYTES ? past.shift().data : new Uint8Array(size);
+    data.set(HEAPU8.subarray(address, address + size));
+    if (read(COPIES) === taken) past.push({vblank, data});
+  }
+  const target = () => past.findLast(copy => copy.vblank <= read(VBLANK) - REWIND_VBLANKS);
+  // In the world the game goes back to a copy, 10 to 15 s earlier, at once. A battle has no copies: it starts from the
+  // last one and is replayed up to 10 s before now.
+  async function rewind() {
+    if (busy()) return '';
+    const copy = target();
+    if (!copy || Module.finished !== undefined) return 'Todavía no hay 10 segundos de juego para rebobinar.';
+    const now = read(VBLANK), point = now - REWIND_VBLANKS;
+    const until = point - copy.vblank > 300 ? point : copy.vblank, wait = until - copy.vblank;
+    const [before, after] = split(split(Module.recordedInputs || '', until)[0], copy.vblank);
+    past.length = past.indexOf(copy) + 1;
+    progress = wait ? `Rebobinando: espera de unos ${Math.ceil(wait / rate)} s…` : 'Rebobinando…';
+    const finished = load(copy.data, before, copy.vblank, until, after);
+    Module.resume?.();
+    await finished;
+    const started = performance.now();
+    while (busy()) await new Promise(resolve => setTimeout(resolve, 50));
+    const seconds = (performance.now() - started) / 1000;
+    if (wait) rate = wait / seconds;
+    Module.states.rewound = {from: now, copy: copy.vblank, until, seconds};
+    // The stored autosave is of the game that was undone.
+    if (portSettings.autosave && own) store('auto').catch(() => {});
+    return `Rebobinado ${Math.round((now - until) / 60)} s${wait ? `, con ${seconds.toFixed(1)} s de espera` : ''}. Lo que el juego ya guardó en la Memory card no se deshace.`;
   }
   Module.states = {
     store, restore: async name => (await request(name)).finished, copies: () => read(COPIES), vblank: () => read(VBLANK), replaying: () => busy(),
+    kept: () => ({copies: past.length, bytes: past.reduce((sum, copy) => sum + copy.data.length, 0)}),
     // Called by the game thread once its memory is the saved one.
     loaded() {
       Module.recordedInputs = loading.before; // the replay records the rest again
@@ -675,11 +726,24 @@ async function saveStates(resume) {
     save: async slot => await store(slot) ? 'Partida guardada.' : 'Todavía no hay partida para guardar.',
     load: async slot => { const {finished} = await request(slot); Module.resume?.(); await finished; return 'Partida cargada.'; }
   }).catch(error => { message.textContent = 'No se pueden leer las partidas guardadas: ' + error.message + '.'; });
+  const rewindButton = document.querySelector('#rewind');
+  Module.rewind = async () => {
+    if (rewindButton.hidden) return;
+    rewindButton.blur();
+    try { const text = await rewind(); if (text) message.textContent = text; }
+    catch (error) { message.textContent = stateError(error); }
+  };
+  rewindButton.onclick = Module.rewind;
   let last = performance.now();
   setInterval(() => {
     refreshSlots?.();
-    if (busy()) message.textContent = 'Recuperando la partida…';
-    else if (message.textContent === 'Recuperando la partida…') message.textContent = '';
+    if (busy()) message.textContent = progress;
+    else if (message.textContent === progress) message.textContent = '';
+    if (!busy()) progress = 'Recuperando la partida…';
+    if (portSettings.rewind) keep();
+    else past.length = 0;
+    rewindButton.hidden = !portSettings.rewind;
+    rewindButton.disabled = busy() || Module.finished !== undefined || !target();
     if (!portSettings.autosave || performance.now() - last < portSettings.autosave * 1000) return;
     last = performance.now();
     store('auto').catch(error => { message.textContent = stateError(error); });
@@ -845,11 +909,11 @@ const LABELS = {select: 'Select', start: 'Start', up: 'Arriba', right: 'Derecha'
   fast: 'Avance rápido'};
 const FAST_FORWARD = 4;
 // PortSettings (AD-13): JSON with snake_case keys in IndexedDB "dw1", store "settings", key "port_settings".
-const SETTINGS_VERSION = 10;
+const SETTINGS_VERSION = 11;
 let portSettings, settingsWritable = false, cancelRemap;
 // The default mapping of docs/port/controls.md: keyboard codes and W3C standard gamepad indices.
 function defaultSettings() {
-  return {schema_version: SETTINGS_VERSION, stick_dpad: false, volume: 1, scale: 1, speed: 1, autosave: 60, video: {resolution: 1, smooth: false, wide: false}, partner_panel: false, game: {short_fades: false}, controls: {
+  return {schema_version: SETTINGS_VERSION, stick_dpad: false, volume: 1, scale: 1, speed: 1, autosave: 60, video: {resolution: 1, smooth: false, wide: false}, partner_panel: false, game: {short_fades: false}, rewind: false, controls: {
     keyboard: {select: ['Backspace'], start: ['Enter'], up: ['ArrowUp', 'KeyW'], right: ['ArrowRight', 'KeyD'],
       down: ['ArrowDown', 'KeyS'], left: ['ArrowLeft', 'KeyA'], l2: ['Digit1'], r2: ['Digit3'], l1: ['KeyQ'],
       r1: ['KeyE'], triangle: ['KeyI'], circle: ['KeyL'], cross: ['KeyK'], square: ['KeyJ'], fast: ['KeyF']},
@@ -879,7 +943,8 @@ const MIGRATIONS = {
   6: value => ({...value, schema_version: 7, video: {resolution: 1, smooth: false}}),
   7: value => ({...value, schema_version: 8, video: {...value.video, wide: false}}),
   8: value => ({...value, schema_version: 9, partner_panel: false}),
-  9: value => ({...value, schema_version: 10, game: {short_fades: false}})
+  9: value => ({...value, schema_version: 10, game: {short_fades: false}}),
+  10: value => ({...value, schema_version: 11, rewind: false})
 };
 // Keep the ready connection so pagehide can start its transaction synchronously.
 let dwDatabase;
@@ -1042,7 +1107,7 @@ function validSettings(value) {
   return value && typeof value === 'object' && typeof value.stick_dpad === 'boolean' &&
     typeof value.volume === 'number' && Number.isFinite(value.volume) && value.volume >= 0 && value.volume <= 1 &&
     [1, 2, 3, 4].includes(value.scale) && [1, 2].includes(value.speed) && [0, 30, 60, 300].includes(value.autosave) &&
-    [1, 2, 3, 4].includes(value.video?.resolution) && typeof value.video.smooth === 'boolean' && typeof value.video.wide === 'boolean' && typeof value.partner_panel === 'boolean' &&
+    [1, 2, 3, 4].includes(value.video?.resolution) && typeof value.video.smooth === 'boolean' && typeof value.video.wide === 'boolean' && typeof value.partner_panel === 'boolean' && typeof value.rewind === 'boolean' &&
     Object.keys(GAME_OPTIONS).every(name => typeof value.game?.[name] === 'boolean') &&
     lists(value.controls?.keyboard, c => typeof c === 'string' && c !== '') &&
     lists(value.controls?.gamepad, i => Number.isInteger(i) && i >= 0);
@@ -1233,6 +1298,10 @@ function inputControls() {
     e.preventDefault();
     view.hidden = false;
     if (Module.keys.marks.length < 100) Module.keys.marks.push(Module.playtestSnapshot?.vblank ?? 0);
+  }, true);
+  addEventListener('keydown', e => {
+    if (e.code !== 'F7' || e.repeat || e.ctrlKey || e.altKey || e.metaKey || 'F7' in keys || !portSettings.rewind) return;
+    e.preventDefault(); Module.rewind?.();
   }, true);
   addEventListener('keydown', e => {
     if (e.code !== 'F9' || e.repeat || e.ctrlKey || e.altKey || e.metaKey || 'F9' in keys) return;

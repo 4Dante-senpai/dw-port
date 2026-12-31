@@ -87,3 +87,21 @@ dw1 --state-ranges dw1.ranges --load-state FILE ...
 - `web_state` prueba el guardado de la v1, la confirmación, el error de espacio (simulado: ninguno de los dos navegadores
   permite fijar la cuota desde la prueba) y cargar en una página recién abierta con ×2, 3D al doble, sin temblor y 16:9, en el
   mapa y en combate, contra el digest nativo.
+
+## Rebobinar (historia 10.4)
+
+- Apagado por defecto (`rewind` en PortSettings). Encendido, la Shell guarda en memoria, nunca en disco, cada copia que el hilo
+  del Juego ya toma cada 300 VBlanks: el Juego no hace nada nuevo y ningún digest cambia.
+- **Límite de memoria: 64 MiB** (`REWIND_BYTES`), unas 12 copias de 5,1 MB, cerca de un minuto. Al llenarse se reutiliza el buffer
+  más viejo.
+- **En el mundo** carga la última copia tomada al menos 600 VBlanks (10 s) antes, sin reproducir nada: vuelve entre 10 y 15 s.
+- **En combate** no hay copias desde que empezó. Carga la última anterior y, si queda a más de 300 VBlanks del punto
+  buscado, reproduce los inputs hasta 10 s antes. La Shell
+  avisa la espera estimada, con el ritmo de la última espera (200 VBlanks por segundo hasta medir una), y al terminar muestra la real.
+- La grabación se corta en el punto al que se volvió: repetirla da el mismo digest en nativo, salvo que el
+  Juego haya escrito en la Memory card en el tramo deshecho: la repetición no tiene esa escritura. El autosave guardado era de la
+  partida deshecha, así que se toma otro enseguida.
+- Cargar un estado o una ranura vacía las copias: son de otra partida.
+- Una escritura en la Memory card no se deshace, y la Shell lo dice cada vez. Después de volver, el Juego ve la card como recién
+  cambiada y vuelve a leer su directorio.
+

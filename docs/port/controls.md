@@ -91,8 +91,8 @@ Se guarda en IndexedDB (base `dw1`, almacén `settings`, clave `port_settings`) 
 instante, como JSON con claves `snake_case`:
 
 ```json
-{"schema_version": 10, "stick_dpad": false, "volume": 1, "scale": 1, "speed": 1, "autosave": 60,
- "video": {"resolution": 1, "smooth": false, "wide": false}, "partner_panel": false, "game": {"short_fades": false},
+{"schema_version": 11, "stick_dpad": false, "volume": 1, "scale": 1, "speed": 1, "autosave": 60,
+ "video": {"resolution": 1, "smooth": false, "wide": false}, "partner_panel": false, "game": {"short_fades": false}, "rewind": false,
  "controls": {"keyboard": {"cross": ["KeyK"], "up": ["ArrowUp", "KeyW"]},
               "gamepad": {"cross": [0], "l2": [6]}}}
 ```
@@ -154,6 +154,9 @@ Juego, con el digest nativo.
 - El guardado automático se toma cada minuto (Opciones: no, 30 s, 1 o 5 minutos), al ocultar la pestaña y al cerrarla.
   La Shell ofrece «Continuar donde estaba» al volver.
 - Un estado guardado en combate se recupera reproduciendo el combate sin sonido hasta ese punto: tarda unos segundos.
+- «Rebobinar 10 s» (`F7`, historia 10.4) aparece si se activa «Poder rebobinar» en Opciones. En el mundo vuelve entre 10 y 15 s;
+  en combate largo, 10 s justos, y avisa la espera. Se puede repetir hasta cerca de un minuto. Lo que el Juego ya guardó en la
+  Memory card no se deshace.
 - Los estados no modifican la Memory card y dejan de servir cuando se actualiza el port: para conservar la partida entre
   versiones hay que guardar en el Juego.
 
