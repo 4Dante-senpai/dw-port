@@ -148,8 +148,9 @@ Juego, con el digest nativo.
 
 ## Save states (historia 9.4)
 
-- «Guardar estado» y «Cargar estado», durante el juego, usan una única posición. Cargar funciona en cualquier momento,
-  también en combate y en pausa.
+- «Partidas guardadas» tiene seis ranuras con captura, fecha, tiempo de juego y un nombre editable (historia 10.2). Se guarda
+  durante el juego y se carga ahí o desde la página de inicio, en cualquier momento, también en combate y en pausa.
+  Reemplazar y borrar piden un segundo clic.
 - El guardado automático se toma cada minuto (Opciones: no, 30 s, 1 o 5 minutos), al ocultar la pestaña y al cerrarla.
   La Shell ofrece «Continuar donde estaba» al volver.
 - Un estado guardado en combate se recupera reproduciendo el combate sin sonido hasta ese punto: tarda unos segundos.

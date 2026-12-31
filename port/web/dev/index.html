@@ -38,7 +38,7 @@
   #welcome[hidden] ~ #drop-zone { padding: 12px 16px; border-width: 1px; color: var(--soft); font-weight: 400; }
   #progress { width: 100%; height: 16px; margin-bottom: 16px; accent-color: var(--go); }
   #launcher > p:empty { display: none; }
-  #play:enabled, #continue, #continue-previous, #continue-saved { min-height: 52px; padding: 8px 28px; font-weight: 700; }
+  #play:enabled, #continue, #continue-previous { min-height: 52px; padding: 8px 28px; font-weight: 700; }
   #play:enabled { border-color: var(--go); background: var(--go); color: #22150a; }
   #play:enabled:hover { border-color: var(--text); }
   details { margin-top: 16px; border: 2px solid var(--edge); border-radius: 12px; }
@@ -53,6 +53,13 @@
   #options button, #options select { margin: 4px 0; }
   #card-slots > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 8px 0; }
   #card-slots input { flex: 1; min-width: 180px; }
+  #slots { max-width: 640px; margin: 16px auto 0; text-align: left; }
+  #slot-list { margin: 0; padding: 0; list-style: none; }
+  #slot-list li { display: grid; grid-template-columns: 120px 1fr; gap: 4px 14px; align-items: center; padding: 10px 0; border-top: 1px solid var(--edge); }
+  #slot-list img, #slot-list .empty { grid-row: 1 / 4; width: 120px; height: 90px; object-fit: contain; background: var(--shell); }
+  #slot-list input { width: 100%; min-width: 0; min-height: 36px; padding: 4px 8px; border: 1px solid var(--edge); border-radius: 6px; background: var(--shell); color: inherit; font: inherit; }
+  #slot-list p { margin: 0; color: var(--soft); font-size: 14px; }
+  #slot-list button { margin: 0 4px 4px 0; }
   #launcher > #clear { margin-top: 24px; }
   #build { margin-top: 24px; color: var(--soft); font-size: 14px; overflow-wrap: anywhere; }
   #game { position: relative; padding-top: 10px; margin-bottom: 16px; text-align: center; }
@@ -89,8 +96,6 @@
   <output id="keys-view" aria-live="off" hidden></output>
   <button id="pause" hidden>Pausa</button>
   <button id="fullscreen">Pantalla completa</button>
-  <button id="save-state" hidden>Guardar estado</button>
-  <button id="load-state" hidden disabled>Cargar estado</button>
   <span id="state-status" role="status"></span>
   <button id="partner-toggle" hidden aria-controls="partner">Estado del Digimon (F9)</button>
   <button id="record-inputs" hidden>Descargar inputs</button>
@@ -123,8 +128,11 @@
   <button id="play" disabled>Jugar</button>
   <button id="continue" hidden>Continuar donde estaba</button>
   <button id="continue-previous" hidden>Continuar la partida anterior</button>
-  <button id="continue-saved" hidden>Continuar desde el estado guardado</button>
   <p id="state-warning" role="status"></p>
+  <details id="slots" hidden>
+    <summary>Partidas guardadas</summary>
+    <ol id="slot-list"></ol>
+  </details>
   <details id="options">
     <summary>Opciones</summary>
     <label><input id="stick-dpad" type="checkbox"> Stick izquierdo como cruceta</label>
@@ -404,7 +412,9 @@ function boot(args, audioContext, resume = query.get('continue')) {
   cancelRemap?.();
   document.querySelector('#launcher').hidden = true;
   document.querySelector('#game').hidden = false;
-  document.querySelector('#game').append(document.querySelector('#volume-control'), document.querySelector('#scale'), document.querySelector('#speed'), document.querySelector('#video-controls'));
+  document.querySelector('#game').append(document.querySelector('#volume-control'), document.querySelector('#scale'), document.querySelector('#speed'), document.querySelector('#video-controls'), document.querySelector('#slots'));
+  // Its buttons start a game: the running one brings its own list (saveStates).
+  document.querySelector('#slot-list').replaceChildren(); document.querySelector('#slots').hidden = true;
   window.Module = {
     noInitialRun: true,
     canvas: document.querySelector('#canvas'),
@@ -467,17 +477,84 @@ function boot(args, audioContext, resume = query.get('continue')) {
   script.onerror = () => { status.textContent = 'No se pudo descargar el juego. Recargá la página para reintentar.'; };
   document.head.append(script);
 }
-// Save states (docs/port/save-states.md): "auto" and "manual" in the store "states". Each one is a copy of the game's
+// Save states (docs/port/save-states.md): "auto", "previous" and the SLOTS in the store "states". Each one is a copy of the game's
 // memory ("<name>-copy", ArrayBuffer) and a small record with the inputs from that copy to the VBlank of the save.
 const stateBuild = text => /build ([0-9a-f]{64})/.exec(text)?.[1];
 function readState(name) { return dwStore('states', 'readonly', store => store.get(name)); }
+const stateError = error => error.name === 'QuotaExceededError' ? 'No hay espacio en el navegador para guardar. Las partidas guardadas siguen como estaban.'
+  : 'Estado: ' + error.message + '.';
+// The player's slots. The first one keeps the name of the only manual state there was before them.
+const SLOTS = ['manual', 'slot-2', 'slot-3', 'slot-4', 'slot-5', 'slot-6'];
+// A slot's record also has `shot` (data URL), `played` (minutes) and `name`; the older manual state has none of them.
+// `save` is missing before the game starts. Actions run one at a time and return the text to show, or nothing.
+async function slotList(build, {save, load, ready = () => true}) {
+  const report = document.querySelector(save ? '#state-status' : '#state-warning'), records = {};
+  const rows = await Promise.all(SLOTS.map(async (slot, i) => {
+    const row = document.createElement('li'), title = document.createElement('input'), about = document.createElement('p'), actions = document.createElement('div');
+    row.dataset.slot = slot;
+    title.maxLength = 40; title.setAttribute('aria-label', 'Nombre de la ranura ' + (i + 1));
+    let picture, armed;
+    async function render() {
+      const record = records[slot] = await readState(slot);
+      picture?.remove();
+      picture = document.createElement(record?.shot ? 'img' : 'div');
+      if (record?.shot) { picture.src = record.shot; picture.alt = 'Captura de la ranura ' + (i + 1); } else picture.className = 'empty';
+      row.prepend(picture);
+      title.placeholder = 'Ranura ' + (i + 1); title.value = record?.name || ''; title.disabled = !record;
+      about.textContent = !record ? 'Vacía' : new Date(record.saved).toLocaleString('es') +
+        (record.played === undefined ? '' : ` · ${Math.floor(record.played / 60)} h ${record.played % 60} min de juego`) +
+        (record.build === build ? '' : '. Es de otra versión del port y ya no se puede cargar; la partida de la Memory card sigue disponible.');
+      refresh();
+    }
+    // Replacing and deleting take a second click on the same button; a dialog would stop the picture but not the game.
+    function button(text, question, action, enabled) {
+      const element = document.createElement('button');
+      const disarm = () => { clearTimeout(armed?.timer); if (armed) armed.element.textContent = armed.text; armed = undefined; };
+      element.textContent = text;
+      element.onkeydown = e => { if (e.repeat) e.preventDefault(); }; // a held Enter must not confirm
+      element.onclick = async () => {
+        if (save) element.blur(); // the game's keys, Enter among them, go back to the game
+        if (question && records[slot] && armed?.element !== element) {
+          disarm(); element.textContent = question; armed = {element, text, at: performance.now(), timer: setTimeout(disarm, 5000)};
+          return;
+        }
+        if (armed && performance.now() - armed.at < 400) return; // a double click confirms nothing
+        disarm();
+        try { const text = await action(); if (text) report.textContent = text; }
+        catch (error) {
+          report.textContent = stateError(error);
+        }
+        await render();
+      };
+      element.enabled = enabled;
+      actions.append(element);
+    }
+    if (save) button('Guardar', '¿Reemplazar?', () => save(slot), () => true);
+    button('Cargar', '', () => load(slot), () => records[slot]?.build === build);
+    button('Borrar', '¿Borrar?', () => dwStore('states', 'readwrite', states => { states.delete(slot + '-copy'); return states.delete(slot); }), () => !!records[slot]);
+    title.onchange = () => dwStore('states', 'readwrite', states => {
+      const old = states.get(slot);
+      old.onsuccess = () => { if (old.result) states.put({...old.result, name: title.value.trim()}, slot); };
+      return old;
+    }, undefined, false).catch(error => { report.textContent = 'Estado: ' + error.message + '.'; });
+    title.onkeydown = e => { if (e.code === 'Enter') title.blur(); };
+    const refresh = () => { for (const element of actions.children) element.disabled = !ready() || !element.enabled(); };
+    row.append(title, about, actions);
+    await render();
+    return {row, refresh};
+  }));
+  if (!save && gameStarted) return () => {}; // the game started meanwhile
+  if (save) document.querySelector('#slots summary').onclick = e => e.currentTarget.blur();
+  document.querySelector('#slot-list').replaceChildren(...rows.map(({row}) => row));
+  document.querySelector('#slots').hidden = !save && !SLOTS.some(slot => records[slot]);
+  return () => rows.forEach(({refresh}) => refresh());
+}
 async function saveStates(resume) {
   // Indices of the enum in port/host/web/state.c.
   const words = new Int32Array(HEAPU8.buffer, Module._web_state_address(), 7);
   const [COPIES, BASE_VBLANK, BASE_ADDRESS, SIZE, VBLANK, LOAD, UNTIL] = words.keys();
   const read = index => Atomics.load(words, index) >>> 0;
   const build = stateBuild(dw1State);
-  const save = document.querySelector('#save-state'), load = document.querySelector('#load-state');
   const message = document.querySelector('#state-status');
   const copies = {}; // the copy each stored record belongs to
   let loading;
@@ -498,6 +575,12 @@ async function saveStates(resume) {
     return {build, copy, until, inputs: split(split(Module.recordedInputs || '', until)[0], copy.vblank)[1], saved: Date.now()};
   };
   let own = false; // the stored "auto" belongs to this page's game
+  const shot = () => {
+    const screen = document.querySelector('#screen'), small = document.createElement('canvas');
+    small.height = 120; small.width = Math.round(120 * screen.width / screen.height);
+    small.getContext('2d').drawImage(screen, 0, 0, small.width, small.height);
+    return small.toDataURL('image/jpeg', 0.8);
+  };
   // Resolves to false when there is nothing to save yet (title, new game before the first map).
   async function store(name) {
     if (busy() || Module.finished !== undefined) return false;
@@ -507,7 +590,8 @@ async function saveStates(resume) {
     const data = HEAPU8.slice(address, address + read(SIZE)).buffer;
     // The game writes the other buffer next, so this one was whole unless two more copies started.
     if (read(COPIES) !== taken) return store(name);
-    const copy = {id: crypto.randomUUID(), vblank}, value = record(copy);
+    const copy = {id: crypto.randomUUID(), vblank}, value = record(copy), slot = SLOTS.includes(name);
+    if (slot) Object.assign(value, {shot: shot(), played: Module._web_playtime()});
     const inputs = split(Module.recordedInputs || '', vblank)[0];
     const previous = copies[name], rotate = name === 'auto' && !own;
     // Before the transaction ends: leave() queues its record behind this one.
@@ -516,6 +600,12 @@ async function saveStates(resume) {
     try {
       await dwStore('states', 'readwrite', states => {
         const write = () => { states.put({id: copy.id, data, inputs}, name + '-copy'); return states.put(value, name); };
+        if (slot) {
+          // The name stays: the player gave it to the slot.
+          const old = states.get(name);
+          old.onsuccess = () => { if (old.result?.name) value.name = old.result.name; write(); };
+          return old;
+        }
         if (!rotate) return write();
         // «Jugar» instead of «Continuar» must not cost the last game: its autosave moves to "previous".
         const old = states.get('auto'), oldCopy = states.get('auto-copy');
@@ -524,7 +614,7 @@ async function saveStates(resume) {
           write();
         };
         return oldCopy;
-      }, undefined, !rotate);
+      }, undefined, !rotate && !slot);
     } catch (error) {
       if (copies[name] === copy) copies[name] = previous;
       if (rotate) own = false;
@@ -537,6 +627,7 @@ async function saveStates(resume) {
     if (Module.finished !== undefined) throw Error('el juego terminó');
     if (busy()) throw Error('ya hay una carga en curso');
     const [state, copy] = await Promise.all([readState(name), readState(name + '-copy')]);
+    if (busy()) throw Error('ya hay una carga en curso');
     if (!state || state.build !== build) throw Error('el estado es de otra versión del port');
     if (copy?.id !== state.copy.id) throw Error('el estado guardado está incompleto');
     // The line before the cut holds the buttons that were down at the copy.
@@ -567,25 +658,18 @@ async function saveStates(resume) {
         dwStore('states', 'readwrite', states => states.put(record(copies.auto), 'auto'), {durability: 'strict'}).catch(() => {});
     }
   };
-  const report = async (action, done) => {
-    try { const text = await action(); message.textContent = text ?? done; }
-    catch (error) { message.textContent = 'Estado: ' + error.message + '.'; }
-  };
-  save.onclick = () => {
-    save.blur();
-    report(async () => { if (!await store('manual')) return 'Todavía no hay partida para guardar.'; load.disabled = false; }, 'Estado guardado.');
-  };
-  load.onclick = () => { load.blur(); report(async () => { const {finished} = await request('manual'); Module.resume?.(); await finished; }, 'Estado cargado.'); };
-  save.hidden = load.hidden = false;
-  load.disabled = (await readState('manual').catch(() => null))?.build !== build;
+  const refreshSlots = await slotList(build, {ready: () => !busy(),
+    save: async slot => await store(slot) ? 'Partida guardada.' : 'Todavía no hay partida para guardar.',
+    load: async slot => { const {finished} = await request(slot); Module.resume?.(); await finished; return 'Partida cargada.'; }
+  }).catch(error => { message.textContent = 'No se pueden leer las partidas guardadas: ' + error.message + '.'; });
   let last = performance.now();
   setInterval(() => {
-    save.disabled = busy();
+    refreshSlots?.();
     if (busy()) message.textContent = 'Recuperando la partida…';
     else if (message.textContent === 'Recuperando la partida…') message.textContent = '';
     if (!portSettings.autosave || performance.now() - last < portSettings.autosave * 1000) return;
     last = performance.now();
-    store('auto').catch(error => { message.textContent = 'No se pudo guardar el estado: ' + error.message + '.'; });
+    store('auto').catch(error => { message.textContent = stateError(error); });
   }, 500);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden' && portSettings.autosave) { Module.states.leave(); store('auto').catch(() => {}); }
@@ -1209,7 +1293,7 @@ async function launch() {
     try {
       await request({type:'clear'});
       await dwStore('states', 'readwrite', states => states.clear());
-      for (const id of ['#continue', '#continue-previous', '#continue-saved']) document.querySelector(id).hidden = true;
+      for (const id of ['#continue', '#continue-previous', '#slots']) document.querySelector(id).hidden = true;
       packSha256 = '';
       usable = available = false; state.textContent = 'Pack ausente'; warning.textContent = '';
     } catch (e) { status.textContent = e.message; }
@@ -1295,10 +1379,16 @@ async function launch() {
 // «Continuar» appears next to «Jugar» when this build can load the stored state.
 async function offerStates() {
   try {
-    const states = [['auto', '#continue'], ['previous', '#continue-previous'], ['manual', '#continue-saved']];
+    const states = [['auto', '#continue'], ['previous', '#continue-previous']];
     const records = await Promise.all(states.map(([name]) => readState(name)));
-    if (!records.some(Boolean)) return;
+    const slots = await Promise.all(SLOTS.map(readState));
+    if (![...records, ...slots].some(Boolean)) return;
     const build = stateBuild(await (await fetch('/dw1.js')).text());
+    const play = document.querySelector('#play');
+    const start = name => boot(['--frames', '0', '--pack', 'dw1/us.pack'], createAudio(), name);
+    const refresh = await slotList(build, {load: slot => { start(slot); }, ready: () => !play.disabled});
+    new MutationObserver(refresh).observe(play, {attributeFilter: ['disabled']});
+    refresh();
     states.forEach(([name, id], i) => {
       const button = document.querySelector(id), record = records[i];
       if (!record) return;
@@ -1307,10 +1397,10 @@ async function offerStates() {
         return;
       }
       button.textContent += ' (' + new Date(record.saved).toLocaleString('es') + ')';
-      button.onclick = () => boot(['--frames', '0', '--pack', 'dw1/us.pack'], createAudio(), name);
+      button.onclick = () => start(name);
       button.hidden = false;
-      const follow = () => { button.disabled = document.querySelector('#play').disabled; };
-      new MutationObserver(follow).observe(document.querySelector('#play'), {attributeFilter: ['disabled']});
+      const follow = () => { button.disabled = play.disabled; };
+      new MutationObserver(follow).observe(play, {attributeFilter: ['disabled']});
       follow();
     });
   } catch (error) { console.warn('states: ' + error.message); }

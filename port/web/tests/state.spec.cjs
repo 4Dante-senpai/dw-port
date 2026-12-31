@@ -6,6 +6,7 @@ const {shell, card} = require('./cards_helpers.cjs');
 const fs = require('fs');
 const path = require('path');
 const {spawnSync} = require('child_process');
+test.describe.configure({mode: 'parallel'}); // one worker unless DW1_WEB_WORKERS says otherwise
 const directory = path.join(process.env.DW1_WEB_BUILD, 'starts');
 const starts = fs.existsSync(path.join(directory, 'index.json')) ? JSON.parse(fs.readFileSync(path.join(directory, 'index.json'))) : [];
 const vblank = page => page.evaluate(() => window.Module?.states?.vblank() ?? 0);
@@ -15,6 +16,17 @@ const finish = page => expect.poll(() => page.evaluate(async () => {
   for await (const _ of (await (await navigator.storage.getDirectory()).getDirectoryHandle('dw1')).keys());
   return window.Module?.finished;
 }), {timeout: 900000, intervals: [2000]}).toBe(0);
+const slot = (page, name) => page.locator(`#slot-list li[data-slot=${name}]`);
+// Two clicks, with time between them: a double click must not confirm.
+async function replace(page, name) {
+  const button = slot(page, name).locator('button').first();
+  await button.click();
+  await expect(button).toHaveText('¿Reemplazar?');
+  await page.waitForTimeout(500);
+  await button.click();
+  await expect(page.locator('#state-status')).toHaveText('Partida guardada.');
+}
+const open = page => page.locator('#slots').evaluate(details => { details.open = true; });
 const digest = page => page.evaluate(() => Module.playtestSnapshot.digest);
 
 // `trn`: the main loop, a copy at most 5 s old. `std`: a tournament battle (VBlanks 2510 to 7986 without a safe point).
@@ -71,16 +83,16 @@ test('a battle saved from a live game, loaded twice, matches native', async ({pa
   await page.locator('#speed').click();
   await expect(page.locator('#speed')).toHaveText('Velocidad ×2');
   // Saving in the same battle needs a copy of this game, not of the one the page was playing before the load.
-  await page.locator('#save-state').click();
-  await expect(page.locator('#state-status')).toHaveText('Estado guardado.');
+  await open(page);
+  await replace(page, 'manual');
   const again = await page.evaluate(() => readState('manual'));
   expect(again.copy.vblank).toBe(saved.copy.vblank);
   expect(again.until).toBeGreaterThanOrEqual(saved.until);
   // Paused, in the battle: loading resumes the game.
   await page.locator('#pause').click();
-  await page.locator('#load-state').click();
+  await slot(page, 'manual').getByText('Cargar').click();
   await expect(page.locator('#pause')).toHaveText('Pausa');
-  await expect(page.locator('#state-status')).toHaveText(/Estado cargado|Recuperando/);
+  await expect(page.locator('#state-status')).toHaveText(/Partida cargada|Recuperando/);
   await caughtUp();
   await finish(page);
   const result = await page.evaluate(() => Module.playtestSnapshot);
@@ -111,7 +123,7 @@ test('a live game autosaves without hiccups and the Shell offers to continue it'
   expect(await page.evaluate(() => Module.states.store('auto'))).toBe(true);
   await page.goto('/');
   await expect(page.locator('#continue')).toContainText('Continuar donde estaba (');
-  await expect(page.locator('#continue-saved')).toBeHidden();
+  await expect(page.locator('#slots')).toBeHidden();
   await page.locator('#continue').click();
   await expect.poll(() => page.evaluate(() => window.Module?.continued ?? 0), {timeout: 60000}).toBeGreaterThan(2000);
   await expect.poll(() => page.evaluate(() => Module.states.replaying()), {timeout: 60000}).toBe(false);
@@ -189,5 +201,153 @@ for (const now of [2, 1]) test(`«Continuar» a game saved at 2x goes on at ${no
   const shown = await page.evaluate(() => Module.frames.shown);
   await expect.poll(() => page.evaluate(() => Module.frames.shown), {timeout: 60000}).toBeGreaterThan(shown + 10);
   expect(await page.evaluate(() => new Uint32Array(HEAPU8.buffer, Module._web_frame_address(), 5)[1])).toBe(320 * now);
+  expect(failures).toEqual([]);
+});
+
+// Story 10.2 (FR-22): the player's slots.
+test('slots keep the old manual state, ask before replacing or deleting, and survive a full browser', async ({page}) => {
+  test.setTimeout(900000);
+  const failures = errors(page), name = 'trn', url = `/?cards=1&pack=1&frames=0&replay=playtest_start_${name}&vblanks=100000&record-inputs=1&states=1`;
+  await seed(page, 'us.pack', fs.readFileSync(`${process.env.DW1_WEB_BUILD}/us.pack.sha256`, 'utf8').trim());
+  await shell(page);
+  await card(page, 0, fs.readFileSync(path.join(directory, name + '.mcd')));
+  await page.goto(url + '&capture-mark=runMainMenu&capture-vblank=1000000');
+  await until(page, 2500);
+  // What the version before the slots left: no picture, name or play time.
+  expect(await page.evaluate(() => Module.states.store('manual'))).toBe(true);
+  await page.evaluate(async () => {
+    const {shot, played, name, ...old} = await readState('manual');
+    await dwStore('states', 'readwrite', states => states.put(old, 'manual'));
+  });
+  await page.goto('/');
+  await expect(page.locator('#slots')).toBeVisible();
+  await open(page);
+  await expect(slot(page, 'manual').locator('p')).toHaveText(/^\d+\/\d+\/\d+/);
+  await expect(slot(page, 'manual').getByText('Guardar')).toHaveCount(0); // nothing to save yet
+  await expect(slot(page, 'slot-2').getByRole('button', {name: 'Cargar'})).toBeDisabled();
+  const saved = await page.evaluate(() => readState('manual'));
+  // The Shell's list goes away at once: its buttons would start a second game over this one.
+  expect(await slot(page, 'manual').getByText('Cargar').evaluate(button => { button.click(); return document.querySelector('#slot-list').children.length; })).toBe(0);
+  await expect.poll(() => page.evaluate(() => window.Module?.continued), {timeout: 60000}).toBe(saved.copy.vblank);
+  await expect.poll(() => page.evaluate(() => Module.states.replaying()), {timeout: 60000}).toBe(false);
+  // An empty slot takes the game at once.
+  await slot(page, 'slot-2').getByText('Guardar').click();
+  await expect(page.locator('#state-status')).toHaveText('Partida guardada.');
+  await expect(slot(page, 'slot-2').locator('img')).toBeVisible();
+  await expect(slot(page, 'slot-2').locator('p')).toHaveText(/ · \d+ h \d+ min de juego$/);
+  // The picture is the screen, not a blank one.
+  expect(await slot(page, 'slot-2').locator('img').evaluate(async image => {
+    await image.decode();
+    const canvas = document.createElement('canvas'), context = canvas.getContext('2d');
+    canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
+    context.drawImage(image, 0, 0);
+    return [canvas.width, canvas.height, new Set(new Uint32Array(context.getImageData(0, 0, canvas.width, canvas.height).data.buffer)).size > 100];
+  })).toEqual([160, 120, true]);
+  await slot(page, 'slot-2').locator('input').pressSequentially('kkk'); // Cross in the game
+  expect(await page.evaluate(() => Module.input().mask)).toBe(0);
+  await slot(page, 'slot-2').locator('input').fill('Antes del jefe');
+  await slot(page, 'slot-2').locator('input').press('Enter');
+  await expect.poll(() => page.evaluate(async () => (await readState('slot-2')).name)).toBe('Antes del jefe');
+  // One click, a double one or a held Enter changes nothing.
+  const first = await page.evaluate(() => readState('slot-2'));
+  await slot(page, 'slot-2').getByText('Borrar').focus();
+  await page.keyboard.down('Enter');
+  await page.waitForTimeout(600);
+  await page.keyboard.down('Enter'); await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+  expect(await page.evaluate(() => readState('slot-2'))).toEqual(first);
+  await expect(slot(page, 'slot-2').getByText('¿Borrar?')).toHaveCount(0, {timeout: 8000});
+  await slot(page, 'slot-2').locator('button').first().dblclick();
+  await expect(slot(page, 'slot-2').locator('button').first()).toHaveText('¿Reemplazar?');
+  await slot(page, 'slot-2').getByText('Borrar').dblclick();
+  await expect(slot(page, 'slot-2').getByText('¿Borrar?')).toBeVisible();
+  await expect(slot(page, 'slot-2').locator('button').first()).toHaveText('Guardar');
+  expect(await page.evaluate(() => readState('slot-2'))).toEqual(first);
+  await expect(slot(page, 'slot-2').getByText('¿Borrar?')).toHaveCount(0, {timeout: 8000});
+  await replace(page, 'slot-2');
+  const second = await page.evaluate(() => readState('slot-2'));
+  expect([second.name, second.saved > first.saved, second.copy.id !== first.copy.id]).toEqual(['Antes del jefe', true, true]);
+  // No room: the browser aborts the transaction with this error. (A quota set through CDP does not reach an open database.)
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function(value, key) {
+      const request = put.call(this, value, key), transaction = this.transaction;
+      if (String(key).endsWith('-copy')) {
+        Object.defineProperty(transaction, 'error', {value: new DOMException('full', 'QuotaExceededError')});
+        queueMicrotask(() => transaction.abort());
+      }
+      return request;
+    };
+  });
+  await slot(page, 'slot-3').getByText('Guardar').click();
+  await expect(page.locator('#state-status')).toContainText('No hay espacio en el navegador');
+  await expect(slot(page, 'slot-3').locator('p')).toHaveText('Vacía');
+  await slot(page, 'slot-2').getByText('Guardar').click();
+  await page.waitForTimeout(500);
+  await slot(page, 'slot-2').getByText('¿Reemplazar?').click();
+  await expect(page.locator('#state-status')).toContainText('No hay espacio en el navegador');
+  expect(await page.evaluate(() => readState('slot-2'))).toEqual(second);
+  expect(await page.evaluate(async () => (await readState('slot-2-copy')).id)).toBe(second.copy.id);
+  // Two loads at once: only the first one happens.
+  expect(await page.evaluate(() => Promise.allSettled([Module.states.restore('slot-2'), Module.states.restore('manual')]).then(all => all.map(one => one.status)))).toEqual(['fulfilled', 'rejected']);
+  await expect.poll(() => page.evaluate(() => Module.states.replaying()), {timeout: 60000}).toBe(false);
+  // Loading it still works, and so does deleting.
+  await slot(page, 'slot-2').getByText('Cargar').click();
+  await expect(page.locator('#state-status')).toHaveText(/Partida cargada|Recuperando/);
+  await slot(page, 'manual').getByText('Borrar').click();
+  await page.waitForTimeout(500);
+  await slot(page, 'manual').getByText('¿Borrar?').click();
+  await expect(slot(page, 'manual').locator('p')).toHaveText('Vacía');
+  expect(await page.evaluate(async () => [await readState('manual'), await readState('manual-copy')])).toEqual([undefined, undefined]);
+  // Another build's slot stays, says why and cannot be loaded.
+  await page.goto('/');
+  await page.evaluate(async () => { const state = await readState('slot-2'); await dwStore('states', 'readwrite', s => s.put({...state, build: '0'.repeat(64)}, 'slot-2')); });
+  await page.reload();
+  await open(page);
+  await expect(slot(page, 'slot-2').locator('p')).toContainText('Memory card');
+  await expect(slot(page, 'slot-2').getByRole('button', {name: 'Cargar'})).toBeDisabled();
+  await expect(slot(page, 'slot-2').locator('input')).toHaveValue('Antes del jefe');
+  expect(failures).toEqual([]);
+});
+
+// Every setting the player may have on, on a page that has just opened: in the map and in a tournament battle.
+for (const [name, save] of [['trn', 2600], ['std', 5000]]) test(`${name}: a slot saved at 2x speed with every video option continues on a new page`, async ({page}) => {
+  test.setTimeout(1800000);
+  const failures = errors(page), start = starts.find(s => s.name === name);
+  await seed(page, 'us.pack', fs.readFileSync(`${process.env.DW1_WEB_BUILD}/us.pack.sha256`, 'utf8').trim());
+  await shell(page);
+  await card(page, 0, fs.readFileSync(path.join(directory, name + '.mcd')));
+  const url = `/?cards=1&pack=1&frames=0&replay=playtest_start_${name}&vblanks=${start.vblanks}&digest=1&digest-every=60&capture-mark=runMainMenu&capture-vblank=1000000&states=1`;
+  await page.goto(url);
+  await until(page, save - 600); // the software WebGL of the tests is slow: only the part that matters runs with it
+  await page.locator('#options').evaluate(details => { details.open = true; });
+  await page.locator('#speed').click();
+  await page.locator('#resolution').selectOption('2');
+  await page.locator('#smooth').check();
+  await page.locator('#wide').check();
+  await until(page, save);
+  await expect.poll(() => page.evaluate(() => Module.states.copies()), {timeout: 300000}).toBeGreaterThan(0);
+  await open(page);
+  await slot(page, 'slot-4').getByText('Guardar').click();
+  await expect(page.locator('#state-status')).toHaveText('Partida guardada.');
+  const saved = await page.evaluate(() => readState('slot-4'));
+  if (name === 'std') expect(saved.until - saved.copy.vblank).toBeGreaterThan(2000);
+  await page.goto(url + '&continue=slot-4');
+  await expect.poll(() => page.evaluate(() => window.Module?.continued), {timeout: 60000}).toBe(saved.copy.vblank);
+  await expect(page.locator('#resolution')).toHaveValue('2');
+  await expect.poll(() => page.evaluate(() => Module.states.replaying()), {timeout: 600000}).toBe(false);
+  await page.evaluate(() => Module._web_renderer_set(1, 0, 0)); // the digest does not depend on it
+  await finish(page);
+  expect(await digest(page)).toBe(start.digest);
+  if (name === 'std') { expect(failures).toEqual([]); return; } // the same replay again would only take longer
+  // From the Shell, as the player does it, the game goes on.
+  await page.goto('/');
+  await open(page);
+  await slot(page, 'slot-4').getByText('Cargar').click();
+  await expect.poll(() => page.evaluate(() => window.Module?.continued), {timeout: 60000}).toBe(saved.copy.vblank);
+  await expect.poll(() => page.evaluate(() => Module.states.replaying()), {timeout: 300000}).toBe(false);
+  const shown = await page.evaluate(() => Module.frames.shown);
+  await expect.poll(() => page.evaluate(() => Module.frames.shown), {timeout: 60000}).toBeGreaterThan(shown + 10);
+  expect(await page.evaluate(() => new Uint32Array(HEAPU8.buffer, Module._web_frame_address(), 5)[4])).toBe(2);
   expect(failures).toEqual([]);
 });
