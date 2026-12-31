@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 10-11-2026 12:35
-last_updated: 12-30-2026 19:30
+last_updated: 12-31-2026 11:30
 project: dw-port
 project_key: NOKEY
 tracking_system: file-system
@@ -145,10 +145,10 @@ development_status:
   10-1-panel-del-digimon: done
   10-2-ranuras-de-guardado-con-captura: done
   10-3-fundidos-más-cortos: done
-  10-4-rebobinar: review
+  10-4-rebobinar: done
   10-5-controles-táctiles: review
-  10-6-instalar-como-aplicación: backlog
-  epic-10-retrospective: optional
+  10-6-instalar-como-aplicación: review
+  epic-10-retrospective: done
 
   epic-11: backlog
   11-1-inventario-de-textos-y-formato-de-la-traducción: backlog
@@ -205,9 +205,16 @@ development_status:
   epic-17: backlog
   17-1-guardar-una-repetición: backlog
   17-2-ver-una-repetición: backlog
-  17-3-sincronizar-memory-cards: backlog
-  17-4-conflictos-y-copias-anteriores: backlog
   epic-17-retrospective: optional
+
+  epic-18: backlog
+  18-1-estudio-y-decisiones: backlog
+  18-2-servicio-y-base-de-datos: backlog
+  18-3-entrar-con-mi-cuenta: backlog
+  18-4-memory-cards-en-la-nube: backlog
+  18-5-conflictos-y-copias-anteriores: backlog
+  18-6-mis-datos: backlog
+  epic-18-retrospective: optional
 action_items:
   - id: "epic-2-retro-item-1-fix-gssortot-over-the-ot-without-termina"
     epic: 2
@@ -412,3 +419,17 @@ action_items:
     owner: "Demian"
     status: open
     ref: "docs/implementation-artifacts/epic-5-retro-2026-12-30.md"
+  - id: "epic-10-retro-item-30-measure-the-touch-controls-on-a-real-pho"
+    epic: 10
+    action: "Measure the touch controls on a real phone (docs/port/controls.md) and
+      close story 10.5"
+    owner: "Demian"
+    status: open
+    ref: "docs/implementation-artifacts/epic-10-retro-2026-12-30.md"
+  - id: "epic-10-retro-item-31-install-the-page-over-https-on-desktop-a"
+    epic: 10
+    action: "Install the page over HTTPS on desktop and Android (docs/port/install.md)
+      and close story 10.6"
+    owner: "Demian"
+    status: open
+    ref: "docs/implementation-artifacts/epic-10-retro-2026-12-30.md"

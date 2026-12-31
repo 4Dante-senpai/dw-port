@@ -5,7 +5,7 @@ const {expect} = require('/opt/node_modules/@playwright/test');
 const h = require('./disc_helpers.cjs');
 const root = path.resolve(__dirname, '../../..');
 const files = ['dw1.html', 'dw1.js', 'dw1.wasm', 'io_worker.js', 'audio_worklet.js',
-  'dw1_pack.js', 'dw1_pack.wasm', 'us.tsv', 'sw.js', 'seed.html', 'seed_worker.js', 'disc_hash_worker.js'];
+  'dw1_pack.js', 'dw1_pack.wasm', 'us.tsv', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'sw.js', 'seed.html', 'seed_worker.js', 'disc_hash_worker.js'];
 class Site {
   constructor(project, real = false) {
     this.dir = fs.mkdtempSync(path.join(process.env.DW1_WEB_BUILD, '.offline-' + project + '-'));

@@ -432,7 +432,7 @@ web, con y sin ventana.
 - No se rebalancea ni cambia la lógica del juego.
 
 Estos no objetivos valen para la v1. El dueño aprobó el 2026-12-30 una v2 opcional con multijugador, traducción y
-cambios en las reglas: `docs/planning-artifacts/epics-v2.md`.
+cambios en las reglas, y el 2026-12-31 le sumó cuentas con partidas en la nube: `docs/planning-artifacts/epics-v2.md`.
 
 ## 8. Alcance de la v1
 

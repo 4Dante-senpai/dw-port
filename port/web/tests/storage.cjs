@@ -50,7 +50,11 @@ function store(page, value) {
 function errors(page) {
   const result = [];
   page.on('pageerror', e => result.push(String(e)));
-  page.on('console', m => {if (/abort|RuntimeError|forbidden|signature mismatch/i.test(m.text())) result.push(m.text());});
+  page.on('console', m => {
+    // Playwright's own code in Firefox logs NS_BINDING_ABORTED when leaving a page cuts a worker's request.
+    if (/NS_BINDING_ABORTED.*chrome:\/\/juggler\//.test(m.text())) return;
+    if (/abort|RuntimeError|forbidden|signature mismatch/i.test(m.text())) result.push(m.text());
+  });
   page.on('dialog', async d => {result.push(d.message()); await d.dismiss();});
   return result;
 }

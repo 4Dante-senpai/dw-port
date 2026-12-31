@@ -19,6 +19,10 @@
   no repite sus combates posteriores.
 - Abiertos: `web_long` (triage 21), Pack perdido en contextos efímeros de Chromium (triage 19) y un
   pipeline completo verde (~12 h).
+- Pipeline completo 301 (`8730f4c`, 2026-12-31): `native-disc` y `native-asan-disc` pasan enteros; `web-disc` falla solo en `web_state`,
+  por un mensaje de Playwright y no del port (triage 53, corregido). Pasa `web_long`: Firefox muestra el 99,33 % de los cuadros
+  y Chromium el 99,48 % (límite 99 %), sin underruns ni resincronizaciones y a 60,01 Hz fuera de las cargas. El
+  margen de Firefox es de 0,33 puntos. Falta repetir la corrida completa con el arreglo.
 - Historia 6.16 (bot con objetivos) hecha: seis modos en `run.py --bot-mode`. En 12 semillas y 36.000
   VBlanks desde `newgame` visita 8 pantallas y termina 9 combates (azar: 4 y 0) y llega a TRN. Los 17
   tests `playtest_` con disco pasan en release. Halló un fallo del juego, ya corregido:
@@ -74,6 +78,10 @@
 - Una Memory card dañada ya no cuelga la carga (triage 43). Desplegado en testing (pipeline 278).
 - v2 opcional aprobada por el dueño el 2026-12-30: 8 épicas (10 a 17) y 44 historias en
   `docs/planning-artifacts/epics-v2.md`. Empieza al cerrar la v1; todo viene apagado por defecto.
+- Épica 10 (`epic-10-retro-2026-12-30.md`): hechas 10.1 (panel del Digimon, `F9`), 10.2 (seis ranuras con captura), 10.3 (fundidos
+  cortos y mecanismo de opciones del Juego, `docs/port/game-options.md`) y 10.4 (rebobinar, `F7`). Todo apagado por defecto y con los
+  digests de la v1. 10.5 (táctil) y 10.6 (instalar como aplicación) tienen el código y las pruebas automáticas; **falta la prueba del
+  dueño** en un teléfono real (`docs/port/controls.md`) y con HTTPS (`docs/port/install.md`).
 - Pruebas por capas: `tools/port/quick.sh` para lo que toca un cambio; los pipelines largos con disco corren
   solo programados o con `DW1_FULL=1`, y `DW1_FOCUS` corre tests puntuales (`docs/port/testing-env.md`).
 - Partida del dueño: `memory_cards/nunemon.mcd` (privada, fuera de Git).

@@ -110,3 +110,24 @@ test('a host without the Pack asks for the disc', async ({page}) => {
   await expect(page.locator('#load-pack')).toBeHidden();
   expect(await page.evaluate(() => copies)).toBe(0);
 });
+test('installing is offered over HTTPS only, when the browser says so', async ({page}) => {
+  // There is no certificate here: the same files answer for an origin that only exists in this test.
+  await page.route('https://dw1.test/**', async r => r.fulfill({response: await r.fetch({url: r.request().url().replace('https://dw1.test', process.env.DW1_WEB_URL)})}));
+  const offered = () => page.evaluate(() => {
+    const event = new Event('beforeinstallprompt', {cancelable: true});
+    event.prompt = () => { window.prompted = true; };
+    dispatchEvent(event);
+    return event.defaultPrevented;
+  });
+  await page.goto('/');
+  await expect(page.locator('#launcher')).toBeVisible();
+  expect(await offered()).toBe(true);
+  await expect(page.locator('#install')).toBeHidden();
+  await page.goto('https://dw1.test/');
+  await expect(page.locator('#launcher')).toBeVisible();
+  await expect(page.locator('#install')).toBeHidden();
+  expect(await offered()).toBe(true);
+  await page.locator('#install').click();
+  expect(await page.evaluate(() => window.prompted)).toBe(true);
+  await expect(page.locator('#install')).toBeHidden();
+});
