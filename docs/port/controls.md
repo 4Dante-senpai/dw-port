@@ -91,7 +91,8 @@ Se guarda en IndexedDB (base `dw1`, almacén `settings`, clave `port_settings`) 
 instante, como JSON con claves `snake_case`:
 
 ```json
-{"schema_version": 5, "stick_dpad": false, "volume": 1, "scale": 1, "speed": 1,
+{"schema_version": 9, "stick_dpad": false, "volume": 1, "scale": 1, "speed": 1, "autosave": 60,
+ "video": {"resolution": 1, "smooth": false, "wide": false}, "partner_panel": false,
  "controls": {"keyboard": {"cross": ["KeyK"], "up": ["ArrowUp", "KeyW"]},
               "gamepad": {"cross": [0], "l2": [6]}}}
 ```
@@ -132,6 +133,18 @@ si `F8` está asignada a un botón, no hace nada.
 Sirve para ubicar una demora al soltar. Si las flechas se apagan y el personaje sigue, está entre el juego y la imagen.
 Si las flechas siguen encendidas con las teclas ya sueltas, está antes del navegador (teclado o sistema) o en la
 pantalla, porque el indicador se dibuja junto con la imagen.
+
+## Estado del Digimon (`F9`, historia 10.1)
+
+`F9` o el botón «Estado del Digimon» abre y cierra un panel con hambre, energía, cansancio, peso, disciplina, felicidad (de
+-100 a 100), errores de cuidado y barra de virus del compañero. Va al lado de la pantalla, o debajo si no hay lugar; en
+pantalla completa la imagen se achica lo necesario para no taparla. Se guarda en `partner_panel` (cerrado por defecto) y,
+si `F9` está asignada a un botón, solo queda el botón de la página.
+
+La Shell lee la memoria del Juego cuatro veces por segundo (`port/host/web/partner.c`) y no escribe nada. En el título, los
+videos y el modo VS muestra «Sin compañero por ahora»: hay compañero desde que corre el bucle principal hasta que se carga
+el overlay de videos, que precede siempre al título. Lo prueba `web_partner` (clase B): valores de una partida editada, título, VS y final del
+Juego, con el digest nativo.
 
 ## Save states (historia 9.4)
 

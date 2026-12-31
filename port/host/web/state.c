@@ -14,6 +14,7 @@
 #include "audio.h"
 #include "input.h"
 #include "pace.h"
+#include "partner.h"
 
 #define COPY_VBLANKS 300 /* 5 s: what a load in the main loop has to replay at most */
 
@@ -35,6 +36,7 @@ int web_state_replaying(void) { return port_playtest_vblank() < atomic_load(&wor
 int plat_state_pending(void) { return atomic_load(&words[LOAD]) != 0; }
 void plat_state_point(void)
 {
+    web_partner_present();
     if (atomic_load(&words[LOAD])) {
         if (!loading || loading_size != port_state_size()) { fprintf(stderr, "savestate: wrong size\n"); exit(1); }
         port_state_get(loading);
