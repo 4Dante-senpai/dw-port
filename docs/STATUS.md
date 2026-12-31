@@ -74,6 +74,10 @@
 - Una Memory card dañada ya no cuelga la carga (triage 43). Desplegado en testing (pipeline 278).
 - v2 opcional aprobada por el dueño el 2026-12-30: 8 épicas (10 a 17) y 44 historias en
   `docs/planning-artifacts/epics-v2.md`. Empieza al cerrar la v1; todo viene apagado por defecto.
+- Épica 10 (`epic-10-retro-2026-12-30.md`): hechas 10.1 (panel del Digimon, `F9`), 10.2 (seis ranuras con captura), 10.3 (fundidos
+  cortos y mecanismo de opciones del Juego, `docs/port/game-options.md`) y 10.4 (rebobinar, `F7`). Todo apagado por defecto y con los
+  digests de la v1. 10.5 (táctil) y 10.6 (instalar como aplicación) tienen el código y las pruebas automáticas; **falta la prueba del
+  dueño** en un teléfono real (`docs/port/controls.md`) y con HTTPS (`docs/port/install.md`).
 - Pruebas por capas: `tools/port/quick.sh` para lo que toca un cambio; los pipelines largos con disco corren
   solo programados o con `DW1_FULL=1`, y `DW1_FOCUS` corre tests puntuales (`docs/port/testing-env.md`).
 - Partida del dueño: `memory_cards/nunemon.mcd` (privada, fuera de Git).

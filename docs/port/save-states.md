@@ -40,6 +40,7 @@ overlay. `web-release` en Chromium y Firefox; nativo con `native-headless-releas
 VBlanks seguidos sin punto seguro, medidos: video de introducción y partida nueva 16.780; torneo 5.476; jefe final 5.878;
 menús y transiciones, menos de 410. A unos 200 VBlanks por segundo en Chromium, un combate de un minuto se recupera en
 unos 18 s, y un torneo de 90 s, en unos 27 s. Antes de la primera copia no hay estado: se parte del arranque.
+Esa repetición no usa las opciones de video y muestra uno de cada 8 cuadros: con ellas, sin GPU, bajaba a unos 20 VBlanks por segundo.
 
 ## Reglas
 

@@ -90,6 +90,9 @@ static int context_lost(void)
     fprintf(stderr, "dw1: WebGL context lost, the software picture goes on\n");
     return 1;
 }
+/* A replay after a load only has to catch up: the software Renderer draws it, and the GPU starts from the VRAM at its end. */
+int web_state_replaying(void);
+static int wanted_scale(void) { return web_state_replaying() ? 0 : plat_renderer_scale; }
 static int asked_scale, asked_smooth, asked_wide; /* the last request; what is in use can be less (gpu_gl_enable) */
 void web_renderer_reload(void)
 {
@@ -97,7 +100,7 @@ void web_renderer_reload(void)
      * context: nothing to draw on yet, so that frame asks again. */
     if (!context || lost) gpu_set_shadow(NULL);
     if (!context) { asked_scale = asked_smooth = asked_wide = 0; return; }
-    asked_scale = plat_renderer_scale; asked_smooth = plat_renderer_smooth; asked_wide = plat_renderer_wide;
+    asked_scale = wanted_scale(); asked_smooth = plat_renderer_smooth; asked_wide = plat_renderer_wide;
     if (!lost) gpu_gl_enable(asked_scale, asked_smooth, asked_wide);
 }
 /* --renderer-check: the whole VRAM of both Renderers. Differences stay in it, so not every frame needs a look. */
@@ -139,7 +142,8 @@ static void present(long frame)
     double start = emscripten_get_now();
     if (!context) init();
     /* VRAM is copied at the first frame, whatever the game drew before it. */
-    if (plat_renderer_scale != asked_scale || plat_renderer_smooth != asked_smooth || plat_renderer_wide != asked_wide) web_renderer_reload();
+    if (wanted_scale() != asked_scale || plat_renderer_smooth != asked_smooth || plat_renderer_wide != asked_wide) web_renderer_reload();
+    if (!plat_validation && web_state_replaying() && frame % 8) return;
     if (plat_renderer_check && gpu_gl_scale() && frame % 10 == 0) compare(frame);
     if (plat_pattern) {
         static uint16_t pattern[320 * 240];

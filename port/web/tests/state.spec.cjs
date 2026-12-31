@@ -6,7 +6,7 @@ const {shell, card} = require('./cards_helpers.cjs');
 const fs = require('fs');
 const path = require('path');
 const {spawnSync} = require('child_process');
-test.describe.configure({mode: 'parallel'}); // one worker unless DW1_WEB_WORKERS says otherwise
+test.describe.configure({mode: 'parallel'}); // one worker unless DW1_WEB_WORKERS says otherwise; a covered Firefox window hardly draws, and clicks wait for it
 const directory = path.join(process.env.DW1_WEB_BUILD, 'starts');
 const starts = fs.existsSync(path.join(directory, 'index.json')) ? JSON.parse(fs.readFileSync(path.join(directory, 'index.json'))) : [];
 const vblank = page => page.evaluate(() => window.Module?.states?.vblank() ?? 0);
@@ -78,7 +78,7 @@ function nativeDigest(bytes, inputs, end) {
 
 test('a battle saved from a live game, loaded twice, matches native', async ({page}) => {
   test.setTimeout(1800000);
-  const failures = errors(page), end = 6600;
+  const failures = errors(page), end = 9000; // far enough for a slow browser to reach the clicks below
   await seed(page, 'us.pack', fs.readFileSync(`${process.env.DW1_WEB_BUILD}/us.pack.sha256`, 'utf8').trim());
   await shell(page);
   const bytes = fs.readFileSync(path.join(directory, 'std.mcd'));
@@ -393,7 +393,7 @@ test('a state brings back the game options it was played with', async ({page}) =
 // Story 10.4 (FR-24). In the world the game goes back to a copy; in a battle it replays up to 10 s before.
 for (const [name, save, wait] of [['trn', 2600, false], ['std', 5000, true]]) test(`${name}: rewinds 10 s or more, with every video option, and matches native`, async ({page}, info) => {
   test.setTimeout(1800000);
-  const failures = errors(page), bytes = fs.readFileSync(path.join(directory, name + '.mcd')), end = save + 2400;
+  const failures = errors(page), bytes = fs.readFileSync(path.join(directory, name + '.mcd')), end = save + 9000; // a slow browser plays on while the options are set
   await seed(page, 'us.pack', fs.readFileSync(`${process.env.DW1_WEB_BUILD}/us.pack.sha256`, 'utf8').trim());
   await shell(page);
   await card(page, 0, bytes);
@@ -416,8 +416,9 @@ for (const [name, save, wait] of [['trn', 2600, false], ['std', 5000, true]]) te
   await page.keyboard.down('ArrowLeft');
   await until(page, from + (wait ? 900 : 1200));
   await page.keyboard.up('ArrowLeft');
-  await page.keyboard.press('KeyJ', {delay: 200});
-  await expect.poll(() => page.evaluate(() => Module.recordedInputs)).toMatch(/ 8000$/m);
+  await page.keyboard.down('KeyJ'); // held until the game has seen it, however slow its frames are
+  await expect.poll(() => page.evaluate(() => Module.recordedInputs), {timeout: 60000}).toMatch(/ 8000$/m);
+  await page.keyboard.up('KeyJ');
   await page.keyboard.press('F7');
   await expect(page.locator('#state-status')).toContainText('Rebobinado', {timeout: 300000});
   await expect(page.locator('#state-status')).toContainText('Memory card');
@@ -430,6 +431,11 @@ for (const [name, save, wait] of [['trn', 2600, false], ['std', 5000, true]]) te
   expect(await page.evaluate(() => Module.recordedInputs)).toMatch(/ 0080\n/);
   expect(await page.evaluate(() => Module.recordedInputs)).not.toMatch(/ 8000$/m);
   await page.keyboard.press('KeyK', {delay: 200});
+  // The rest only has to reach the end, and without a GPU these options take minutes.
+  await until(page, rewound.until + 300);
+  await page.locator('#resolution').selectOption('1');
+  await page.locator('#smooth').uncheck();
+  await page.locator('#wide').uncheck();
   await finish(page);
   const result = await page.evaluate(() => Module.playtestSnapshot);
   expect(result.vblank).toBe(end);

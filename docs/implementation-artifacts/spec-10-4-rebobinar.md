@@ -2,7 +2,7 @@
 title: 'Rebobinar'
 type: 'feature'
 created: '2026-12-30'
-status: 'in-review'
+status: 'done'
 route: 'oneshot'
 review_loop_iteration: 0
 context: ['docs/implementation-artifacts/epic-10-context.md', 'docs/port/save-states.md']
@@ -33,3 +33,5 @@ que la Memory card no se deshace.
 - medium, corregido: las pruebas no veían ese autosave, ni el corte de la grabación, ni un botón mantenido a través del corte.
 - low, corregido: botón activo con el Juego terminado; mensaje falso al repetir `F7`; «combate» en esperas que no lo son; tres frases de la
   documentación; un pedido de carga que podía perderse entre dos lecturas de la palabra `LOAD`.
+- Encontrado por la prueba en combate: la espera pasaba de cinco minutos en Chromium sin GPU, porque la repetición dibujaba con todas las
+  opciones de video. Ahora no las usa: 24 s en Chromium y 40 s en Firefox para 2.866 VBlanks.
