@@ -104,8 +104,8 @@ Se guarda en IndexedDB (base `dw1`, almacén `settings`, clave `port_settings`) 
 instante, como JSON con claves `snake_case`:
 
 ```json
-{"schema_version": 12, "stick_dpad": false, "volume": 1, "scale": 0, "speed": 1, "autosave": 60,
- "video": {"resolution": 1, "smooth": false, "wide": false}, "partner_panel": false, "game": {"short_fades": false}, "rewind": false,
+{"schema_version": 13, "stick_dpad": false, "volume": 1, "scale": 0, "speed": 1, "autosave": 60,
+ "video": {"resolution": 1, "smooth": false, "wide": false}, "partner_panel": false, "guide": false, "guide_hide_unseen": false, "game": {"short_fades": false}, "rewind": false,
  "controls": {"keyboard": {"cross": ["KeyK"], "up": ["ArrowUp", "KeyW"]},
               "gamepad": {"cross": [0], "l2": [6]}}}
 ```
@@ -161,6 +161,19 @@ La Shell lee la memoria del Juego cuatro veces por segundo (`port/host/web/partn
 videos y el modo VS muestra «Sin compañero por ahora»: hay compañero desde que corre el bucle principal hasta que se carga
 el overlay de videos, que precede siempre al título. Lo prueba `web_partner` (clase B): valores de una partida editada, título, VS y final del
 Juego, con el digest nativo.
+
+## Guía de evoluciones (`F10`, historia 12.1)
+
+`F10` o el botón «Guía» abre y cierra un cajón a la izquierda del Juego, con el apartado «Evoluciones»: las formas a las que
+puede pasar el compañero y, al abrir cada una, sus cuatro puntos (estadísticas, peso, errores de cuidado y extra) con el
+valor actual y el pedido. Hacen falta tres. La forma marcada «próxima» es la que hoy elegiría la función del Juego: entre
+varias que suman tres decide él. Debajo van los casos especiales de la especie. «Ocultar los que no tuve» cambia por «???»
+los nombres de las formas que el jugador nunca crió.
+
+Va al costado de la pantalla si entra y debajo si no; puede estar abierto junto con el estado del Digimon. Se guarda en
+`guide` y `guide_hide_unseen` (`PortSettings` v13, ambos desactivados por defecto); si `F10` está asignada a un botón,
+solo queda el botón de la página. `port/host/guide.c` copia los valores desde las tablas del Juego y no escribe nada. Lo
+prueban `ctest -R guide` (sin disco, contra `calculateRequirementScore` y las funciones de selección) y `web_partner`.
 
 ## Pantalla táctil (historia 10.5)
 

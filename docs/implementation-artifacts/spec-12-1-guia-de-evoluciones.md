@@ -2,8 +2,9 @@
 title: 'Historia 12.1: guía de evoluciones'
 type: 'feature'
 created: '2027-01-01'
-status: 'ready-for-dev'
+status: 'done'
 route: 'dispatch'
+baseline_commit: 'b3cd80e5dcac665c366be4ccf9e2da1750bc1ae0'
 review_loop_iteration: 0
 context: ['{project-root}/docs/implementation-artifacts/epic-12-context.md']
 ---
@@ -70,19 +71,19 @@ requisito, el valor actual, el necesario y si se cumple, en vivo y según las re
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `port/host/guide.c`, `port/host/guide.h` -- función pura que llena una estructura: presente, tipo, nivel, horas, próxima
+- [x] `port/host/guide.c`, `port/host/guide.h` -- función pura que llena una estructura: presente, tipo, nivel, horas, próxima
   forma y hasta 6 destinos con id, nombre, ya criado, los 13 requisitos, `flags` y los 4 puntos; además los valores actuales del
   compañero -- usable en nativo y web.
-- [ ] `port/host/web/partner.c`, `CMakeLists.txt` -- exportar `web_guide` -- mismo criterio de `present`.
-- [ ] `port/host/tests/test_guide.c`, `CMakeLists.txt` -- barrido con semilla fija (todas las formas de nivel 1 a 4 y miles de
+- [x] `port/host/web/partner.c`, `CMakeLists.txt` -- exportar `web_guide` -- mismo criterio de `present`.
+- [x] `port/host/tests/test_guide.c`, `CMakeLists.txt` -- barrido con semilla fija (todas las formas de nivel 1 a 4 y miles de
   estados, con casos en los bordes): la suma de los 4 puntos es igual a `calculateRequirementScore` y la próxima forma a la de la
   función del Juego; la memoria del compañero no cambia al leer -- test L1 sin disco.
-- [ ] `port/web/dev/index.html` -- cajón `#guide`, botón «Guía» en el HUD y tecla `F8` (si ya tiene uso, otra libre y
-  documentarla), apartado «Evoluciones» con `<details>` por forma, casilla para ocultar nombres, ajustes `guide` y
+- [x] `port/web/dev/index.html` -- cajón `#guide`, botón «Guía» en el HUD y tecla `F10` (`F8` ya marca un momento en la
+  sesión), apartado «Evoluciones» con `<details>` por forma, casilla para ocultar nombres, ajustes `guide` y
   `guide_hide_unseen` con migración 12 a 13, y `layoutScreen` con ambos paneles -- la próxima forma va marcada.
-- [ ] `port/web/tests/partner.spec.cjs` -- casos de la matriz con partidas editadas, digest igual con el cajón abierto, cajón sin
+- [x] `port/web/tests/partner.spec.cjs` -- casos de la matriz con partidas editadas, digest igual con el cajón abierto, cajón sin
   tapar la pantalla en PC, teléfono vertical y acostado.
-- [ ] `docs/port/controls.md` -- sección de la guía.
+- [x] `docs/port/controls.md` -- sección de la guía.
 
 **Acceptance Criteria:**
 - Given el cajón abierto, when cambia un valor del compañero, then el requisito se actualiza en menos de un segundo.
@@ -92,9 +93,37 @@ requisito, el valor actual, el necesario y si se cumple, en vivo y según las re
 
 ## Implementation Notes
 
+- La estructura lleva un mapa de bits de formas criadas (ids 1 a 63) en vez de una marca por destino: así «???» alcanza
+  también a los casos especiales, al Digimon de origen y a la próxima forma.
+- Con los dos paneles debajo, la pantalla reserva el más alto y no la suma (en 800×900 la suma la dejaba en 284 px).
+- `test_guide` enlaza los objetos del Juego como `dw1` (`--wrap=main`), así corre también con ASan.
+- Verificado: `tools/port/quick.sh -- '^guide$'` todo `ok`; `partner` (28; 30 tras la revisión, 383 s Chromium y 425 s Firefox en serie), `shell` (50), `settings` (63, 1 omitido) y
+  `audio` (32) en Chromium y Firefox con `remote_run.sh`.
+
 ## Spec Change Log
 
 ## Review Triage Log
+
+| Hallazgo | Veredicto | Evidencia | Destino |
+|---|---|---|---|
+| blind 1, gap 1: bits comparados solo por cantidad | medium | `test_guide.c` usa popcount; un cruce de bits marcaría mal la línea | patch |
+| gap 2: requisitos copiados sin comprobar | medium | ningún test compara los campos con `EVOLUTION_REQS` | patch |
+| gap 3: «ya criado» sin comprobar | medium | solo se prueba el caso de todo oculto | patch |
+| gap 4, blind 2: casos especiales y horas sin prueba | medium | solo Nanimon, Sukamon, 6 h y 72 h; los textos fijos son los que pide la spec | patch (pruebas) |
+| gap 5: tamaño fijo y pantalla completa | medium | el test de dispositivos usa el tamaño por defecto | patch |
+| gap 6: F10 asignada a un botón | low | mismo patrón que F9, ya existente | defer |
+| blind 3, edge 1: horas ya pasadas | medium | «Evoluciona a las 72 h (lleva 200)» aparece cuando no cumple ninguna | patch |
+| blind 4, edge 6: 3 de 3 sin ser la próxima | medium | el Juego desempata por formas no criadas y promedio; la pantalla no lo dice | patch |
+| blind 5, edge 5: lectura desde otro hilo | low | solo lee; un dato viejo dura 250 ms; agregar sincronía cuesta más que el defecto | rechazado |
+| blind 6, edge 3: Sukamon ofrece Sukamon | low | `cases()` no mira el tipo 39 | patch |
+| blind 7, edge 2: Rookie sin estadística pedida | false | todos los destinos de nivel 3 de `EVOLUTION_PATHS` tienen al menos un 1 | rechazado |
+| blind 8: blur y aria-live | low | el blur es a propósito (el foco retiene las teclas del Juego); un aviso en vivo cada cambio molestaría | rechazado |
+| blind 9, edge 4: Shift+F10 | low | abre el menú contextual en Windows y Linux | patch |
+| blind 10: etiqueta F10 con la tecla asignada | low | igual que F9; documentado en controls.md | rechazado |
+| blind 11: temporizador con el apartado cerrado | low | costo despreciable, mismo patrón que el panel | rechazado |
+| gap, otros: TIMEOUT de web_partner | maybe-false | se mide la duración de la suite | se mide en la verificación |
+| gap, otros: shotsguide.spec.cjs | false | era mi script de capturas, ya borrado | rechazado |
+| propio: teléfono acostado | medium | la guía se abre fuera de la vista y el botón parece no hacer nada | patch |
 
 ## Design Notes
 

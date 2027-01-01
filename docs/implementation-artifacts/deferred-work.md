@@ -307,3 +307,7 @@ determinar su relación con la historia. El incidente queda pendiente.
 - source_spec: `docs/implementation-artifacts/spec-10-7-rediseno-del-shell.md`
   summary: El gamepad no abre ni recorre los menús de la Shell (pausa, partidas, opciones).
   evidence: `inputControls` solo publica los botones al Juego; `setMenu` se llama desde teclado, mouse y el botón atrás.
+
+- source_spec: `docs/implementation-artifacts/spec-12-1-guia-de-evoluciones.md`
+  summary: Probar que F9 y F10 no abren su panel cuando están asignadas a un botón del Juego.
+  evidence: La guarda `'F10' in keys` no tiene prueba, igual que la de F9, que es anterior a esta historia.

@@ -164,8 +164,8 @@ development_status:
   epic-11-retrospective: optional
 
   epic-12: in-progress
-  12-1-guía-de-evoluciones: in-progress  # Owner 2027-01-01: brought forward with 12-2
-  12-2-mapa-y-reclutas: backlog
+  12-1-guía-de-evoluciones: done  # Owner 2027-01-01: brought forward with 12-2
+  12-2-mapa-y-reclutas: in-progress
   12-3-logros: backlog
   epic-12-retrospective: optional
 

@@ -22,6 +22,7 @@
 [data-i=back]{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M4%2012a8%208%200%201%200%203-6.2M4%204v5h5%27/%3E%3C/svg%3E")}
 [data-i=x]{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M6%206l12%2012M18%206L6%2018%27/%3E%3C/svg%3E")}
 [data-i=heart]{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M12%2020S4%2015%204%209.5A4.2%204.2%200%200%201%2012%207.6a4.2%204.2%200%200%201%208%201.9C20%2015%2012%2020%2012%2020z%27/%3E%3C/svg%3E")}
+[data-i=book]{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M4%205h6a2%202%200%200%201%202%202v13a2%202%200%200%200-2-2H4zM20%205h-6a2%202%200%200%200-2%202v13a2%202%200%200%201%202-2h6z%27/%3E%3C/svg%3E")}
 [data-i=fast]{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M4%206l7%206-7%206zM13%206l7%206-7%206z%27/%3E%3C/svg%3E")}
 [data-i=home]{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M4%2011l8-7%208%207v9H4z%27/%3E%3C/svg%3E")}
   /* The approved design: black angled panels, cobalt blue, orange and yellow over a digital sea. Font: docs/port/fonts.md. */
@@ -138,7 +139,7 @@
   /* Game: the whole window; the page chrome is on top of it. */
   #game { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: safe center; overflow: auto; background: #000; text-align: center; }
   #screen { display: block; position: relative; flex: none; margin: auto 0; image-rendering: pixelated; }
-  #screen:has(~ #touch:not([hidden])), #screen:has(~ #partner:not([hidden], .side)) { margin-bottom: 0; }
+  #screen:has(~ #touch:not([hidden])), #screen:has(~ :is(#partner, #guide):not([hidden], .side)) { margin-bottom: 0; }
   #game.touch-below { padding-top: 64px; }
   #game.touch-below #screen { margin-top: 0; }
   #hud { position: fixed; inset: 0 0 auto; z-index: 3; display: flex; justify-content: flex-end; align-items: flex-start; gap: 4px; padding: 8px; pointer-events: none; transition: opacity .25s; }
@@ -181,11 +182,24 @@
   #partner-bars span { position: relative; }
   #partner summary { min-height: 32px; padding: 5px 0; cursor: pointer; }
   #partner.side { position: absolute; top: 112px; right: 0; margin: 0; }
+  /* The evolution guide: the same, on the left. It scrolls, so that opening a form never shrinks the screen much. */
+  #guide { flex: none; width: 248px; max-height: 40vh; overflow: auto; margin: 12px 0 auto; padding: 10px 16px; background: var(--lcd); color: var(--lcdink); font: 600 14px/1.5 ui-monospace, monospace; text-align: left; }
+  #guide.side { position: absolute; top: 112px; left: 0; max-height: calc(100% - 124px); margin: 0; }
+  #partner:not(.side):has(~ #guide:not([hidden], .side)) { margin-bottom: 0; }
+  #guide summary { min-height: 32px; padding: 5px 0; cursor: pointer; }
+  #guide details details { border-top: 1px solid #1c241540; }
+  #guide .next summary { background: var(--lcdink); color: var(--lcd); padding-inline: 4px; }
+  #guide ul { margin: 0 0 6px; padding: 0; list-style: none; }
+  #guide li { padding-left: 1.5em; text-indent: -1.5em; }
+  #guide li span:first-child { display: inline-block; width: 1.5em; text-indent: 0; }
+  #guide label { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+  #guide input { scale: .8; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   /* A cell may hold two buttons: the corners of the D-pad. */
   #touch { display: flex; flex: none; justify-content: space-between; align-items: flex-end; width: 100%; max-width: 480px; margin: 8px 0 auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   #touch.beside { position: fixed; bottom: 0; left: 0; right: 0; max-width: none; margin: 0; pointer-events: none; }
-  #touch ~ #partner:not(.side) { margin-top: 8px; }
-  #game.touch-below #touch:has(~ #partner:not([hidden])) { margin-bottom: 0; }
+  #touch ~ :is(#partner, #guide):not(.side) { margin-top: 8px; }
+  #game.touch-below #touch:has(~ :is(#partner, #guide):not([hidden])) { margin-bottom: 0; }
   #touch > div { display: grid; grid-template-columns: repeat(3, 48px); grid-auto-rows: 48px; pointer-events: auto; }
   /* The gap between buttons is a transparent border: a finger that slides across it never touches nothing. */
   #touch span { display: grid; place-items: center; border: 2px solid transparent; background: #ffffff1f padding-box; box-shadow: inset 0 0 0 2px #ffffff59; font: 700 16px/1 system-ui, sans-serif; }
@@ -255,6 +269,8 @@
   <canvas id="screen" width="320" height="240"></canvas>
   <div id="touch" hidden></div>
   <section id="partner" aria-label="Estado del Digimon" hidden><p id="partner-name"></p><div id="partner-bars"></div><dl id="partner-care"></dl><details><summary>Más estadísticas</summary><dl id="partner-stats"></dl></details></section>
+  <section id="guide" aria-label="Guía" hidden><details open><summary>Evoluciones</summary><p id="guide-head"></p>
+    <label><input type="checkbox" id="guide-hide">Ocultar los que no tuve</label><div id="guide-forms"></div><ul id="guide-special"></ul></details></section>
   <nav id="hud" aria-label="Juego">
     <button id="pause" data-i="pause" hidden>Pausa</button>
     <div id="quick">
@@ -265,6 +281,7 @@
       <button class="menu-only" data-open="slots" data-i="grid">Partidas guardadas</button>
       <button id="rewind" data-i="back" title="Rebobinar 10 s (F7)" hidden>Rebobinar 10 s <kbd>F7</kbd></button>
       <button id="partner-toggle" data-i="heart" title="Estado del Digimon (F9)" hidden aria-controls="partner">Estado del Digimon <kbd>F9</kbd></button>
+      <button id="guide-toggle" data-i="book" title="Guía (F10)" hidden aria-controls="guide">Guía <kbd>F10</kbd></button>
       <button class="menu-only" data-open="options" data-i="gear">Opciones</button>
       <button id="fast" data-i="fast"></button>
       <button id="fullscreen" data-i="full" title="Pantalla completa">Pantalla completa</button>
@@ -618,13 +635,14 @@ function volumeControls() {
   slider.onpointerup = () => slider.blur();
 }
 // The screen fills the window («Ajustar», 0) or takes whole multiples of device pixels, so nearest neighbour never makes
-// uneven pixels under a fractional zoom. The partner panel and the touch controls get their own room.
+// uneven pixels under a fractional zoom. The partner panel, the guide and the touch controls get their own room.
 function layoutScreen() {
   const screen = document.querySelector('#screen'), ratio = devicePixelRatio, game = document.querySelector('#game');
   if (game.hidden) return;
   // The size is that of the console pixels: a higher 3D resolution only adds detail.
   const detail = screen.detail || 1, width = screen.width / detail, height = screen.height / detail;
-  const panel = document.querySelector('#partner'), touch = document.querySelector('#touch'), full = document.fullscreenElement === game;
+  const panels = [...document.querySelectorAll('#partner, #guide')], open = panels.filter(panel => !panel.hidden);
+  const touch = document.querySelector('#touch'), full = document.fullscreenElement === game;
   const W = game.clientWidth, H = game.clientHeight;
   // Room for the touch controls: two columns of 144 px beside the screen on a phone on its side, or below.
   const columns = touch.hidden ? 0 : 144, beside = !!columns && W > H && W - 2 * columns >= H * 0.6;
@@ -633,14 +651,18 @@ function layoutScreen() {
   game.classList.toggle('touch-below', !!columns && !beside);
   const availableWidth = W - (beside ? 2 * columns : 0), availableHeight = H - (columns && !beside ? 64 + touch.offsetHeight + 8 : 0);
   const fit = (x, y) => Math.min((availableWidth - x) * ratio / width, (availableHeight - y) * ratio / height);
-  // The open panel takes the side where the screen stays larger.
-  const room = panel.hidden || columns ? fit(0, 0) : Math.max(0.5, fit(2 * (panel.offsetWidth + 16), 0), fit(0, panel.offsetHeight + 16));
+  // The open panels take the sides or the bottom, where the screen stays larger. Below, room is kept for the tallest,
+  // counted as no taller than the guide may be there (40vh, so that the choice does not depend on where it was); with
+  // both open, the other one scrolls in.
+  const wide = Math.max(0, ...open.map(panel => panel.offsetWidth));
+  const tall = Math.max(0, ...open.map(panel => Math.min(panel.offsetHeight, 0.4 * H) + 16));
+  const room = !open.length || columns ? fit(0, 0) : Math.max(0.5, fit(2 * (wide + 16), 0), fit(0, tall));
   // A phone has no room to spare: where a whole multiple would leave a quarter of it empty, the browser smooths the picture.
   const whole = Math.floor(room) < room * 0.75 ? room : Math.floor(room), fitted = Math.max(1, Math.floor(room));
   const fixed = Math.round(portSettings.scale * ratio);
   const multiple = !fixed ? room : columns ? full ? whole : Math.min(fixed, whole)
-    : full ? fitted : panel.hidden ? fixed : Math.min(fixed, fitted);
-  panel.classList.toggle('side', !columns && (W - width * multiple / ratio) / 2 >= panel.offsetWidth + 15);
+    : full ? fitted : !open.length ? fixed : Math.min(fixed, fitted);
+  for (const panel of panels) panel.classList.toggle('side', !columns && (W - width * multiple / ratio) / 2 >= panel.offsetWidth + 15);
   screen.style.width = width * multiple / ratio + 'px';
   screen.style.height = height * multiple / ratio + 'px';
   // Nearest neighbour would drop some of the pixels, unevenly.
@@ -893,6 +915,7 @@ function boot(args, audioContext, resume = query.get('continue')) {
         fetch('/sessions/', {method: 'HEAD'}).then(r => { if (r.ok) { showDebug(); sessionUpload(); } }, () => {});
       showFrames();
       partnerPanel();
+      evolutionGuide();
       inputControls();
       if (args.includes('--pack') || query.has('io-test')) {
         Module.ioShutdown = new Int32Array(new SharedArrayBuffer(4));
@@ -1310,6 +1333,10 @@ function partnerName() {
   const species = text(40), given = text(60);
   return given && given !== species ? `${given} (${species})` : species;
 }
+// A panel below the screen may open out of sight, as with the touch controls: the player's toggle scrolls to it.
+function reveal(panel) {
+  if (!panel.hidden && !panel.classList.contains('side')) panel.scrollIntoView({block: 'nearest'});
+}
 // The partner's care values, read from the game's memory (port/host/web/partner.c); reading never changes the game.
 function partnerPanel() {
   const panel = document.querySelector('#partner'), button = document.querySelector('#partner-toggle');
@@ -1348,8 +1375,141 @@ function partnerPanel() {
     button.setAttribute('aria-expanded', portSettings.partner_panel);
     render(); layoutScreen();
   }
-  Module.togglePartner = () => { portSettings.partner_panel = !portSettings.partner_panel; show(); saveSettings(); };
+  Module.togglePartner = () => { portSettings.partner_panel = !portSettings.partner_panel; show(); reveal(panel); saveSettings(); };
   button.onclick = () => { button.blur(); Module.togglePartner(); setMenu(''); };
+  setInterval(render, 250);
+  button.hidden = false;
+  show();
+}
+// The partner's possible evolutions (story 12.1), from port/host/guide.c: the numbers are the game's, never written here.
+function evolutionGuide() {
+  const panel = document.querySelector('#guide'), button = document.querySelector('#guide-toggle');
+  const head = document.querySelector('#guide-head'), forms = document.querySelector('#guide-forms');
+  const special = document.querySelector('#guide-special'), hide = document.querySelector('#guide-hide');
+  const STATS = ['HP', 'MP', 'Ataque', 'Defensa', 'Velocidad', 'Inteligencia'];
+  const HOURS = [, 6, 24, 72, 144]; // by level (src/main/partner_impl.c)
+  let built = '', height = 0;
+  const set = (element, text) => { if (element.textContent !== text) element.textContent = text; };
+  // The game's special cases (handleSpecialEvolutions), by species and level. `named` may hide the name.
+  function cases(type, level, named) {
+    const out = [];
+    if (type === 21 || type === 10) out.push(`Al despertar (30 %), con disciplina y felicidad 100 y sin cansancio: ${named(7, 'Airdramon')}.`);
+    if (type === 25) out.push(`Al despertar (30 %), con 50 combates o más y disciplina 100: ${named(58, 'Ninjamon')}.`);
+    if (type === 38) out.push(`Al despertar (30 %), con 500 de defensa o más y disciplina 100: ${named(47, 'Monochromon')}.`);
+    if ([2, 16, 30, 44].includes(type)) out.push(`Al despertar (50 %), si duerme en la Cama de Kunemon: ${named(32, 'Kunemon')}.`);
+    if ((type === 24 || type === 35) && level === 4) out.push(`Al retarlo o felicitarlo a las 200 h (30 %): ${named(49, 'Coelamon')}.`);
+    if (level === 3) out.push(`Al retarlo con disciplina 0 y felicidad -100: ${named(53, 'Nanimon')}.`);
+    if (level === 4) out.push(`Con 240 h o más, al retarlo o felicitarlo, o a las 360 h (50 %): ${named(28, 'Vademon')}.`);
+    if (type !== 39) out.push(`Con la barra de virus llena: ${named(39, 'Sukamon')}.`);
+    out.push('Un objeto de evolución, si tiene el nivel anterior.', 'Algunos eventos de la historia.');
+    return out;
+  }
+  function render() {
+    if (panel.hidden) return;
+    // Guide and GuideForm of port/host/guide.h.
+    const address = Module._web_guide();
+    const words = new Int32Array(HEAPU8.buffer, address, 182);
+    const [present, type, level, hours, next, count, raisedLow, raisedHigh, ...now] = words.subarray(0, 21);
+    const [hp, mp, offense, defense, speed, brains, care, weight, discipline, happiness, battles, techs, highest] = now;
+    const text = at => new TextDecoder('shift_jis').decode(HEAPU8.slice(address + at, address + at + 20)).split('\0')[0].normalize('NFKC').trim();
+    const raised = id => (id < 32 ? raisedLow >>> id : raisedHigh >>> id - 32) & 1;
+    const named = (id, name) => portSettings.guide_hide_unseen && id !== type && !raised(id) ? '???' : name;
+    const list = Array.from({length: count}, (_, i) => {
+      const at = 104 + 104 * i;
+      const [id, points, from, needHp, needMp, needOffense, needDefense, needSpeed, needBrains, needCare, needWeight,
+        needDiscipline, needHappiness, needBattles, needTechs, flags] = words.subarray(at / 4, at / 4 + 16);
+      const name = named(id, text(at + 64));
+      if (level === 1) return {id, name, lines: []};
+      const needs = [needHp, needMp, needOffense, needDefense, needSpeed, needBrains];
+      let stats;
+      if (level === 2) { // a Rookie asks which stat is the highest
+        stats = `Estadísticas: la más alta debe ser ${STATS.filter((_, k) => needs[k] === 1).join(' o ')} (hoy: ${STATS[highest]})`;
+      } else {
+        const own = [hp, mp, offense, defense, speed, brains];
+        const wanted = needs.flatMap((need, k) => need === -1 ? [] : [`${STATS[k]} ${own[k]} de ${k < 2 ? need * 10 : need}`]);
+        stats = `Estadísticas: ${wanted.join(', ') || 'sin requisito'}`;
+      }
+      const limit = (need, max) => max ? `como máximo ${need}` : `${need} o más`;
+      const extra = [
+        needDiscipline !== -1 && `Disciplina ${discipline} de ${needDiscipline}`,
+        needHappiness !== -1 && `Felicidad ${happiness} de ${needHappiness}`,
+        needBattles !== -1 && `Combates ${battles} (${limit(needBattles, flags & 1)})`,
+        needTechs !== -1 && `Técnicas ${techs} de ${needTechs}`,
+        from !== -1 && `Ser ${named(from, text(at + 84))}`
+      ].filter(Boolean);
+      const lines = [stats,
+        `Peso: ${weight} (${needWeight - 5} a ${needWeight + 5})`,
+        `Errores de cuidado: ${care} (${needCare === -1 && !(flags & 16) ? 'sin requisito' : limit(needCare, flags & 16)})`,
+        extra.length ? `Extra, alcanza con una: ${extra.join(' · ')}` : 'Extra: no tiene'
+      ].map((line, bit) => [points >> bit & 1, line]);
+      const met = lines.filter(([ok]) => ok).length;
+      return {id, name, lines, met};
+    });
+    const key = present ? `${type}:${list.map(form => form.id)}` : '';
+    if (key !== built) {
+      built = key;
+      forms.replaceChildren(...list.map(() => {
+        const details = document.createElement('details'), summary = document.createElement('summary');
+        details.append(summary, document.createElement('ul'));
+        // The focus would keep the keys of the game.
+        summary.onclick = () => summary.blur();
+        details.ontoggle = layoutScreen;
+        return details;
+      }));
+    }
+    list.forEach((form, i) => {
+      const details = forms.children[i], [summary, ul] = details.children;
+      details.classList.toggle('next', form.id === next);
+      set(summary, [form.name, form.met !== undefined && `${Math.min(form.met, 3)} de 3`, form.id === next && 'próxima'].filter(Boolean).join(' · '));
+      const lines = form.lines.length ? form.lines : [[1, 'Sin requisitos']];
+      lines.forEach(([ok, line], k) => {
+        let item = ul.children[k];
+        if (!item) {
+          item = ul.appendChild(document.createElement('li'));
+          item.innerHTML = '<span aria-hidden="true"></span><span class="sr"></span><span></span>';
+        }
+        const [mark, said, shown] = item.children;
+        set(mark, ok ? '✓' : '✗'); set(said, ok ? 'Cumple: ' : 'Falta: '); set(shown, line);
+      });
+    });
+    if (!present) set(head, 'Sin compañero por ahora');
+    else if (!count) set(head, 'No tiene más evoluciones.');
+    else {
+      const nextName = next < 0 ? '' : named(next, text(84));
+      const early = hours < HOURS[level];
+      if (level === 1) set(head, `Una sola forma, sin requisitos${early ? `, a las ${HOURS[level]} h` : ': ya puede evolucionar'} (lleva ${hours}${early ? '' : ' h'}).`);
+      else {
+        const when = early ? `Evoluciona a las ${HOURS[level]} h (lleva ${hours}).` : `Evoluciona en cuanto cumpla los requisitos (lleva ${hours} h).`;
+        const would = next >= 0 ? `Ahora sería ${nextName}.` : level === 3 ? `Por ahora ninguna; a las 96 h será ${named(11, 'Numemon')}.` : 'Por ahora ninguna.';
+        // Several forms with three points: say how the game picks one.
+        const tie = list.filter(form => form.met >= 3).length > 1
+          ? ` El Juego prefiere las formas que no criaste y después ${level === 2 ? 'las que cumplen más puntos' : 'las mejores estadísticas'}.` : '';
+        set(head, `${when} ${would}${tie}`);
+      }
+    }
+    const notes = present ? cases(type, level, named) : [];
+    if (special.dataset.text !== notes.join('\n')) {
+      special.dataset.text = notes.join('\n');
+      special.replaceChildren(...(notes.length ? ['Casos especiales:', ...notes] : []).map(line => {
+        const item = document.createElement('li');
+        item.textContent = line;
+        return item;
+      }));
+    }
+    if (panel.offsetHeight !== height) { height = panel.offsetHeight; layoutScreen(); }
+  }
+  function show() {
+    panel.hidden = !portSettings.guide;
+    button.setAttribute('aria-expanded', portSettings.guide);
+    render(); layoutScreen();
+  }
+  hide.checked = portSettings.guide_hide_unseen;
+  hide.onchange = () => { portSettings.guide_hide_unseen = hide.checked; hide.blur(); render(); saveSettings(); };
+  const title = panel.querySelector('summary');
+  title.onclick = () => title.blur();
+  panel.querySelector('details').ontoggle = layoutScreen;
+  Module.toggleGuide = () => { portSettings.guide = !portSettings.guide; show(); reveal(panel); saveSettings(); };
+  button.onclick = () => { button.blur(); Module.toggleGuide(); setMenu(''); };
   setInterval(render, 250);
   button.hidden = false;
   show();
@@ -1402,11 +1562,11 @@ const LABELS = {select: 'Select', start: 'Start', up: 'Arriba', right: 'Derecha'
   fast: 'Avance rápido'};
 const FAST_FORWARD = 4;
 // PortSettings (AD-13): JSON with snake_case keys in IndexedDB "dw1", store "settings", key "port_settings".
-const SETTINGS_VERSION = 12;
+const SETTINGS_VERSION = 13;
 let portSettings, settingsWritable = false, cancelRemap;
 // The default mapping of docs/port/controls.md: keyboard codes and W3C standard gamepad indices.
 function defaultSettings() {
-  return {schema_version: SETTINGS_VERSION, stick_dpad: false, volume: 1, scale: 0, speed: 1, autosave: 60, video: {resolution: 1, smooth: false, wide: false}, partner_panel: false, game: {short_fades: false}, rewind: false, controls: {
+  return {schema_version: SETTINGS_VERSION, stick_dpad: false, volume: 1, scale: 0, speed: 1, autosave: 60, video: {resolution: 1, smooth: false, wide: false}, partner_panel: false, guide: false, guide_hide_unseen: false, game: {short_fades: false}, rewind: false, controls: {
     keyboard: {select: ['Backspace'], start: ['Enter'], up: ['ArrowUp', 'KeyW'], right: ['ArrowRight', 'KeyD'],
       down: ['ArrowDown', 'KeyS'], left: ['ArrowLeft', 'KeyA'], l2: ['Digit1'], r2: ['Digit3'], l1: ['KeyQ'],
       r1: ['KeyE'], triangle: ['KeyI'], circle: ['KeyL'], cross: ['KeyK'], square: ['KeyJ'], fast: ['KeyF']},
@@ -1439,7 +1599,8 @@ const MIGRATIONS = {
   9: value => ({...value, schema_version: 10, game: {short_fades: false}}),
   10: value => ({...value, schema_version: 11, rewind: false}),
   // ×1 was the default: it becomes «Ajustar»; a chosen size stays.
-  11: value => ({...value, schema_version: 12, scale: value.scale === 1 ? 0 : value.scale})
+  11: value => ({...value, schema_version: 12, scale: value.scale === 1 ? 0 : value.scale}),
+  12: value => ({...value, schema_version: 13, guide: false, guide_hide_unseen: false})
 };
 // Keep the ready connection so pagehide can start its transaction synchronously.
 let dwDatabase;
@@ -1603,6 +1764,7 @@ function validSettings(value) {
     typeof value.volume === 'number' && Number.isFinite(value.volume) && value.volume >= 0 && value.volume <= 1 &&
     [0, 1, 2, 3, 4].includes(value.scale) && [1, 2].includes(value.speed) && [0, 30, 60, 300].includes(value.autosave) &&
     [1, 2, 3, 4].includes(value.video?.resolution) && typeof value.video.smooth === 'boolean' && typeof value.video.wide === 'boolean' && typeof value.partner_panel === 'boolean' && typeof value.rewind === 'boolean' &&
+    typeof value.guide === 'boolean' && typeof value.guide_hide_unseen === 'boolean' &&
     Object.keys(GAME_OPTIONS).every(name => typeof value.game?.[name] === 'boolean') &&
     lists(value.controls?.keyboard, c => typeof c === 'string' && c !== '') &&
     lists(value.controls?.gamepad, i => Number.isInteger(i) && i >= 0);
@@ -1803,6 +1965,10 @@ function inputControls() {
   addEventListener('keydown', e => {
     if (e.code !== 'F9' || e.repeat || e.ctrlKey || e.altKey || e.metaKey || 'F9' in keys) return;
     e.preventDefault(); Module.togglePartner();
+  }, true);
+  addEventListener('keydown', e => {
+    if (e.code !== 'F10' || e.repeat || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey || 'F10' in keys) return;
+    e.preventDefault(); Module.toggleGuide();
   }, true);
   for (const [code, id] of [['F2', '#quick-save'], ['F4', '#quick-load']]) addEventListener('keydown', e => {
     if (e.code !== code || e.repeat || e.ctrlKey || e.altKey || e.metaKey || code in keys) return;

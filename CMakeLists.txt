@@ -581,6 +581,16 @@ if(NOT EMSCRIPTEN)
   target_link_options(dw1 PRIVATE -Wl,-Map=${CMAKE_BINARY_DIR}/dw1.map)
   add_custom_command(TARGET dw1 POST_BUILD COMMAND python3 -I -B
     ${CMAKE_SOURCE_DIR}/tools/port/savestate/ranges.py ${CMAKE_BINARY_DIR}/dw1.map $<TARGET_FILE:dw1> ${CMAKE_BINARY_DIR}/dw1.ranges)
+  # The evolution guide against the game's own functions, without a disc (story 12.1).
+  add_executable(test_guide port/host/tests/test_guide.c port/host/guide.c
+    ${DW1_PSYQ_STUBS} $<TARGET_OBJECTS:dw1_game_objs>)
+  target_link_libraries(test_guide dw1_runtime ${CMAKE_DL_LIBS})
+  target_link_options(test_guide PRIVATE -rdynamic -Wl,--wrap=main)
+  set_source_files_properties(port/host/guide.c port/host/tests/test_guide.c PROPERTIES
+    INCLUDE_DIRECTORIES ${CMAKE_SOURCE_DIR}/include
+    COMPILE_OPTIONS "-idirafter;${CMAKE_SOURCE_DIR}/external/psyq_headers/mw_lib41/include"
+    COMPILE_DEFINITIONS "LANGUAGE_C;VERSION_${DW1_VERSION_MACRO}")
+  add_test(NAME guide COMMAND test_guide)
   if(DW1_HOST STREQUAL "sdl")
     target_link_libraries(dw1 SDL3::SDL3 dw1_audio_rate)
     add_executable(test_sdl_pacing port/host/tests/test_sdl_pacing.c
@@ -874,11 +884,11 @@ if(EMSCRIPTEN)
   add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/icon-192.png ${CMAKE_BINARY_DIR}/icon-512.png
     COMMAND python3 -I -B ${CMAKE_SOURCE_DIR}/tools/port/web/icons.py ${CMAKE_BINARY_DIR}
     DEPENDS port/web/dev/index.html tools/port/web/icons.py)
-  add_executable(dw1 port/host/web/main.c port/host/web/present_gl.c port/host/web/pace.c port/host/web/input.c port/host/web/audio.c port/host/web/card.c port/host/web/state.c port/host/web/partner.c port/backend/gpu_gl/gpu_gl.c
+  add_executable(dw1 port/host/web/main.c port/host/web/present_gl.c port/host/web/pace.c port/host/web/input.c port/host/web/audio.c port/host/web/card.c port/host/web/state.c port/host/web/partner.c port/host/guide.c port/backend/gpu_gl/gpu_gl.c
     ${DW1_PSYQ_STUBS} $<TARGET_OBJECTS:dw1_game_objs>)
   target_link_libraries(dw1 dw1_runtime dw1_web_audio_rate)
   # Reads game globals through the game headers, like port/psyq/state.c.
-  set_source_files_properties(port/host/web/partner.c PROPERTIES
+  set_source_files_properties(port/host/web/partner.c port/host/guide.c PROPERTIES
     INCLUDE_DIRECTORIES ${CMAKE_SOURCE_DIR}/include
     COMPILE_OPTIONS "-idirafter;${CMAKE_SOURCE_DIR}/external/psyq_headers/mw_lib41/include"
     COMPILE_DEFINITIONS "LANGUAGE_C;VERSION_${DW1_VERSION_MACRO}")
@@ -888,7 +898,7 @@ if(EMSCRIPTEN)
   target_link_options(dw1 PRIVATE -Wl,--Map=${CMAKE_BINARY_DIR}/dw1.map -Wl,--fatal-warnings -sINITIAL_MEMORY=67108864 -sALLOW_MEMORY_GROWTH=0
     -sEMULATE_FUNCTION_POINTER_CASTS=1 -sOFFSCREENCANVAS_SUPPORT=1 -sPTHREAD_POOL_SIZE=5 -sEXIT_RUNTIME=0
     --pre-js ${CMAKE_SOURCE_DIR}/port/web/thread_storage_guard.js
-    -sEXPORTED_FUNCTIONS=_main,_io_mailbox_address,_web_control_address,_web_input_address,_web_frame_address,_web_audio_address,_web_audio_delivery_address,_web_audio_enable,_web_card_address,_web_card_attach,_web_state_address,_web_state_buffer,_web_partner,_web_playtime,_web_renderer_set,_web_wide_frames,_web_context_lose,_card_image_data -sEXPORTED_RUNTIME_METHODS=callMain
+    -sEXPORTED_FUNCTIONS=_main,_io_mailbox_address,_web_control_address,_web_input_address,_web_frame_address,_web_audio_address,_web_audio_delivery_address,_web_audio_enable,_web_card_address,_web_card_attach,_web_state_address,_web_state_buffer,_web_partner,_web_guide,_web_playtime,_web_renderer_set,_web_wide_frames,_web_context_lose,_card_image_data -sEXPORTED_RUNTIME_METHODS=callMain
     -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sGL_ASSERTIONS=1)
   # test_gpu.html: the GPU cases on the WebGL2 Renderer (suite gpu).
   add_executable(test_gpu port/backend/tests/test_gpu.c port/backend/gpu_gl/gpu_gl.c)
