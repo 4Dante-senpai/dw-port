@@ -16,6 +16,7 @@ optativa: nada cambia para quien no la usa.
 - Story 10.4: Rebobinar
 - Story 10.5: Controles táctiles
 - Story 10.6: Instalar como aplicación
+- Story 10.7: Rediseño del Shell
 
 ## Requirements & Constraints
 

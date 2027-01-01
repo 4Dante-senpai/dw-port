@@ -2,7 +2,7 @@ const {test, expect} = require('/opt/node_modules/@playwright/test');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const {errors} = require('./storage.cjs');
+const {errors, reveal} = require('./storage.cjs');
 const h = require('./disc_helpers.cjs');
 const canonical = 'c01e5c3680ffdf50d0342f16ec978c6d107a33529688dae6a817bd63947f0cf6';
 test('own disc produces the native Pack, persists and clears', async ({page, browserName}) => {
@@ -50,7 +50,7 @@ test('own disc produces the native Pack, persists and clears', async ({page, bro
   await expect(page.locator('#pack-status')).toHaveText('Listo para jugar', {timeout:60000});
   await expect(page.locator('#status')).toHaveText('');
   await expect(page.locator('#play')).toBeEnabled({timeout:60000});
-  await page.locator('#clear').click();
+  await (await reveal(page, '#clear')).click();
   await expect(page.locator('#pack-status')).toHaveText('Pack ausente');
   expect(await h.entries(page)).toEqual([]);
   await page.reload();

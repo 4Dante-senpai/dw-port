@@ -1,6 +1,6 @@
 const {test, expect} = require('/opt/node_modules/@playwright/test');
 const fs = require('node:fs');
-const {seed, store, errors} = require('./storage.cjs');
+const {seed, store, errors, reveal} = require('./storage.cjs');
 const h = require('./cards_helpers.cjs');
 
 // Class A must not compare its synthetic Pack with a real Pack left by class B.
@@ -269,7 +269,7 @@ test('twenty synthetic Pack reloads enable Jugar within five seconds and clearin
       expect(evidence.at(-1).ms).toBeLessThanOrEqual(5000);
       await expect(page.locator('#storage-warning')).toContainText('exportar la Memory card');
     }
-    await page.locator('#clear').click();
+    await (await reveal(page, '#clear')).click();
     await expect(page.locator('#pack-status')).toHaveText('Pack ausente');
     expect(await h.card(page)).toEqual(h.pattern(7));
   } finally { fs.writeFileSync(`${process.env.DW1_WEB_BUILD}/cards-reloads-${info.project.name}.json`, JSON.stringify(evidence, null, 2)); }

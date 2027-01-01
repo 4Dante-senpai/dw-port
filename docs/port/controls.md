@@ -76,6 +76,20 @@ interrupción del sonido (`pad_poll_missed`). Como los dos relojes derivan despa
 referencia (`--inputs-from mark`, checkpoints y `--replay-absolute`); el juego en vivo, el bot y las grabaciones
 aplican cada VBlank.
 
+## Pantallas de la Shell (historia 10.7)
+
+- **Inicio:** la primera vez solo pide el disco. Con un Pack muestra el logo, leído del Pack en el navegador (sin él, el título
+  en texto), la última partida con su captura y «Continuar donde estaba», y arriba (abajo en un teléfono) «Jugar»,
+  «Partidas» y «Opciones».
+- **Juego:** ocupa la ventana. Arriba quedan «Pausa» y los accesos a estado del Digimon, rebobinar, velocidad y pantalla
+  completa; en una computadora se desvanecen a los 3 s sin mover el ratón.
+- **Menús:** pausa, partidas y opciones detienen el Juego. `Escape` abre la pausa y sube un nivel; el botón atrás del
+  navegador sube un nivel. «Volver al inicio» recarga la página (pide un segundo clic).
+- **Opciones:** Imagen, Sonido, Juego, Controles y Datos. Reasignar controles, Memory cards, instalar y borrar datos solo
+  desde el inicio.
+- **Debug:** solo en un servidor de testing (responde `/sessions/`): datos en pantalla, inputs, commit, cuadros a tiempo en
+  pantalla táctil y registro.
+
 ## Remapeo y `PortSettings` (historia 4.6)
 
 En Opciones, «Reasignar» toma la próxima tecla (`KeyboardEvent.code`) o el próximo
@@ -91,7 +105,7 @@ Se guarda en IndexedDB (base `dw1`, almacén `settings`, clave `port_settings`) 
 instante, como JSON con claves `snake_case`:
 
 ```json
-{"schema_version": 11, "stick_dpad": false, "volume": 1, "scale": 1, "speed": 1, "autosave": 60,
+{"schema_version": 12, "stick_dpad": false, "volume": 1, "scale": 0, "speed": 1, "autosave": 60,
  "video": {"resolution": 1, "smooth": false, "wide": false}, "partner_panel": false, "game": {"short_fades": false}, "rewind": false,
  "controls": {"keyboard": {"cross": ["KeyK"], "up": ["ArrowUp", "KeyW"]},
               "gamepad": {"cross": [0], "l2": [6]}}}
@@ -108,14 +122,15 @@ usa los valores por defecto en memoria (los cambios de esa sesión no se guardan
 
 ## Pantalla (historia 9.1)
 
-El botón «Tamaño» pasa de ×1 (por defecto) a ×4, en Opciones o durante el juego, y se guarda en `scale` (entero de 1
-a 4; «Restaurar valores por defecto» no lo cambia). «Pantalla completa» usa el mayor múltiplo entero que entra y se
-cierra con Escape; oculta la pausa y el volumen. La imagen se escala por vecino más cercano, siempre en píxeles enteros
-del monitor: con zoom o densidad fraccionarios el tamaño se redondea al entero más próximo.
+«Tamaño», en Opciones, elige «Ajustar» (por defecto: el Juego llena la ventana) o ×1 a ×4, y se guarda en `scale` (0 a 4;
+«Restaurar valores por defecto» no lo cambia). La migración v11 → v12 convierte ×1, el valor anterior por defecto, en
+«Ajustar»; los demás se conservan. Con ×N, «Pantalla completa» usa el mayor múltiplo entero que entra. Con ×N la imagen se
+escala por vecino más cercano en píxeles enteros del monitor (con densidad fraccionaria se redondea al entero más próximo);
+con «Ajustar», si el múltiplo no es entero, el navegador la suaviza. Se sale de pantalla completa con Escape.
 
 ## Velocidad (historia 9.2)
 
-El botón «Velocidad» alterna ×1 (por defecto) y ×2, en Opciones o durante el juego, y se guarda en `speed` («Restaurar
+«Velocidad» alterna ×1 (por defecto) y ×2, en Opciones o con el botón de la pantalla del juego, y se guarda en `speed` («Restaurar
 valores por defecto» no lo cambia). «Avance rápido» (tecla `F`, botón 11 del gamepad, reasignable) pide ×4 mientras se
 mantiene; el juego nunca ve esa tecla. En `native` el factor se elige con `--speed N` (1 a 4). La migración v4 → v5
 deja «Avance rápido» sin asignar si el jugador ya usaba `F` o el botón 11.
@@ -150,13 +165,13 @@ Juego, con el digest nativo.
 
 En un teléfono o tableta la cruceta y los botones aparecen al empezar; en una computadora con pantalla táctil, al primer toque y hasta que se use el teclado. Van
 debajo de la pantalla en vertical y a los costados en horizontal, nunca encima: el tamaño se limita para dejarles lugar
-desde 360 px de ancho, y si un múltiplo entero desperdicia más de un cuarto del lugar la imagen se suaviza. Las esquinas de la cruceta son diagonales.
+desde 360 px de ancho; con un tamaño ×N, si un múltiplo entero desperdicia más de un cuarto del lugar la imagen se suaviza. Las esquinas de la cruceta son diagonales.
 
 - Cada dedo mantiene lo que tiene debajo: deslizarlo cambia de botón y sacarlo suelta. También suelta todo una llamada, una
   notificación que tome el foco o pasar a otra aplicación.
 - Se suma al teclado y al gamepad, y queda en la grabación igual que ellos.
-- **Es experimental:** no se midió en un teléfono real. La página lo avisa y muestra bajo los botones el porcentaje de cuadros a
-  tiempo desde que empezó el juego; NFR-2 pide 99 % en 10 minutos.
+- **Es experimental:** no se midió en un teléfono real. La página lo avisa en el inicio; el porcentaje de cuadros a
+  tiempo desde que empezó el juego está en Opciones > Debug (servidor de testing); NFR-2 pide 99 % en 10 minutos.
 - `web_input` prueba los 14 botones, varios a la vez, el deslizamiento, la interrupción y que nada tape la pantalla en seis
   tamaños, en vertical, horizontal y pantalla completa.
 
@@ -167,7 +182,7 @@ desde 360 px de ancho, y si un múltiplo entero desperdicia más de un cuarto de
    Después, tocar «Jugar» y jugar 10 minutos: mapa, un cambio de zona y un combate.
 3. Mantener una dirección y tocar X a la vez; girar el teléfono; recibir una llamada o abrir otra aplicación con un botón
    apretado y volver: el personaje no tiene que seguir caminando solo.
-4. Salir de pantalla completa y anotar el modelo del teléfono y la línea «Cuadros a tiempo: … % en … min». Con 99 % o más se quita el aviso de
+4. Abrir Pausa > Opciones > Debug y anotar el modelo del teléfono y la línea «Cuadros a tiempo: … % en … min». Con 99 % o más se quita el aviso de
    experimental; con menos, queda.
 
 ## Save states (historia 9.4)
@@ -186,8 +201,7 @@ desde 360 px de ancho, y si un múltiplo entero desperdicia más de un cuarto de
 
 ## Volumen (historia 4.7)
 
-El volumen general va de 0 a 100 % en Opciones y pasa a la pantalla del juego al
-arrancar. El cambio se oye en vivo mediante un `GainNode`; se guarda al soltar el
+El volumen general va de 0 a 100 % en Opciones > Sonido, también durante el juego. El cambio se oye en vivo mediante un `GainNode`; se guarda al soltar el
 control. El control pierde foco después de cambiar para dejar las teclas al juego.
 0 % silencia la salida y sigue consumiendo PCM. Restaurar controles conserva el
 volumen. `PortSettings` v3 agrega `volume` numérico y finito en [0, 1]; la migración

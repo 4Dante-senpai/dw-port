@@ -303,3 +303,7 @@ determinar su relación con la historia. El incidente queda pendiente.
 - source_spec: `docs/implementation-artifacts/spec-6-18-dibujo-del-companero-en-combate.md`
   summary: `renderCardCount` y `renderEvoChartDetail` (`src/main/game_menu.c`) llaman a `renderString` sin el noveno argumento (la sombra del texto); en el port vale lo que haya en la pila.
   evidence: Escaneo de todas las llamadas del AST del 2026-12-29 (12.497): son las únicas que quedan con argumentos de menos. En la PS1, `renderCardCount` guarda `ra` en ese lugar de la pila (distinto de cero: con sombra). Solo cambia el dibujo de esos textos.
+
+- source_spec: `docs/implementation-artifacts/spec-10-7-rediseno-del-shell.md`
+  summary: El gamepad no abre ni recorre los menús de la Shell (pausa, partidas, opciones).
+  evidence: `inputControls` solo publica los botones al Juego; `setMenu` se llama desde teclado, mouse y el botón atrás.

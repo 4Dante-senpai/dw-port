@@ -2,7 +2,7 @@ const {test, expect} = require('/opt/node_modules/@playwright/test');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
-const {errors, browserMemory} = require('./storage.cjs');
+const {errors, browserMemory, reveal, dismiss} = require('./storage.cjs');
 const RATE = 60.0087172527;
 // Requests that would start the game or touch OPFS through a worker.
 function runtime(page) {
@@ -52,7 +52,12 @@ test('a second tab waits for the dw1-game lock without starting anything', async
   await expect(page.locator('#welcome')).toBeVisible();
   await expect(page.locator('#legal')).toContainText('No se distribuye ningún dato del juego');
   await expect(page.locator('#welcome')).toContainText('SLUS-01032');
-  for (const id of ['#drop-zone', '#play', '#options', '#cards', '#clear']) await expect(page.locator(id)).toBeVisible();
+  // The first time there is only the request for the disc; Memory cards and data are in Opciones.
+  await expect(page.locator('#drop-zone')).toBeVisible();
+  await expect(page.locator('#play')).toBeDisabled();
+  for (const id of ['#play', '#title', '#logo']) await expect(page.locator(id)).toBeHidden();
+  for (const id of ['#cards h3', '#clear']) await expect(await reveal(page, id)).toBeVisible();
+  await dismiss(page);
   const second = await context.newPage();
   const secondFailures = errors(second), started = runtime(second);
   await second.goto('/');
@@ -232,7 +237,7 @@ test('Jugar is the only gesture: game on this page with a running AudioContext',
   await expect(page.locator('#pause')).toBeHidden();
   // "Borrar datos" brings back the welcome and the own-copy notice.
   await page.goto('/');
-  await page.locator('#clear').click();
+  await (await reveal(page, '#clear')).click();
   await expect.poll(() => page.evaluate(() => [document.querySelector('#pack-status').textContent, document.querySelector('#status').textContent])).toEqual(['Pack ausente', '']);
   await expect(page.locator('#welcome')).toBeVisible();
   await expect(page.locator('#legal')).toBeVisible();
@@ -245,7 +250,7 @@ test('Borrar datos waits for a held Pack and reports a handle that stays held', 
   await page.goto('/');
   await expect(page.locator('#pack-status')).toHaveText('Listo para jugar');
   await holdPack(page);
-  await page.locator('#clear').click();
+  await (await reveal(page, '#clear')).click();
   await page.waitForTimeout(1000);
   await expect(page.locator('#pack-status')).toHaveText('Listo para jugar');
   await page.evaluate(() => holder.terminate());
@@ -254,7 +259,7 @@ test('Borrar datos waits for a held Pack and reports a handle that stays held', 
   await page.goto('/');
   await expect(page.locator('#pack-status')).toHaveText('Listo para jugar');
   await holdPack(page);
-  await page.locator('#clear').click();
+  await (await reveal(page, '#clear')).click();
   await expect(page.locator('#status')).not.toHaveText('', {timeout: 10000});
   await expect(page.locator('#pack-status')).toHaveText('Listo para jugar');
 });
@@ -262,6 +267,8 @@ test('a failed game download says so', async ({page}) => {
   await page.route('**/dw1.js*', r => r.abort());
   await page.goto('/?frames=1');
   await expect(page.locator('#status')).toHaveText('No se pudo descargar el juego. Recargá la página para reintentar.');
+  await expect(page.locator('#game-error')).toBeVisible();
+  await expect(page.locator('#game-error p')).toContainText('No se pudo descargar el juego');
 });
 test('frames reach the screen while the game thread runs', async ({page}) => {
   await page.goto('/?frames=100000&pattern=1');
@@ -288,4 +295,206 @@ test('a running game does not grow the browser', async ({page}) => {
   expect(browserMemory() - before).toBeLessThan(100);
   expect(await page.evaluate(() => Module.frames.shown)).toBeGreaterThan(shown + 300);
   expect(failures).toEqual([]);
+});
+
+// Story 10.7: the screens of the Shell. No art of the disc: the title picture here is noise of this test.
+// The synthetic Pack with a second file at the path of the title picture: an 8-bit TIM of the given width.
+function titlePack(width) {
+  const pack = fs.readFileSync(path.join(process.env.DW1_WEB_BUILD, 'synthetic.pack'));
+  const tim = Buffer.alloc(20 + 512 + 12 + width * 240);
+  tim.writeUInt32LE(16, 0); tim.writeUInt32LE(9, 4); tim.writeUInt32LE(524, 8);
+  for (let i = 0; i < 256; i++) tim.writeUInt16LE(i * 129 & 0x7FFF, 20 + 2 * i);
+  tim.writeUInt16LE(width / 2, 8 + 524 + 8); tim.writeUInt16LE(240, 8 + 524 + 10);
+  for (let i = 8 + 524 + 12; i < tim.length; i++) tim[i] = i * 7;
+  const offset = Math.ceil(pack.length / 2048) * 2048, result = Buffer.alloc(offset + tim.length);
+  pack.copy(result); tim.copy(result, offset);
+  result.writeUInt32LE(2, 12);
+  const entry = result.subarray(64 + 128, 64 + 256);
+  entry.write('\\ETCNA\\TITLE256.TIM;1');
+  [100, Math.ceil(tim.length / 2048), 1, tim.length, offset].forEach((value, i) => entry.writeUInt32LE(value, 64 + 4 * i));
+  crypto.createHash('sha256').update(tim).digest().copy(entry, 84);
+  return result;
+}
+async function seedTitle(page, width) {
+  await seedSynthetic(page);
+  await page.evaluate(async base64 => {
+    const directory = await (await navigator.storage.getDirectory()).getDirectoryHandle('dw1');
+    const writable = await (await directory.getFileHandle('us.pack')).createWritable();
+    await writable.write(Uint8Array.from(atob(base64), c => c.charCodeAt(0)));
+    await writable.close();
+  }, titlePack(width).toString('base64'));
+}
+test('the title is the picture in the Pack of the player, or text without it', async ({page}) => {
+  const failures = errors(page);
+  await seedTitle(page, 320);
+  await page.goto('/');
+  await expect(page.locator('#logo')).toBeVisible();
+  await expect(page.locator('#title')).toBeHidden();
+  // The pixel at 52,26 of the picture, through its palette.
+  const index = (8 + 524 + 12 + 26 * 320 + 52) * 7 & 255, color = index * 129 & 0x7FFF;
+  const pixel = await page.evaluate(() => [...document.querySelector('#logo').getContext('2d').getImageData(0, 0, 1, 1).data]);
+  [color & 31, color >> 5 & 31, color >> 10 & 31].forEach((part, i) => expect(Math.abs(pixel[i] - part * 8.23)).toBeLessThanOrEqual(1));
+  await seedTitle(page, 256); // another TIM
+  await page.goto('/');
+  await expect(page.locator('#title')).toBeVisible();
+  await expect(page.locator('#logo')).toBeHidden();
+  await seedSynthetic(page); // no such file
+  await page.goto('/');
+  await expect(page.locator('#title')).toBeVisible();
+  await expect(page.locator('#logo')).toBeHidden();
+  expect(failures).toEqual([]);
+});
+test('the home shows the last game of this build, and says when it is of another', async ({page}) => {
+  const failures = errors(page);
+  await seedSynthetic(page);
+  await page.goto('/');
+  await expect(page.locator('#play')).toHaveText('Jugar');
+  await expect(page.locator('#last')).toBeHidden();
+  const put = other => page.evaluate(async other => {
+    const build = other ? '0'.repeat(64) : stateBuild(await (await fetch('/dw1.js')).text());
+    const shot = document.createElement('canvas').toDataURL();
+    await dwStore('states', 'readwrite', states => states.put({build, saved: Date.now(), shot, partner: 'Compañero'}, 'auto'));
+  }, other);
+  await put(false);
+  await page.reload();
+  await expect(page.locator('#last')).toContainText('Compañero');
+  await expect(page.locator('#last-shot')).toBeVisible();
+  await expect(page.locator('#continue')).toBeVisible();
+  await expect(page.locator('#play')).toHaveText('Iniciar el juego');
+  await put(true);
+  await page.reload();
+  await expect(page.locator('#state-warning')).toContainText('otra versión');
+  await expect(page.locator('#play')).toHaveText('Iniciar el juego');
+  for (const id of ['#continue', '#last', '#last-shot']) await expect(page.locator(id)).toBeHidden();
+  await put(false);
+  await page.reload();
+  await expect(page.locator('#last')).toBeVisible();
+  await (await reveal(page, '#clear')).click();
+  await expect(page.locator('#pack-status')).toHaveText('Pack ausente');
+  for (const id of ['#continue', '#last', '#last-shot']) await expect(page.locator(id)).toBeHidden();
+  expect(failures).toEqual([]);
+});
+test('a disc that is not valid is reported on the home', async ({page}) => {
+  await page.goto('/');
+  await expect(page.locator('#disc')).toBeEnabled();
+  await page.locator('#disc').setInputFiles({name: 'other.bin', mimeType: 'application/octet-stream', buffer: Buffer.alloc(4096)});
+  await expect(page.locator('#status')).not.toHaveText('');
+  await expect(page.locator('#status')).toBeVisible();
+});
+test('only a testing host has the Debug section', async ({page}) => {
+  await page.goto('/');
+  await reveal(page, '#volume');
+  await expect(page.locator('[data-tab=debug]')).toBeHidden();
+  await page.route('**/sessions/', r => r.fulfill({status: 200, headers: {'Cross-Origin-Embedder-Policy': 'require-corp'}}));
+  await page.reload();
+  await expect(await reveal(page, '#debug-overlay')).toBeVisible();
+  await expect(page.locator('#version')).toBeVisible();
+});
+// The Shell's own start of a game: the island, the menus and the history are those of a player.
+async function play(page) {
+  await page.goto('/');
+  await expect.poll(() => page.evaluate(() => isleFrames)).toBeGreaterThan(3);
+  await page.evaluate(() => boot(['--frames', '100000', '--pattern']));
+  await expect.poll(() => page.evaluate(() => window.Module?.control?.().vblanks ?? 0), {timeout: 30000}).toBeGreaterThan(60);
+}
+test('leaving the game takes two separate clicks; a failure closes the menu and says why', async ({page}) => {
+  test.setTimeout(60000);
+  await play(page);
+  const leave = page.locator('#leave'), playing = () => page.evaluate(() => gameStarted);
+  await page.locator('#pause').click();
+  await leave.dblclick();
+  await expect(leave).toHaveText('¿Salir del juego?');
+  await page.keyboard.press('Escape'); // closing the menu forgets the question
+  await page.locator('#pause').click();
+  await expect(leave).toHaveText('Volver al inicio');
+  await leave.click();
+  await page.waitForTimeout(600);
+  expect(await playing()).toBe(true);
+  await leave.click();
+  await expect(page.locator('#launcher')).toBeVisible();
+  await play(page);
+  await page.locator('#pause').click();
+  await page.evaluate(() => { gameFailed('Primera causa'); gameFailed('Otra'); });
+  await expect(page.locator('#hud.open')).toHaveCount(0);
+  await expect(page.locator('#game-error p')).toHaveText('Primera causa');
+});
+test('the buttons fade while only playing; Debug shows its data over the game', async ({page}) => {
+  test.setTimeout(60000);
+  await page.route('**/sessions/**', r => r.fulfill({status: 200, headers: {'Cross-Origin-Embedder-Policy': 'require-corp'}}));
+  await play(page);
+  await expect(page.locator('#game')).toHaveClass(/idle/, {timeout: 8000});
+  await page.mouse.move(300, 300);
+  await expect(page.locator('#game')).not.toHaveClass(/idle/);
+  await (await reveal(page, '#debug-overlay')).check();
+  await dismiss(page);
+  await expect(page.locator('#dbg')).toContainText(/VBlank +\d+[^]*Commit/);
+});
+test('the island is not drawn during the game', async ({page}) => {
+  test.setTimeout(60000);
+  await play(page);
+  const frames = await page.evaluate(() => isleFrames);
+  await page.waitForTimeout(10000);
+  expect(await page.evaluate(() => isleFrames)).toBe(frames);
+});
+test('a menu pauses the game; Escape and the back button go one level up', async ({page}) => {
+  const failures = errors(page);
+  await play(page);
+  const url = page.url(), held = value => expect.poll(() => page.evaluate(() => Module.control().held)).toBe(value);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#hud.open')).toBeVisible();
+  await held(1);
+  await page.locator('[data-open=options]').filter({visible: true}).click();
+  await expect(page.locator('#options')).toBeVisible();
+  await page.locator('[data-tab=controls]').click();
+  await expect(page.locator('#controls .remap').first()).toBeHidden();
+  await page.locator('[data-tab=data]').click();
+  await expect(page.locator('#clear')).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#options')).toBeHidden();
+  await expect(page.locator('#hud.open')).toBeVisible();
+  await held(1);
+  await page.goBack();
+  await expect(page.locator('#hud.open')).toHaveCount(0);
+  await held(0);
+  await page.locator('#pause').click();
+  await page.locator('#pause').click();
+  await held(0);
+  expect(page.url()).toBe(url);
+  expect(await page.evaluate(() => Module.control().resynchronizations)).toBe(0);
+  expect(failures).toEqual([]);
+});
+for (const [width, height] of [[1280, 760], [390, 800], [800, 384]]) test(`nothing overlaps or scrolls sideways at ${width}x${height}`, async ({page}, info) => {
+  test.setTimeout(90000);
+  await page.setViewportSize({width, height});
+  // Buttons in sight that are over another one or out of the window's width, and containers wider than it.
+  const problems = () => page.evaluate(() => {
+    const menu = document.querySelector('.sheet.open') || document.querySelector('#hud.open');
+    const root = menu || document.querySelector('#game:not([hidden])') || document.querySelector('#launcher');
+    const boxes = [...root.querySelectorAll('button, select, input, label')].filter(e => !e.closest('[role=tablist]') && e.checkVisibility() &&
+      !(e.tagName === 'INPUT' && e.closest('label'))).map(e => [e.id || e.textContent.trim(), e.getBoundingClientRect()]);
+    const over = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+    return [...boxes.flatMap(([name, a], i) => [...boxes.slice(i + 1).filter(([, b]) => over(a, b)).map(([other]) => name + ' / ' + other),
+      ...a.left < 0 || a.right > innerWidth ? [name + ' outside'] : []]),
+      ...[document.documentElement, root, ...root.querySelectorAll('.scroll')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.id + ' scrolls')];
+  });
+  const check = async name => {
+    expect(await problems(), name).toEqual([]);
+    await page.screenshot({path: path.join(process.env.DW1_WEB_BUILD, `shell-${width}x${height}-${name}-${info.project.name}.png`)});
+  };
+  await page.goto('/');
+  await expect(page.locator('#welcome')).toBeVisible();
+  await check('first');
+  await seedTitle(page, 320);
+  await page.goto('/');
+  await expect(page.locator('#logo')).toBeVisible();
+  await check('home');
+  for (const id of ['#scale', '#volume', '#autosave', '#controls', '#clear']) { await reveal(page, id); await check('options-' + id.slice(1)); }
+  await dismiss(page);
+  await page.evaluate(() => boot(['--frames', '100000', '--pattern']));
+  await expect.poll(() => page.evaluate(() => window.Module?.frames?.shown ?? 0), {timeout: 30000}).toBeGreaterThan(10);
+  await check('game');
+  await page.locator('#pause').click();
+  await check('pause');
+  await page.locator('[data-open=slots]').filter({visible: true}).click();
+  await check('slots');
 });

@@ -88,7 +88,7 @@ Sin documento de UX. Las pantallas nuevas usan los estilos de `port/web/dev/inde
 
 | Requisito | Historias |
 |---|---|
-| FR-21 a FR-26 | 10.1 a 10.6, en ese orden |
+| FR-21 a FR-26 | 10.1 a 10.6, en ese orden; 10.7 rehace su presentación |
 | FR-27 | 11.1, 11.2, 11.3 |
 | FR-28 | 11.4, 11.5, 11.6, 11.7, 11.9 |
 | FR-29 | 11.8 |
@@ -219,6 +219,22 @@ para abrir el Juego como un programa más (FR-26).
 **And** el manifiesto y los íconos no contienen arte del disco y entran en el límite de NFR-3
 **And** el Pack y las partidas del navegador siguen disponibles
 **And** sin HTTPS (el testing actual usa HTTP) la Shell no ofrece instalar
+
+### Story 10.7: Rediseño del Shell
+
+Como jugador,
+quiero una página moderna y cómoda, con la identidad del Juego,
+para llegar a mi partida sin ver botones sueltos ni datos técnicos (FR-21 a FR-26; pedido del dueño, 2026-12-31).
+
+**Criterios de aceptación:**
+
+**Given** la maqueta que aprobó el dueño
+**When** abre la página en una computadora o en un teléfono
+**Then** ve inicio, pausa, partidas y opciones con ese diseño, con el menú arriba en la computadora y abajo en el teléfono
+**And** el logo sale del Pack del usuario; el repositorio y la imagen no contienen arte del disco
+**And** el público no ve commit, registro ni mediciones; en testing hay una sección Debug que los muestra
+**And** la animación del inicio no corre durante el Juego
+**And** se conservan las partidas, las Memory cards y las opciones guardadas, y el contrato con el servidor de publicación
 
 ## Epic 11: El juego en español
 

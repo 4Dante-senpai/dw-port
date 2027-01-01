@@ -88,4 +88,20 @@ async function foreignRequests(page) {
   }
   return result;
 }
-module.exports = {seed, errors, browserMemory, store, foreignRequests};
+// Opens the menu, and the tab of Opciones, that hold a control, as a player does: from the home, or from the pause
+// menu over the Game. Returns the control.
+async function reveal(page, selector) {
+  const target = page.locator(selector);
+  const {sheet, tab} = await target.first().evaluate(e => ({sheet: e.closest('.sheet')?.id, tab: e.closest('[data-panel]')?.dataset.panel}));
+  if (!await page.locator('#' + sheet).isVisible()) {
+    if (await page.locator('#game').isVisible() && !await page.locator('#hud.open').count()) await page.locator('#pause').click();
+    await page.locator(`[data-open=${sheet}]`).filter({visible: true}).click();
+  }
+  if (tab) await page.locator(`[data-tab=${tab}]`).click();
+  return target;
+}
+// Closes every menu: the Game goes on.
+async function dismiss(page) {
+  while (await page.locator('.sheet.open, #hud.open').count()) await page.keyboard.press('Escape');
+}
+module.exports = {seed, errors, browserMemory, store, foreignRequests, reveal, dismiss};

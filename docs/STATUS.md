@@ -17,12 +17,14 @@
   de `8b82d38`: nativo release y Chromium dan los mismos 3.228 digests, sin caídas. Tras el VBlank
   24.360 la partida toma otro camino que el del dueño (se grabó antes de los fixes 24 a 26), así que
   no repite sus combates posteriores.
-- Abiertos: `web_long` (triage 21), Pack perdido en contextos efímeros de Chromium (triage 19) y un
-  pipeline completo verde (~12 h).
+- Abiertos: `web_long` (triage 21) y Pack perdido en contextos efímeros de Chromium (triage 19).
 - Pipeline completo 301 (`8730f4c`, 2026-12-31): `native-disc` y `native-asan-disc` pasan enteros; `web-disc` falla solo en `web_state`,
   por un mensaje de Playwright y no del port (triage 53, corregido). Pasa `web_long`: Firefox muestra el 99,33 % de los cuadros
   y Chromium el 99,48 % (límite 99 %), sin underruns ni resincronizaciones y a 60,01 Hz fuera de las cargas. El
-  margen de Firefox es de 0,33 puntos. Falta repetir la corrida completa con el arreglo.
+  margen de Firefox es de 0,33 puntos.
+- Pipeline completo 303 (`6339d99`, 2027-01-01): **todo verde**; cierra
+  `epic-6-retro-item-24`. `web_long`: Firefox 99,32 % y Chromium 99,49 %, sin underruns durante la medición. No incluye la
+  historia 10.7: antes de publicar (7.3) hay que repetir la corrida sobre el commit elegido.
 - Historia 6.16 (bot con objetivos) hecha: seis modos en `run.py --bot-mode`. En 12 semillas y 36.000
   VBlanks desde `newgame` visita 8 pantallas y termina 9 combates (azar: 4 y 0) y llega a TRN. Los 17
   tests `playtest_` con disco pasan en release. Halló un fallo del juego, ya corregido:
@@ -82,6 +84,9 @@
   cortos y mecanismo de opciones del Juego, `docs/port/game-options.md`) y 10.4 (rebobinar, `F7`). Todo apagado por defecto y con los
   digests de la v1. 10.5 (táctil) y 10.6 (instalar como aplicación) tienen el código y las pruebas automáticas; **falta la prueba del
   dueño** en un teléfono real (`docs/port/controls.md`) y con HTTPS (`docs/port/install.md`).
+- 10.7 (rediseño de la Shell, capturas aprobadas por el dueño): inicio con isla 3D propia y logo leído del
+  Pack, Juego a toda la ventana («Tamaño: Ajustar»), pausa, partidas y opciones por secciones; Debug solo en testing. Pantallas en
+  `docs/port/controls.md`.
 - Pruebas por capas: `tools/port/quick.sh` para lo que toca un cambio; los pipelines largos con disco corren
   solo programados o con `DW1_FULL=1`, y `DW1_FOCUS` corre tests puntuales (`docs/port/testing-env.md`).
 - Partida del dueño: `memory_cards/nunemon.mcd` (privada, fuera de Git).
