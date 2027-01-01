@@ -84,8 +84,7 @@
   cortos y mecanismo de opciones del Juego, `docs/port/game-options.md`) y 10.4 (rebobinar, `F7`). Todo apagado por defecto y con los
   digests de la v1. 10.5 (táctil) y 10.6 (instalar como aplicación) tienen el código y las pruebas automáticas; **falta la prueba del
   dueño** en un teléfono real (`docs/port/controls.md`) y con HTTPS (`docs/port/install.md`).
-- 10.7 (rediseño de la Shell, capturas aprobadas por el dueño): inicio con isla 3D propia y logo leído del
-  Pack, Juego a toda la ventana («Tamaño: Ajustar»), pausa, partidas y opciones por secciones; Debug solo en testing. Pantallas en
+- 10.7 (rediseño de la Shell, capturas aprobadas por el dueño): inicio con isla 3D y título propios, Juego a toda la ventana («Tamaño: Ajustar»), pausa, partidas y opciones por secciones; Debug solo en testing. Pantallas en
   `docs/port/controls.md`.
 - Pruebas por capas: `tools/port/quick.sh` para lo que toca un cambio; los pipelines largos con disco corren
   solo programados o con `DW1_FULL=1`, y `DW1_FOCUS` corre tests puntuales (`docs/port/testing-env.md`).

@@ -21,7 +21,7 @@ Hace falta la versión publicada con HTTPS; ninguna prueba automática instala d
 
 1. **Chrome de escritorio:** abrir la página, comprobar que haya un Pack y una partida guardada y apretar «Instalar como aplicación»
    en Opciones > Datos.
-2. Tiene que abrir en una ventana sin barra de direcciones, con el huevo como ícono, y mostrar el logo o el título y la partida.
+2. Tiene que abrir en una ventana sin barra de direcciones, con el huevo como ícono, y mostrar el título y la partida.
 3. Cerrar la ventana, desconectar la red, abrir la aplicación desde el escritorio y continuar la partida.
 4. **Chrome de Android:** repetir los tres pasos (para el paso 3, modo avión). El ícono de la pantalla de inicio no
    tiene que llevar el logo de Chrome en una esquina: eso indica un acceso directo y no una aplicación.

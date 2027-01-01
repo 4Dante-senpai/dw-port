@@ -55,10 +55,9 @@
   #bar #home-full { width: 64px; margin-left: auto; padding: 0; }
   main { display: grid; gap: 16px; width: min(560px, 100%); padding: clamp(16px, 4vh, 44px) 0 0 clamp(20px, 4vw, 56px); }
   main:empty { display: none; }
-  #title { justify-self: start; padding: 6px; font-size: clamp(46px, 6.4vw, 80px); line-height: .86; letter-spacing: -.03em; transform: skewX(-8deg); transform-origin: 0 100%;
-    -webkit-text-stroke: 12px var(--panel); paint-order: stroke fill; filter: drop-shadow(5px 5px 0 var(--go)); }
-  #logo { justify-self: start; height: min(176px, 24vh); max-width: 100%; object-fit: contain; border: 6px solid var(--panel); background: var(--panel); image-rendering: pixelated; }
-  #launcher[data-first] :is(#title, #logo, #card), #launcher:has(#welcome:not([hidden])) #title, main:has(#logo:not([hidden])) #title { display: none; }
+  #title { line-height: 0; }
+  #title canvas { height: min(176px, 24vh); max-width: 100%; object-fit: contain; object-position: 0 0; image-rendering: pixelated; }
+  #launcher[data-first] :is(#title, #card), #launcher:has(#welcome:not([hidden])) #title { display: none; }
   #first:has(#welcome:not([hidden])) { display: grid; gap: 14px; padding: 24px; background: var(--panel); clip-path: polygon(0 0, calc(100% - 26px) 0, 100% 26px, 100% 100%, 26px 100%, 0 calc(100% - 26px)); }
   #welcome { display: grid; gap: 10px; }
   #welcome h2 { font-size: 26px; line-height: 1.15; }
@@ -199,8 +198,7 @@
     #bar button, #bar [aria-current] { flex: 1; flex-direction: column; gap: 2px; padding: 0 4px; font-size: 13px; clip-path: none; }
     #bar #home-full { display: none; }
     main { width: 100%; padding: 20px 18px 0; }
-    #title { font-size: 52px; }
-    #logo { height: 150px; }
+    #title canvas { height: 132px; }
     #last-shot { height: 128px; }
     .sheet { height: 100%; }
     .sheet > header { padding-left: 20px; }
@@ -218,9 +216,7 @@
     #bar { inset: 0 0 auto; height: 48px; padding-left: 16px; }
     #bar button, #bar [aria-current] { flex: none; flex-direction: row; gap: 8px; min-height: 48px; padding: 0 20px; font-size: 15px; }
     main { width: min(560px, 100%); gap: 8px; padding: 10px 0 0 20px; }
-    #title { font-size: 28px; -webkit-text-stroke-width: 7px; }
-    #title br { display: none; }
-    #logo { height: 76px; }
+    #title canvas { height: 66px; }
     #card { gap: 6px; padding: 10px; }
     #last-shot { height: 72px; }
     #last-shot:not([hidden]) + #lcd { margin-top: -6px; }
@@ -277,8 +273,7 @@
     <button id="home-full" data-i="full" aria-label="Pantalla completa"></button>
   </nav>
   <main>
-    <h1 id="title">Digimon<br> World</h1>
-    <canvas id="logo" role="img" aria-label="Digimon World" hidden></canvas>
+    <h1 id="title"><canvas width="118" height="44" role="img" aria-label="Digimon World"></canvas></h1>
     <div id="first">
       <section id="welcome" hidden>
         <h2>Para empezar, elegí tu disco</h2>
@@ -1804,7 +1799,6 @@ async function launch() {
     load.hidden = !expected || packSha256 === expected;
     // Nothing to play and nowhere to get it from: only the request for the disc.
     $('#launcher').toggleAttribute('data-first', !available && !expected && state.textContent === 'Pack ausente');
-    if (!value) showLogo();
     if (value) { progress.removeAttribute('value'); status.textContent = ''; }
   }
   async function select(files) {
@@ -1917,35 +1911,36 @@ async function launch() {
   load.onclick = loadHosted;
   registerOffline(metadata);
 }
-// The title picture of the player's own disc, cut here from the Pack (port/host/pack/pack.h). Without the file, or with
-// another picture in it, the title stays in text.
-async function showLogo() {
-  const logo = document.querySelector('#logo');
-  try {
-    const directory = await (await navigator.storage.getDirectory()).getDirectoryHandle('dw1');
-    const pack = await (await directory.getFileHandle('us.pack')).getFile();
-    const bytes = async (at, size) => new DataView(await pack.slice(at, at + size).arrayBuffer());
-    const header = await bytes(0, 64);
-    const index = await bytes(header.getUint32(48, true), header.getUint32(12, true) * 128);
-    for (let entry = 0; entry < index.byteLength; entry += 128) {
-      const path = new TextDecoder().decode(new Uint8Array(index.buffer, entry, 64)).split('\0')[0];
-      if (path !== '\\ETCNA\\TITLE256.TIM;1') continue;
-      // An 8-bit TIM, 320 pixels wide: its palette at 20, then the picture.
-      const tim = await bytes(index.getUint32(entry + 80, true), index.getUint32(entry + 76, true));
-      const picture = 8 + tim.getUint32(8, true), width = tim.getUint16(picture + 8, true) * 2;
-      if (tim.getUint32(0, true) !== 16 || tim.getUint32(4, true) !== 9 || width !== 320) break;
-      logo.width = 216; logo.height = 132;
-      const context = logo.getContext('2d'), image = context.createImageData(216, 132);
-      for (let y = 0; y < 132; y++) for (let x = 0; x < 216; x++) {
-        const color = tim.getUint16(20 + 2 * tim.getUint8(picture + 12 + (y + 26) * width + x + 52), true);
-        image.data.set([(color & 31) * 8.23, (color >> 5 & 31) * 8.23, (color >> 10 & 31) * 8.23, 255], (y * 216 + x) * 4);
-      }
-      context.putImageData(image, 0, 0);
-      logo.hidden = false;
-      return;
-    }
-  } catch (_) { /* no Pack here, or one the game holds */ }
-  logo.hidden = true;
+// The title, in the port's own lettering: one bit per pixel, a row of 104 after another. The end of the first line comes
+// apart into the same squares as the island.
+const titleRows = ['7ff01c0ffc0e0e00703ff03807 7ff81c1ffe0e0f00f07ff83c07 7ffc1c3fff0e0f00f0fffc3e07 701c1c3c0f0e0f81f0f03c3e07 701c1c38070e0f81f0e01c3f07 701c1c38070e0fc1f0e01c3f87 701c1c38000e0fc3f0e01c3b87 701c1c38000e0fc3f0e01c39c7 701c1c387f0e0ee770e01c39e7 701c1c387f0e0ee770e01c38e7 701c1c387f0e0e7e70e01c3877 701c1c38070e0e7e70e01c387f 701c1c38070e0e3c70e01c383f 701c1c3c0f0e0e3c70f03c381f 7ffc1c3fff0e0e1870fffc381f 7ff81c1ffe0e0e00707ff8380f 7ff01c0ffc0e0e00703ff03807', 'e0e0e0ffc0ffe038007ff00000 e0e0e1ffe0fff038007ff80000 e0f0e3fff0fff838007ffc0000 f1f0e3c0f0e0383800701c0000 f1f1e38070e0383800701c0000 71f1c38070e0383800701c0000 71b9c38070e0383800701c0000 73b9c38070e0383800701c0000 7399c38070fff83800701c0000 3b19c38070fff03800701c0000 3f1f838070fff03800701c0000 3f1f838070e0783800701c0000 3e0f838070e0383800701c0000 3e0f83c0f0e0383800701c0000 1e0f83fff0e0383ff87ffc0000 1e0701ffe0e0383ffc7ff80000 1c0700ffc0e0383ffc7ff00000'].map(line => line.split(' ').map(row => BigInt('0x' + row)));
+let titleBase;
+function drawTitle(t) {
+  const canvas = document.querySelector('#title canvas'), g = canvas.getContext('2d'), W = canvas.width, from = 92, to = 110;
+  if (!titleBase) {
+    titleBase = document.createElement('canvas'); titleBase.width = W; titleBase.height = canvas.height;
+    const base = titleBase.getContext('2d');
+    const layer = (color, dx, dy, w = 1) => titleRows.forEach((rows, line) => rows.forEach((row, y) => {
+      base.fillStyle = color(line, y);
+      for (let x = 0; x < 104; x++) if (row >> BigInt(103 - x) & 1n) base.fillRect(x + 4 + dx, y + 2 + line * 21 + dy, w, w);
+    }));
+    layer(() => '#0a0d18', -1, -1, 4);
+    layer(line => line ? '#d85f00' : '#ff8200', 1, 1);
+    layer((line, y) => line ? y < 10 ? '#ffd500' : '#ffb800' : y < 10 ? '#fff' : '#dbe8ff', 0, 0);
+  }
+  g.clearRect(0, 0, W, canvas.height);
+  g.drawImage(titleBase, 0, 0);
+  for (let y = 0; y < 22; y++) for (let x = from; x < to; x++) {
+    const noise = (x * 37 + y * 91 + x * y * 13) % 97 / 97, p = (x - from) / (to - from);
+    if (noise < p * p * (.85 + .2 * Math.sin(t * .0012 + noise * 40))) g.clearRect(x, y, 1, 1);
+  }
+  for (let i = 0; i < 34; i++) {
+    const a = i * 37 % 97 / 97, b = i * 61 % 89 / 89, v = (a + t * .00016) % 1;
+    g.fillStyle = ['#fff', '#6ff3ff', '#ffd500'][i % 3];
+    g.globalAlpha = Math.min(1, 3 * (1 - v));
+    g.fillRect(Math.round(99 + b * 7 + v * 12), Math.round(4 + a * b * 7 + b * 9 - v * 6), 1, 1);
+  }
+  g.globalAlpha = 1;
 }
 // The home picture, the port's own: an island in flat triangles at a third of the resolution, as the console would draw
 // it, over a sea of data. The right side of the turn comes apart. It stops for good when the game starts.
@@ -2047,6 +2042,7 @@ function island() {
       const u = (b.s + t * .00006) % 1, [x, y] = project(b.x * co - b.z * si, .06 + u * .9, b.x * si + b.z * co), w = u < .7 ? 3 - b.w % 2 : 2;
       g.fillStyle = ['#6ff3ff', '#fff', '#ffd500'][b.w]; g.fillRect(Math.round(x), Math.round(y), w, w);
     }
+    drawTitle(t);
   }
   if (still) { new ResizeObserver(() => { if (!gameStarted) draw(0); }).observe(canvas); return; }
   let last = 0;

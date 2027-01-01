@@ -55,7 +55,7 @@ test('a second tab waits for the dw1-game lock without starting anything', async
   // The first time there is only the request for the disc; Memory cards and data are in Opciones.
   await expect(page.locator('#drop-zone')).toBeVisible();
   await expect(page.locator('#play')).toBeDisabled();
-  for (const id of ['#play', '#title', '#logo']) await expect(page.locator(id)).toBeHidden();
+  for (const id of ['#play', '#title']) await expect(page.locator(id)).toBeHidden();
   for (const id of ['#cards h3', '#clear']) await expect(await reveal(page, id)).toBeVisible();
   await dismiss(page);
   const second = await context.newPage();
@@ -297,51 +297,25 @@ test('a running game does not grow the browser', async ({page}) => {
   expect(failures).toEqual([]);
 });
 
-// Story 10.7: the screens of the Shell. No art of the disc: the title picture here is noise of this test.
-// The synthetic Pack with a second file at the path of the title picture: an 8-bit TIM of the given width.
-function titlePack(width) {
-  const pack = fs.readFileSync(path.join(process.env.DW1_WEB_BUILD, 'synthetic.pack'));
-  const tim = Buffer.alloc(20 + 512 + 12 + width * 240);
-  tim.writeUInt32LE(16, 0); tim.writeUInt32LE(9, 4); tim.writeUInt32LE(524, 8);
-  for (let i = 0; i < 256; i++) tim.writeUInt16LE(i * 129 & 0x7FFF, 20 + 2 * i);
-  tim.writeUInt16LE(width / 2, 8 + 524 + 8); tim.writeUInt16LE(240, 8 + 524 + 10);
-  for (let i = 8 + 524 + 12; i < tim.length; i++) tim[i] = i * 7;
-  const offset = Math.ceil(pack.length / 2048) * 2048, result = Buffer.alloc(offset + tim.length);
-  pack.copy(result); tim.copy(result, offset);
-  result.writeUInt32LE(2, 12);
-  const entry = result.subarray(64 + 128, 64 + 256);
-  entry.write('\\ETCNA\\TITLE256.TIM;1');
-  [100, Math.ceil(tim.length / 2048), 1, tim.length, offset].forEach((value, i) => entry.writeUInt32LE(value, 64 + 4 * i));
-  crypto.createHash('sha256').update(tim).digest().copy(entry, 84);
-  return result;
-}
-async function seedTitle(page, width) {
-  await seedSynthetic(page);
-  await page.evaluate(async base64 => {
-    const directory = await (await navigator.storage.getDirectory()).getDirectoryHandle('dw1');
-    const writable = await (await directory.getFileHandle('us.pack')).createWritable();
-    await writable.write(Uint8Array.from(atob(base64), c => c.charCodeAt(0)));
-    await writable.close();
-  }, titlePack(width).toString('base64'));
-}
-test('the title is the picture in the Pack of the player, or text without it', async ({page}) => {
+// Story 10.7: the screens of the Shell.
+test('the title is drawn by the page and keeps still with reduced motion', async ({page}) => {
   const failures = errors(page);
-  await seedTitle(page, 320);
+  const picture = () => page.evaluate(() => {
+    const canvas = document.querySelector('#title canvas'), data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+    return {inked: data.filter((v, i) => i % 4 === 3 && v).length, sum: data.join()};
+  });
+  await seedSynthetic(page);
   await page.goto('/');
-  await expect(page.locator('#logo')).toBeVisible();
-  await expect(page.locator('#title')).toBeHidden();
-  // The pixel at 52,26 of the picture, through its palette.
-  const index = (8 + 524 + 12 + 26 * 320 + 52) * 7 & 255, color = index * 129 & 0x7FFF;
-  const pixel = await page.evaluate(() => [...document.querySelector('#logo').getContext('2d').getImageData(0, 0, 1, 1).data]);
-  [color & 31, color >> 5 & 31, color >> 10 & 31].forEach((part, i) => expect(Math.abs(pixel[i] - part * 8.23)).toBeLessThanOrEqual(1));
-  await seedTitle(page, 256); // another TIM
+  await expect(page.getByRole('heading', {name: 'Digimon World'})).toBeVisible();
+  const first = await picture();
+  expect(first.inked).toBeGreaterThan(2000);
+  await expect.poll(async () => (await picture()).sum !== first.sum).toBe(true);
+  await page.emulateMedia({reducedMotion: 'reduce'});
   await page.goto('/');
-  await expect(page.locator('#title')).toBeVisible();
-  await expect(page.locator('#logo')).toBeHidden();
-  await seedSynthetic(page); // no such file
-  await page.goto('/');
-  await expect(page.locator('#title')).toBeVisible();
-  await expect(page.locator('#logo')).toBeHidden();
+  await expect.poll(async () => (await picture()).inked).toBeGreaterThan(2000);
+  const still = await picture();
+  await page.waitForTimeout(500);
+  expect((await picture()).sum).toBe(still.sum);
   expect(failures).toEqual([]);
 });
 test('the home shows the last game of this build, and says when it is of another', async ({page}) => {
@@ -484,9 +458,9 @@ for (const [width, height] of [[1280, 760], [390, 800], [800, 384]]) test(`nothi
   await page.goto('/');
   await expect(page.locator('#welcome')).toBeVisible();
   await check('first');
-  await seedTitle(page, 320);
+  await seedSynthetic(page);
   await page.goto('/');
-  await expect(page.locator('#logo')).toBeVisible();
+  await expect(page.locator('#title')).toBeVisible();
   await check('home');
   for (const id of ['#scale', '#volume', '#autosave', '#controls', '#clear']) { await reveal(page, id); await check('options-' + id.slice(1)); }
   await dismiss(page);

@@ -91,7 +91,8 @@ pixelada, Juego a pantalla completa de la ventana, pausa, partidas y opciones po
 
 ## Spec Change Log
 
-Sin cambios.
+- 2027-01-01, ya publicada: el dueño descartó el logo leído del disco. El título es ahora propio, con letras pixeladas que se
+  deshacen como la isla; la Shell ya no lee `TITLE256.TIM`.
 
 ## Review Triage Log
 

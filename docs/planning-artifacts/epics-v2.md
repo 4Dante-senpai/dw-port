@@ -231,7 +231,7 @@ para llegar a mi partida sin ver botones sueltos ni datos técnicos (FR-21 a FR-
 **Given** la maqueta que aprobó el dueño
 **When** abre la página en una computadora o en un teléfono
 **Then** ve inicio, pausa, partidas y opciones con ese diseño, con el menú arriba en la computadora y abajo en el teléfono
-**And** el logo sale del Pack del usuario; el repositorio y la imagen no contienen arte del disco
+**And** el título es propio, con letras pixeladas (el dueño descartó el logo del disco el 2027-01-01); el repositorio y la imagen no contienen arte del disco
 **And** el público no ve commit, registro ni mediciones; en testing hay una sección Debug que los muestra
 **And** la animación del inicio no corre durante el Juego
 **And** se conservan las partidas, las Memory cards y las opciones guardadas, y el contrato con el servidor de publicación
