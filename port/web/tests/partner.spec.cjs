@@ -22,13 +22,15 @@ async function prepare(page, name, bytes = fs.readFileSync(path.join(directory, 
   return start;
 }
 // PartnerPara in the save (offsets of include/dw/params.h from `condition`) and script triggers, in both copies of the card.
-function edit(bytes, fields, triggers = []) {
+// `payload` writes bytes at offsets of the whole save (screen 0x49A, pstats from 0x290 + 345).
+function edit(bytes, fields, triggers = [], payload = {}) {
   const result = Buffer.from(bytes);
   for (const copy of [0x2200, 0x3100]) {
     const sum = () => result.subarray(copy, copy + 0x4E4).reduce((a, b) => a + b, 0);
     const before = sum();
     for (const [offset, value] of Object.entries(fields)) result.writeInt16LE(value, copy + 0x1E0 + Number(offset));
     for (const trigger of triggers) result[copy + 0x290 + 245 + (trigger >> 3)] |= 1 << trigger % 8; // as starts.py
+    for (const [offset, value] of Object.entries(payload)) result[copy + Number(offset)] = value;
     result.writeInt32LE(result.readInt32LE(copy + 0x4FC) + sum() - before, copy + 0x4FC);
   }
   return result;
@@ -44,6 +46,10 @@ test('the panel follows the game, survives a reload and leaves the native digest
   await expect(page.locator('#partner')).toBeVisible();
   await page.keyboard.press('F10');
   await expect(page.locator('#guide-head')).toHaveText('Sin compañero por ahora');
+  await expect(page.locator('#city-list')).toBeHidden(); // closed by default
+  await page.locator('#city > summary').click();
+  await expect(page.locator('#city-head')).toHaveText('Sin compañero por ahora'); // the title
+  await expect(page.locator('#city-list > *')).toHaveCount(0);
   await expect(page.locator('#partner-name')).toHaveText('Sin compañero por ahora'); // the title
   expect((await panel(page)).slice(1)).toEqual(Array(16).fill('—'));
   await until(page, 2000);
@@ -61,6 +67,7 @@ test('the panel follows the game, survives a reload and leaves the native digest
   // Training tires it.
   await expect.poll(async () => (await panel(page))[3]).not.toBe(before[3]);
   await expect.poll(() => page.locator('#guide-forms').textContent()).not.toBe(forms);
+  await expect(page.locator('#city-head')).toContainText(' de 50 en la ciudad');
   expect((await store(page)).partner_panel).toBe(true);
   await page.goto(url(start));
   await expect(page.locator('#partner')).toBeVisible();
@@ -134,6 +141,7 @@ const guide = page => page.evaluate(() => ({head: document.querySelector('#guide
 async function open(page, fields, triggers) {
   const start = await prepare(page, 'trn', edit(fs.readFileSync(path.join(directory, 'trn.mcd')), fields, triggers));
   await page.goto(url(start));
+  await expect(page.locator('#quick-save')).toBeVisible(); // on a narrow phone it moves the guide's button when it appears
   await page.locator('#guide-toggle').click();
   await expect(page.locator('#guide-head')).not.toHaveText(/Sin compañero|^$/, {timeout: 300000});
   return start;
@@ -243,6 +251,123 @@ test('an Ultimate partner has no more forms', async ({page}) => {
   const {forms, special} = await guide(page);
   expect(forms).toEqual([]);
   expect(special).toContain('Con la barra de virus llena: Sukamon.');
+  expect(failures).toEqual([]);
+});
+
+// Story 12.2: the Digimon of the city. Recruited is trigger 200 + id (decimal, unlike the raised 0x200 + id); the screen is where Continue starts.
+const SCREEN = 0x49A, PROSPERITY = 0x290 + 345 + 1;
+const city = page => page.evaluate(() => {
+  const groups = [];
+  let joined = [];
+  for (const node of document.querySelector('#city-list').children) {
+    if (node.tagName === 'H3') groups.push([node.textContent]);
+    else if (node.tagName === 'UL') joined = [...node.children].map(item => item.textContent);
+    else groups.at(-1)?.push(node.tagName === 'DETAILS' ? node.firstElementChild.textContent : node.textContent);
+  }
+  return {head: document.querySelector('#city-head').textContent, groups: groups.filter(([name]) => name !== 'En la ciudad'), joined};
+});
+async function openCity(page, name, bytes, hide = false) {
+  const start = await prepare(page, name, bytes);
+  await page.goto(url(start));
+  await page.locator('#guide-toggle').click();
+  if (hide) await page.locator('#guide-hide').check();
+  await page.locator('#city > summary').click();
+  await expect(page.locator('#city-head')).toContainText('en la ciudad', {timeout: 300000});
+}
+const recruits = ids => ids.map(id => 200 + id);
+const save = (screen, ids, prosperity = 0) =>
+  edit(fs.readFileSync(path.join(directory, 'trn.mcd')), {}, recruits(ids), {[SCREEN]: screen, [PROSPERITY]: prosperity});
+
+test('in Beetle Land the missing ones there come first, each with what it takes, and the list follows the game', async ({page}) => {
+  test.setTimeout(900000);
+  const failures = errors(page);
+  await openCity(page, 'trn', save(105, [5, 47, 56], 6), true);
+  const {head, groups, joined} = await city(page);
+  expect(head).toBe('Prosperidad 7 · 3 de 50 en la ciudad'); // the game recounts it on load: 2 + 2 + 3
+  expect(groups[0]).toEqual(['Estás en Beetle Land', 'Kabuterimon', 'Kuwagamon']); // hiding the unraised has no effect here
+  expect(groups.slice(1).map(([zone]) => zone)).toEqual(expect.arrayContaining(['File City', 'Native Forest', 'Mt. Infinity', 'Varias zonas']));
+  expect(groups.slice(1).flat()).not.toContain('Kabuterimon');
+  expect(joined).toEqual(['✓ Greymon', '✓ Monochromon', expect.stringMatching(/^✓ \S+/)]);
+  const row = page.locator('#city-list > details').first(), how = row.locator('details');
+  await expect(row.locator('p').first()).toBeHidden();
+  await row.locator('summary').first().click();
+  await expect(row.locator('p').first()).toHaveText('Necesita: Greymon reclutado (Arena); Seadramon te lleva');
+  await expect(how.locator('p')).toBeHidden(); // the solution takes one more step
+  await how.locator('summary').click();
+  await expect(how.locator('p')).toHaveText('Gimnasio de la derecha: hablá con el de abajo a la izquierda e invitalo a entrenar en la Arena.');
+  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true); // the keys stay with the game
+  const all = await page.locator('#city-list').textContent();
+  expect(all).toContain('Ganale el combate. (sin confirmar)');
+  expect(all).toContain('Necesita: nada especial');
+  // Another screen and one more recruit, as the next poll would find them: only the copy the Shell reads changes.
+  await page.evaluate(() => {
+    const read = Module._web_city;
+    window.patch = {area: 44, low: 0};
+    Module._web_city = () => {
+      const address = read(), words = new Int32Array(HEAPU8.buffer, address, 5);
+      words[2] = patch.area;
+      words[3] |= patch.low;
+      if (patch.area < 0) HEAPU8[address + 20] = 0;
+      return address;
+    };
+  });
+  await expect.poll(async () => (await city(page)).groups[0][0], {timeout: 1000}).toBe('Estás en File City'); // a shop
+  const moved = page.locator('#city-list > details').filter({has: page.getByText('Kabuterimon', {exact: true})});
+  await expect(moved).toHaveJSProperty('open', true); // the rebuilt list keeps what the player opened
+  await expect(moved.locator('details')).toHaveJSProperty('open', true);
+  await page.evaluate(() => { patch.area = 3; }); // the entrance of Drill Tunnel is in two zones
+  await expect.poll(async () => (await city(page)).groups[0][0], {timeout: 1000}).toBe('Estás en Native Forest y Drill Tunnel');
+  const [both, ...rest] = (await city(page)).groups;
+  expect(both).toHaveLength(11); // seven of the forest and three of the tunnel
+  expect(both).toEqual(expect.arrayContaining(['Agumon', 'Meramon']));
+  expect(rest.map(([zone]) => zone).filter(zone => ['Native Forest', 'Drill Tunnel'].includes(zone))).toEqual([]);
+  expect(rest.flat().filter(name => both.includes(name))).toEqual([]);
+  await page.evaluate(() => { patch.area = 50; }); // one of the five places of Nanimon
+  await expect.poll(async () => (await city(page)).groups[0], {timeout: 1000}).toEqual(['Estás en Toy Town', expect.any(String), 'Nanimon']);
+  expect((await city(page)).groups.slice(1).flat()).not.toContain('Nanimon');
+  expect((await city(page)).groups.map(([zone]) => zone)).not.toContain('Varias zonas');
+  await page.evaluate(() => { patch.area = 58; patch.low = 1 << 19; });
+  await expect.poll(async () => (await city(page)).groups[0], {timeout: 1000}).toEqual(['Estás en Beetle Land', 'Kuwagamon']);
+  await page.evaluate(() => { patch.area = -1; }); // no screen name: no line for the zone
+  await expect.poll(async () => (await city(page)).groups[0][0], {timeout: 1000}).not.toMatch(/^Estás/);
+  expect((await store(page))).toMatchObject({guide: true});
+  await page.reload();
+  await expect(page.locator('#city')).toHaveJSProperty('open', true);
+  expect(failures).toEqual([]);
+});
+
+for (const [title, screen, ids, first] of [
+  ['a zone with everyone says so', 105, [19, 51], ['Estás en Beetle Land', 'No falta nadie acá']],
+  ['a new game in the gym counts as File City', 112, [], ['Estás en File City', 'Greymon', expect.any(String)]],
+  ['a screen outside the zones is named', 142, [], [expect.stringMatching(/^Estás en .*Beach Cave$/)]],
+]) test(title, async ({page}) => {
+  test.setTimeout(900000);
+  const failures = errors(page);
+  await openCity(page, 'trn', save(screen, ids));
+  const {groups} = await city(page);
+  expect(groups[0]).toEqual(first);
+  expect(failures).toEqual([]);
+});
+
+test('with the fifty in the city nothing is missing', async ({page}) => {
+  test.setTimeout(900000);
+  const failures = errors(page);
+  // Every id from 3 to 58: the ones below Champion (15, 16, 29, 30, 43, 44) do not count.
+  await openCity(page, 'trn', save(8, Array.from({length: 56}, (_, i) => i + 3)));
+  const {head, groups, joined} = await city(page);
+  expect(head).toMatch(/ · 50 de 50 en la ciudad$/);
+  expect(new Set(joined).size).toBe(50);
+  expect(joined.every(name => /^✓ \S/.test(name))).toBe(true);
+  expect(groups).toEqual([[expect.stringMatching(/^Estás en /), 'No falta nadie acá']]);
+  expect(failures).toEqual([]);
+});
+
+test('Mt. Infinity, on the way to the ending', async ({page}) => {
+  test.setTimeout(900000);
+  const failures = errors(page);
+  await openCity(page, 'eab_endi');
+  const {groups} = await city(page);
+  expect(groups[0]).toEqual(['Estás en Mt. Infinity', 'Devimon', 'MetalGreymon', 'Megadramon', 'Digitamamon']);
   expect(failures).toEqual([]);
 });
 

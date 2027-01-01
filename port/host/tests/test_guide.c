@@ -1,7 +1,8 @@
-/* L1, no disc: the evolution guide agrees with the game's own functions over many partner states and writes nothing.
+/* L1, no disc: the guide agrees with the game's own functions over many states and writes nothing.
  * Linked with the game objects; the game never starts (--wrap=main). */
 #include <dw/entity.h>
 #include <dw/evl.h>
+#include <dw/map.h>
 #include <dw/params.h>
 #include <dw/partner.h>
 #include <dw/script.h>
@@ -101,11 +102,56 @@ static int borders(int type)
     return flips;
 }
 
+void recalculatePPandArena(void);
+extern uint8_t CURRENT_SCREEN;
+extern char *MAP_NAME_PTR[];
+
+/* Who counts, each one's mark and the prosperity, against recalculatePPandArena. */
+static void city(__typeof__(*SCRIPT_STATE_PTR) *script)
+{
+    City city;
+    int type = 0, members = 0;
+    for (int id = 3; id < CITY_IDS; id++) {
+        type = id;
+        memset(script->triggers, 0, sizeof(script->triggers));
+        setTrigger(200 + id);
+        recalculatePPandArena();
+        int counted = readPStat(1) != 0;
+        city_read(&city, 1);
+        CHECK(counted == (city.names[id][0] != 0));
+        CHECK(!counted || !memcmp(city.names[id], DIGIMON_DATA[id].name, 20));
+        CHECK(city.recruited[0] == (counted && id < 32 ? 1u << id : 0));
+        CHECK(city.recruited[1] == (counted && id >= 32 ? 1u << (id - 32) : 0));
+        CHECK(city.prosperity == readPStat(1));
+        members += counted;
+    }
+    CHECK(members == 50);
+    for (int n = 0; n < 2000; n++) {
+        for (size_t i = 0; i < sizeof(script->triggers); i++) script->triggers[i] = roll(256);
+        recalculatePPandArena();
+        CURRENT_SCREEN = roll(255);
+        __typeof__(*script) before = *script;
+        city_read(&city, 1);
+        CHECK(!memcmp(&before, script, sizeof(before)));
+        CHECK(city.present && city.prosperity == readPStat(1));
+        for (int id = 3; id < CITY_IDS; id++)
+            CHECK((city.recruited[id / 32] >> id % 32 & 1) == (city.names[id][0] && isTriggerSet(200 + id)));
+        CHECK(city.area == MAP_ENTRIES[CURRENT_SCREEN].loadingName);
+        CHECK(!strcmp(city.area_name, MAP_NAME_PTR[city.area]));
+    }
+    CURRENT_SCREEN = 255; /* past MAP_ENTRIES */
+    city_read(&city, 1);
+    CHECK(city.present && city.area == -1 && !city.area_name[0]);
+    city_read(&city, 0);
+    CHECK(!city.present && !city.prosperity && city.area == -1 && !city.names[3][0]);
+}
+
 int __wrap_main(void);
 int __wrap_main(void)
 {
     static __typeof__(*SCRIPT_STATE_PTR) script;
     SCRIPT_STATE_PTR = &script;
+    city(&script);
     int checked = 0, chosen = 0, type = 0;
     for (type = 1; type < 63; type++) {
         int level = DIGIMON_DATA[type].level;

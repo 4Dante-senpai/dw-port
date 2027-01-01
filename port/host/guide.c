@@ -1,8 +1,11 @@
-/* The partner's possible evolutions, from the game's own tables and selection functions. It only reads. */
+/* The partner's possible evolutions, from the game's own tables and selection functions, and who has joined the city.
+ * It only reads. */
 #include <dw/entity.h>
 #include <dw/evl.h>
+#include <dw/map.h>
 #include <dw/params.h>
 #include <dw/partner.h>
+#include <dw/script.h>
 #include "guide.h"
 
 int16_t getInTrainingEvolutionTarget(int32_t currentDigimon);
@@ -10,6 +13,8 @@ int16_t getRookieEvolutionTarget(int32_t currentDigimon);
 int16_t getChampionEvolutionTarget(int32_t currentDigimon);
 int32_t hasDigimonRaised(int32_t digimonId);
 int8_t getNumMasteredMoves(void);
+extern uint8_t CURRENT_SCREEN;
+extern char *MAP_NAME_PTR[];
 
 #define NUM_PATHS (int32_t)(sizeof(EVOLUTION_PATHS) / sizeof(EVOLUTION_PATHS[0]))
 
@@ -102,4 +107,24 @@ void guide_read(Guide *guide, int present)
     else if (guide->level == 3) guide->next = getRookieEvolutionTarget(type);
     else if (guide->level == 4) guide->next = getChampionEvolutionTarget(type);
     name(guide->next_name, guide->next);
+}
+
+void city_read(City *city, int present)
+{
+    __builtin_memset(city, 0, sizeof(*city));
+    city->area = -1;
+    if (!present) return;
+    city->present = 1;
+    city->prosperity = readPStat(1);
+    for (int32_t id = 3; id < CITY_IDS; id++) {
+        if (DIGIMON_DATA[id].level < 3) continue;
+        name(city->names[id], id);
+        if (isTriggerSet(200 + id)) city->recruited[id / 32] |= 1u << id % 32;
+    }
+    int32_t screen = CURRENT_SCREEN;
+    if (screen >= 255) return; /* MAP_ENTRIES */
+    int32_t area = MAP_ENTRIES[screen].loadingName;
+    if (area < 0 || area >= 70) return; /* MAP_NAME_PTR */
+    city->area = area;
+    __builtin_strncpy(city->area_name, MAP_NAME_PTR[area], sizeof(city->area_name) - 1);
 }

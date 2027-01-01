@@ -2,8 +2,9 @@
 title: 'Historia 12.2: Digimon de la ciudad'
 type: 'feature'
 created: '2027-01-01'
-status: 'ready-for-dev'
+status: 'done'
 route: 'dispatch'
+baseline_commit: '766dc707c51493e3f6bc2bc213b24469f9a06584'
 review_loop_iteration: 0
 context: ['{project-root}/docs/implementation-artifacts/epic-12-context.md']
 ---
@@ -63,12 +64,12 @@ historia, el dueño pidió la lista).
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `port/host/guide.c`, `port/host/guide.h`, `port/host/web/partner.c` -- exponer prosperidad, marcas, nombres y zona.
-- [ ] `port/host/tests/test_guide.c` -- cada marca contra su trigger, los 50 ids iguales a los de `recalculatePPandArena`, y la
+- [x] `port/host/guide.c`, `port/host/guide.h`, `port/host/web/partner.c` -- exponer prosperidad, marcas, nombres y zona.
+- [x] `port/host/tests/test_guide.c` -- cada marca contra su trigger, los 50 ids iguales a los de `recalculatePPandArena`, y la
   prosperidad calculada por esa función igual a la leída.
-- [ ] `port/web/dev/index.html` -- apartado «Digimon de la ciudad» con la tabla de Design Notes; los reclutados, juntos al final con ✓.
-- [ ] `port/web/tests/partner.spec.cjs` -- matriz, los 50 ids de la tabla, y al menos 3 partidas en puntos distintos (una con varias marcas).
-- [ ] `docs/port/controls.md` -- sección y fuentes de los textos, con enlace a Almar's Guides.
+- [x] `port/web/dev/index.html` -- apartado «Digimon de la ciudad» con la tabla de Design Notes; los reclutados, juntos al final con ✓.
+- [x] `port/web/tests/partner.spec.cjs` -- matriz, los 50 ids de la tabla, y al menos 3 partidas en puntos distintos (una con varias marcas).
+- [x] `docs/port/controls.md` -- sección y fuentes de los textos, con enlace a Almar's Guides.
 
 **Acceptance Criteria:**
 - Given el cajón abierto, when el jugador recluta a alguien o cambia de zona, then la lista se actualiza en menos de un segundo.
@@ -76,9 +77,35 @@ historia, el dueño pidió la lista).
 
 ## Implementation Notes
 
+- Green Gym (índice 36) cuenta como File City, la cueva de Leomon (37) como Drill Tunnel y el segundo Freezeland (40) como Freezeland; 64 (sin pantallas) como Overdell.
+- La pantalla 7 (entrada del Drill Tunnel) es de dos zonas: «Estás en Native Forest y Drill Tunnel».
+- El apartado nace cerrado y recuerda si se abrió (`localStorage.city_open`).
+- Verificado: `tools/port/quick.sh` todo ok; `partner` 21/21 y `shell` 25/25 en Chromium y Firefox (`remote_run.sh`).
+
+- Verificación final: una falla intermitente en Firefox («a phone upright», texto vacío). Medido con una sonda: a 360 px el botón
+  «Guía» se corre 48 px entre 20 y 50 ms después de aparecer, cuando se muestran «Guardar» y «Cargar», y el clic se perdía. La
+  prueba ahora espera la barra completa.
+
 ## Spec Change Log
 
 ## Review Triage Log
+
+| Hallazgo | Veredicto | Evidencia | Destino |
+|---|---|---|---|
+| blind 2, edge 1: Nanimon no figura en sus cinco lugares | medium | ninguna pantalla pertenece a `varias`; puede decir «No falta nadie acá» con él presente | patch |
+| gap 1: filas abiertas tras reconstruir | medium | las filas se mueven, pero ninguna prueba lo mira | patch |
+| gap 2, blind 1: pantalla de dos zonas | medium | la doble zona es a propósito (entrada del Drill Tunnel); falta la prueba | patch (prueba y comentario) |
+| gap 3: prosperidad mostrada | medium | la prueba acepta cualquier número | patch |
+| gap 4: pantalla 255 | low | la guarda no se ejecuta en pruebas; un caso | patch |
+| blind 3, edge 2: pantalla sin zona | low | la matriz pide el nombre y la lista general; es lo que hace | rechazado |
+| blind 4: blur | low | a propósito: el foco retiene las teclas del Juego | rechazado |
+| blind 5: TextDecoder en cada lectura | low | costo despreciable, cuatro veces por segundo | rechazado |
+| blind 6: layout duplicado en C y JS | low | mismo patrón que 12.1; las pruebas del navegador leen todos los campos | rechazado |
+| blind 7: 255 y 70 sin nombre | low | son los tamaños de las tablas de `src/main/map.c`, con comentario | rechazado |
+| blind 8: orden de las pruebas de C | false | el barrido asigna todo el estado que usa en cada caso | rechazado |
+| blind 9: prueba de Mt. Infinity | low | solo cuenta y el comentario nombra a MetalMamemon por MetalGreymon | patch |
+| gap, otros: `web_city` sin lista de exportación | low | `EMSCRIPTEN_KEEPALIVE` alcanza (las pruebas la usan); falta por consistencia | patch |
+| gap, otros: shotscity.spec.cjs | false | era mi script de capturas, ya borrado | rechazado |
 
 ## Design Notes
 

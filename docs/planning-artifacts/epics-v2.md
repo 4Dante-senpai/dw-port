@@ -404,7 +404,7 @@ para completar la ciudad (FR-31).
 **Then** muestra la prosperidad y los Digimon reclutados según los indicadores del Juego
 **And** cada uno pendiente ofrece una pista por niveles: zona, condición y solución
 **And** los indicadores se comprueban contra al menos 3 partidas en distintos puntos
-**And** el mapa está dibujado para el port
+**And** el mapa está dibujado para el port (pendiente: el dueño pidió la lista el 2027-01-01; ver `deferred-work.md`)
 
 ### Story 12.3: Logros
 
