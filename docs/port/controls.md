@@ -78,9 +78,9 @@ aplican cada VBlank.
 
 ## Pantallas de la Shell (historia 10.7)
 
-- **Inicio:** la primera vez solo pide el disco. Con un Pack muestra el título, dibujado por la página, la última partida con su captura y «Continuar donde estaba», y arriba (abajo en un teléfono) «Jugar»,
-  «Partidas» y «Opciones».
-- **Juego:** ocupa la ventana. Arriba quedan «Pausa» y los accesos a estado del Digimon, rebobinar, velocidad y pantalla
+- **Inicio:** la primera vez solo pide el disco. Con un Pack muestra el título, dibujado por la página, la última partida con su captura y
+  «Continuar donde estaba», y arriba (abajo en un teléfono) «Jugar», «Partidas» y «Opciones».
+- **Juego:** ocupa la ventana. Arriba quedan «Pausa», «Guardar» (`F2`) y «Cargar» (`F4`), y los accesos a estado del Digimon, rebobinar, velocidad y pantalla
   completa; en una computadora se desvanecen a los 3 s sin mover el ratón.
 - **Menús:** pausa, partidas y opciones detienen el Juego. `Escape` abre la pausa y sube un nivel; el botón atrás del
   navegador sube un nivel. «Volver al inicio» recarga la página (pide un segundo clic).
@@ -151,7 +151,9 @@ pantalla, porque el indicador se dibuja junto con la imagen.
 ## Estado del Digimon (`F9`, historia 10.1)
 
 `F9` o el botón «Estado del Digimon» abre y cierra un panel con hambre, energía, cansancio, peso, disciplina, felicidad (de
--100 a 100), errores de cuidado y barra de virus del compañero. Va al lado de la pantalla, o debajo si no hay lugar; en
+-100 a 100), errores de cuidado y barra de virus del compañero. Arriba muestra HP y
+MP actuales y máximos, y «Más estadísticas» despliega ataque, defensa, velocidad, inteligencia, edad, vidas, combates y
+técnicas aprendidas. Va al lado de la pantalla, o debajo si no hay lugar; en
 pantalla completa la imagen se achica lo necesario para no taparla. Se guarda en `partner_panel` (cerrado por defecto) y,
 si `F9` está asignada a un botón, solo queda el botón de la página.
 
@@ -186,7 +188,9 @@ desde 360 px de ancho; con un tamaño ×N, si un múltiplo entero desperdicia m�
 
 ## Save states (historia 9.4)
 
-- «Partidas guardadas» tiene seis ranuras con captura, fecha, tiempo de juego y un nombre editable (historia 10.2). Se guarda
+- «Guardar» (`F2`) y «Cargar» (`F4`) usan una ranura aparte, «Guardado rápido», que se reemplaza sin preguntar y también
+  figura en «Partidas guardadas». Si la tecla está asignada a un botón del mando, queda solo el botón de la página.
+- «Partidas guardadas» tiene además seis ranuras con captura, fecha, tiempo de juego y un nombre editable (historia 10.2). Se guarda
   durante el juego y se carga ahí o desde la página de inicio, en cualquier momento, también en combate y en pausa.
   Reemplazar y borrar piden un segundo clic.
 - El guardado automático se toma cada minuto (Opciones: no, 30 s, 1 o 5 minutos), al ocultar la pestaña y al cerrarla.

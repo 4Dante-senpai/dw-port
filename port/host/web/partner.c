@@ -21,8 +21,9 @@ void plat_overlay(unsigned overlay) { if (overlay == MOVIE) atomic_store(&presen
 static struct {
     int32_t present, hungry, energy, energy_cap, tiredness, weight, discipline, happiness, care_mistakes, virus;
     char species[20], name[20];
+    int32_t hp, hp_max, mp, mp_max, offense, defense, speed, brains, age, lives, battles, techniques;
 } view;
-_Static_assert(sizeof(view) == 80, "layout read by the Shell");
+_Static_assert(sizeof(view) == 128, "layout read by the Shell");
 EMSCRIPTEN_KEEPALIVE void *web_partner(void)
 {
     int32_t type = PARTNER_ENTITY.digimonEntity.entity.type;
@@ -37,6 +38,19 @@ EMSCRIPTEN_KEEPALIVE void *web_partner(void)
     view.happiness = PARTNER_PARA.happiness;
     view.care_mistakes = PARTNER_PARA.careMistakes;
     view.virus = PARTNER_PARA.virusBar;
+    const Stats *stats = &PARTNER_ENTITY.digimonEntity.stats;
+    view.hp = stats->current.currentHP;
+    view.hp_max = stats->base.hp;
+    view.mp = stats->current.currentMP;
+    view.mp_max = stats->base.mp;
+    view.offense = stats->base.off;
+    view.defense = stats->base.def;
+    view.speed = stats->base.speed;
+    view.brains = stats->base.brain;
+    view.age = PARTNER_PARA.age;
+    view.lives = PARTNER_ENTITY.lives;
+    view.battles = PARTNER_PARA.battles;
+    view.techniques = __builtin_popcount(PARTNER_ENTITY.learnedMoves[0]) + __builtin_popcount(PARTNER_ENTITY.learnedMoves[1]);
     __builtin_memcpy(view.species, DIGIMON_DATA[type].name, sizeof(view.species));
     __builtin_memcpy(view.name, PARTNER_ENTITY.name, sizeof(view.name));
     return &view;
