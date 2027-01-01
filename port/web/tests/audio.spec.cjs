@@ -1,5 +1,5 @@
 const {test, expect} = require('/opt/node_modules/@playwright/test');
-const {store, errors} = require('./storage.cjs');
+const {store, errors, reveal} = require('./storage.cjs');
 const fs = require('node:fs');
 const stats = page => page.evaluate(() => Module.audioStats());
 async function running(page, args = '') {
@@ -42,7 +42,6 @@ test('ramp is ordered, live gain halves output, mute keeps consuming, pause and 
   expect(await store(page)).toBeUndefined();
   await expect.poll(() => page.evaluate(() => Module.gainRatio), {timeout:10000}).toBeCloseTo(0.5, 3);
   const ratio = await page.evaluate(() => { Module.gainProbe.disconnect(); return Module.gainRatio; });
-  expect(await page.locator('#volume').evaluate(e => e === document.activeElement)).toBe(true);
   await volume(page, '0');
   await page.waitForTimeout(250);
   expect(await page.evaluate(() => {
@@ -100,7 +99,7 @@ test('v2 migration preserves extras; volume persists; restore only restores cont
   await page.goto('/');
   await expect(page.locator('#launcher')).toBeVisible();
   // Obtain the defaults through a controls edit, then seed the previous schema with extras.
-  await page.locator('#options summary').click();
+  await reveal(page, '#restore-defaults');
   await page.locator('#restore-defaults').click();
   await expect.poll(() => store(page)).toBeTruthy();
   const previous = await store(page);
@@ -110,13 +109,13 @@ test('v2 migration preserves extras; volume persists; restore only restores cont
   await store(page, previous); await page.reload();
   await expect(page.locator('#launcher')).toBeVisible();
   const migrated = await store(page);
-  expect(migrated).toEqual({...previous, schema_version: 11, volume: 1, scale: 1, speed: 1, autosave: 60, video: {resolution: 1, smooth: false, wide: false}, partner_panel: false, game: {short_fades: false}, rewind: false,
+  expect(migrated).toEqual({...previous, schema_version: 12, volume: 1, scale: 0, speed: 1, autosave: 60, video: {resolution: 1, smooth: false, wide: false}, partner_panel: false, game: {short_fades: false}, rewind: false,
     controls: {...previous.controls, keyboard: {...previous.controls.keyboard, fast: ['KeyF']},
       gamepad: {...previous.controls.gamepad, fast: [11]}}});
-  await page.locator('#options summary').click();
+  await reveal(page, '#volume');
   await volume(page, '30');
   await expect.poll(async () => (await store(page)).volume).toBe(0.3);
-  await page.locator('#restore-defaults').click();
+  await (await reveal(page, '#restore-defaults')).click();
   await expect.poll(async () => (await store(page)).volume).toBe(0.3);
   await page.reload();
   await expect(page.locator('#volume')).toHaveValue('30');
@@ -125,12 +124,12 @@ test('v2 migration preserves extras; volume persists; restore only restores cont
 });
 for (const value of [-0.1, 1.1, '0.3', null]) test(`invalid volume ${JSON.stringify(value)} protects the record`, async ({page}) => {
   await page.goto('/'); await expect(page.locator('#launcher')).toBeVisible();
-  await page.locator('#options summary').click(); await page.locator('#restore-defaults').click();
+  await reveal(page, '#restore-defaults'); await page.locator('#restore-defaults').click();
   await expect.poll(() => store(page)).toBeTruthy();
   const record = {...await store(page), volume: value};
   await store(page, record); await page.reload();
   await expect(page.locator('#settings-warning')).toContainText('no se pueden leer');
-  await page.locator('#options summary').click(); await volume(page, '40');
+  await reveal(page, '#volume'); await volume(page, '40');
   expect(await store(page)).toEqual(record);
 });
 for (const failure of ['constructor', 'addModule']) test(`audio ${failure} failure runs silently with a warning`, async ({page}) => {
@@ -210,7 +209,7 @@ test('pending resume on unpause warns and advances VBlanks', async ({page}) => {
 });
 test('volume keeps keyboard focus for consecutive arrow keys and blurs on pointer release', async ({page}) => {
   await running(page);
-  const slider = page.locator('#volume');
+  const slider = await reveal(page, '#volume');
   await slider.focus();
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowLeft');

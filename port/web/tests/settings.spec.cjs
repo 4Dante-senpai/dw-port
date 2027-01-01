@@ -1,11 +1,11 @@
 const {test, expect} = require('/opt/node_modules/@playwright/test');
 const fs = require('fs');
 const path = require('path');
-const {errors, store} = require('./storage.cjs');
+const {errors, store, reveal, dismiss} = require('./storage.cjs');
 const {padRead, input, running, expectLatched, fakePad, setPad} = require('./input_helpers.cjs');
 const CROSS = 1 << 14, CIRCLE = 1 << 13, SQUARE = 1 << 15;
 // docs/port/controls.md, as the current PortSettings.
-const DEFAULTS = {schema_version: 11, volume: 1, scale: 1, speed: 1, autosave: 60, video: {resolution: 1, smooth: false, wide: false}, partner_panel: false, game: {short_fades: false}, rewind: false, stick_dpad: false, controls: {
+const DEFAULTS = {schema_version: 12, volume: 1, scale: 0, speed: 1, autosave: 60, video: {resolution: 1, smooth: false, wide: false}, partner_panel: false, game: {short_fades: false}, rewind: false, stick_dpad: false, controls: {
   keyboard: {select: ['Backspace'], start: ['Enter'], up: ['ArrowUp', 'KeyW'], right: ['ArrowRight', 'KeyD'],
     down: ['ArrowDown', 'KeyS'], left: ['ArrowLeft', 'KeyA'], l2: ['Digit1'], r2: ['Digit3'], l1: ['KeyQ'],
     r1: ['KeyE'], triangle: ['KeyI'], circle: ['KeyL'], cross: ['KeyK'], square: ['KeyJ'], fast: ['KeyF']},
@@ -16,7 +16,7 @@ async function record(page) { await page.goto('/seed.html'); return store(page);
 async function options(page) {
   await page.goto('/');
   await expect(page.locator('#launcher')).toBeVisible();
-  await page.locator('#options summary').click();
+  await reveal(page, '#controls');
   await expect(page.locator('#controls tbody tr')).toHaveCount(15);
 }
 const cell = (page, button, kind) => page.locator(`#controls tr[data-button=${button}] .${kind}`);
@@ -40,10 +40,10 @@ test('a reassigned key survives a reload and reaches PadRead', async ({page}, in
   await expect(cell(page, 'cross', 'keys')).toHaveText('KeyZ');
   await expect.poll(async () => (await store(page))?.controls.keyboard.cross).toEqual(['KeyZ']);
   await page.reload();
-  await page.locator('#options summary').click();
+  await reveal(page, '#controls');
   await expect(cell(page, 'cross', 'keys')).toHaveText('KeyZ');
   const stored = await record(page);
-  expect(stored.schema_version).toBe(11);
+  expect(stored.schema_version).toBe(12);
   expect(stored.controls.keyboard.cross).toEqual(['KeyZ']);
   await running(page);
   await expectKey(page, 'z', CROSS);
@@ -239,10 +239,16 @@ test('the stick option persists and drives the D-pad', async ({page}) => {
 });
 test('a schema_version 8 record only gains what came later, turned off', async ({page}) => {
   const {partner_panel, game, rewind, ...v8} = structuredClone(DEFAULTS);
-  Object.assign(v8, {schema_version: 8, volume: 0.4, video: {resolution: 3, smooth: true, wide: true}});
+  Object.assign(v8, {schema_version: 8, scale: 3, volume: 0.4, video: {resolution: 3, smooth: true, wide: true}});
   await seed(page, v8);
   await options(page);
-  expect(await record(page)).toEqual({...v8, schema_version: 11, partner_panel: false, game: {short_fades: false}, rewind: false});
+  expect(await record(page)).toEqual({...v8, schema_version: 12, partner_panel: false, game: {short_fades: false}, rewind: false});
+});
+for (const [from, to] of [[1, 0], [2, 2], [4, 4]]) test(`schema_version 11 with size ×${from} becomes ${to || '«Ajustar»'}`, async ({page}) => {
+  const v11 = {...structuredClone(DEFAULTS), schema_version: 11, scale: from};
+  await seed(page, v11);
+  await options(page);
+  expect(await record(page)).toEqual({...v11, schema_version: 12, scale: to});
 });
 test('a schema_version 1 record migrates without losing data', async ({page}, info) => {
   test.setTimeout(120000);
@@ -254,7 +260,7 @@ test('a schema_version 1 record migrates without losing data', async ({page}, in
   await expect(cell(page, 'cross', 'keys')).toHaveText('KeyZ');
   await expect(page.locator('#stick-dpad')).toBeChecked();
   const migrated = await record(page);
-  expect(migrated).toEqual({schema_version: 11, volume: 1, scale: 1, speed: 1, autosave: 60, video: {resolution: 1, smooth: false, wide: false}, partner_panel: false, game: {short_fades: false}, rewind: false, stick_dpad: true, unknown_future_field: {kept: [1, 2, 3]},
+  expect(migrated).toEqual({schema_version: 12, volume: 1, scale: 0, speed: 1, autosave: 60, video: {resolution: 1, smooth: false, wide: false}, partner_panel: false, game: {short_fades: false}, rewind: false, stick_dpad: true, unknown_future_field: {kept: [1, 2, 3]},
     controls: {keyboard: {...Object.fromEntries(Object.keys(DEFAULTS.controls.keyboard).map(b => [b, []])),
       cross: ['KeyZ'], circle: ['KeyX'], start: ['Enter'], fast: ['KeyF']}, gamepad: DEFAULTS.controls.gamepad}});
   await running(page);
@@ -297,6 +303,10 @@ for (const [name, value, text] of [['newer', {schema_version: 99, anything: true
 }
 // The real frame stays on the canvas: only CSS scales it. A noise pattern, drawn while paused so no frame replaces it,
 // shows any filtering or uneven pixel.
+async function size(page, value) {
+  await (await reveal(page, `#scale [data-v="${value}"]`)).click();
+  await dismiss(page);
+}
 async function scaled(page, tolerance) {
   const before = await page.evaluate(() => {
     const screen = document.querySelector('#screen'), context = screen.getContext('2d');
@@ -307,7 +317,7 @@ async function scaled(page, tolerance) {
     const box = screen.getBoundingClientRect();
     return {box: {x: box.x, y: box.y, width: box.width, height: box.height}, width: screen.width, height: screen.height};
   });
-  const png = (await page.screenshot({fullPage: !await page.evaluate(() => document.fullscreenElement?.id)})).toString('base64');
+  const png = (await page.screenshot({style: '#hud, #notices { visibility: hidden } #game { scrollbar-width: none }', fullPage: !await page.evaluate(() => document.fullscreenElement?.id)})).toString('base64');
   const different = await page.evaluate(async ([png, {box, width, height}, tolerance]) => {
     const bitmap = await createImageBitmap(await (await fetch('data:image/png;base64,' + png)).blob(), {colorSpaceConversion: 'none'});
     const copy = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
@@ -329,32 +339,37 @@ async function scaled(page, tolerance) {
   }, [png, before, tolerance]);
   return {...before, different};
 }
+// Paused as a hidden tab is, so no menu covers the screen and opening or closing one does not resume.
+const hidden = (page, value) => page.evaluate(value => {
+  Object.defineProperty(document, 'visibilityState', {configurable: true, get: () => value ? 'hidden' : 'visible'});
+  document.dispatchEvent(new Event('visibilitychange'));
+}, value);
 async function paused(page) {
-  await page.locator('#pause').click();
+  await hidden(page, true);
   await expect.poll(() => page.evaluate(() => Module.control().held)).toBe(1);
   // Two animation frames: the last presented frame is already painted.
   await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
 }
 test('the screen scales by whole pixels, fits full screen and persists', async ({page, browserName}) => {
   test.setTimeout(120000);
-  const failures = errors(page), tolerance = browserName === 'firefox' ? 1 : 0, scale = page.locator('#scale');
+  const failures = errors(page), tolerance = browserName === 'firefox' ? 1 : 0, chosen = value => expect(page.locator(`#scale [data-v="${value}"]`)).toHaveAttribute('aria-pressed', 'true');
   await options(page);
-  await expect(scale).toHaveText('Tamaño ×1');
-  await scale.click(); await scale.click();
+  await reveal(page, '#scale');
+  await chosen(0);
+  await page.locator('#scale [data-v="3"]').click();
   await expect.poll(async () => (await store(page))?.scale).toBe(3);
   await running(page);
-  await expect(scale).toHaveText('Tamaño ×3');
+  await chosen(3);
   await paused(page);
   for (const multiple of [3, 4, 1, 2]) {
-    await expect(scale).toHaveText('Tamaño ×' + multiple);
+    await size(page, multiple);
+    await chosen(multiple);
     const shown = await scaled(page, tolerance);
     expect([shown.box.width, shown.box.height], `×${multiple}`).toEqual([shown.width * multiple, shown.height * multiple]);
     expect(shown.different, `×${multiple}`).toBe(0);
-    if (multiple !== 2) await scale.click();
   }
   await page.locator('#fullscreen').click();
   await expect.poll(() => page.evaluate(() => document.fullscreenElement?.id)).toBe('game');
-  await expect(page.locator('#pause')).toBeHidden();
   await expect.poll(() => page.evaluate(() => {
     const screen = document.querySelector('#screen'), box = screen.getBoundingClientRect();
     const fit = Math.floor(Math.min(innerWidth / screen.width, innerHeight / screen.height));
@@ -364,10 +379,20 @@ test('the screen scales by whole pixels, fits full screen and persists', async (
   await page.evaluate(() => document.exitFullscreen());
   await expect.poll(() => page.evaluate(() => document.querySelector('#screen').getBoundingClientRect().width / document.querySelector('#screen').width)).toBe(2);
   // The game keeps running and still gets its keys after using the controls.
-  await page.locator('#pause').click();
+  await hidden(page, false);
   await expect.poll(() => page.evaluate(() => Module.control().held)).toBe(0);
   await expectKey(page, 'k', CROSS);
   expect(failures).toEqual([]);
+});
+test('«Ajustar» fills the window', async ({page}) => {
+  await running(page);
+  for (const [width, height] of [[1280, 760], [390, 800], [800, 384]]) {
+    await page.setViewportSize({width, height});
+    await expect.poll(() => page.evaluate(() => {
+      const box = document.querySelector('#screen').getBoundingClientRect();
+      return Math.max(box.width / innerWidth, box.height / innerHeight);
+    }), {message: `${width}x${height}`}).toBeCloseTo(1, 2);
+  }
 });
 test('the partner panel never covers the screen and is remembered', async ({page}) => {
   test.setTimeout(120000);
@@ -404,13 +429,18 @@ test('the 3D resolution changes from the next frame, keeps the size on screen an
     const screen = document.querySelector('#screen'), box = screen.getBoundingClientRect();
     return [screen.width, screen.height, box.width, box.height];
   });
+  await options(page);
+  await reveal(page, '#scale');
+  await page.locator('#scale [data-v="1"]').click();
   await running(page);
   await expect.poll(shown).toEqual([320, 240, 320, 240]);
+  // The menu pauses the game: the next frame comes once it closes.
   for (const [value, scale] of [['2', 2], ['4', 4], ['1', 1]]) {
-    await page.locator('#resolution').selectOption(value);
+    await (await reveal(page, '#resolution')).selectOption(value);
+    await dismiss(page);
     await expect.poll(shown).toEqual([320 * scale, 240 * scale, 320, 240]);
   }
-  await page.locator('#resolution').selectOption('3');
+  await (await reveal(page, '#resolution')).selectOption('3');
   await page.locator('#smooth').check();
   await expect.poll(async () => (await store(page)).video).toEqual({resolution: 3, smooth: true, wide: false});
   await page.reload();
@@ -421,12 +451,14 @@ test('the 3D resolution changes from the next frame, keeps the size on screen an
   await expect.poll(shown).toEqual([960, 720, 320, 240]);
   // Whole console pixels at ×3, so nothing is dropped; at ×1 the browser smooths what does not fit.
   await expect(page.locator('#screen')).toHaveCSS('image-rendering', 'auto');
-  await page.locator('#scale').click(); await page.locator('#scale').click();
+  await (await reveal(page, '#scale [data-v="3"]')).click();
   await expect(page.locator('#screen')).toHaveCSS('image-rendering', 'pixelated');
-  await page.locator('#wide').check();
+  await (await reveal(page, '#wide')).check();
+  await dismiss(page);
   await expect.poll(shown).toEqual([426 * 3, 720, 426 * 3, 720]);
   await expect.poll(async () => (await store(page)).video).toEqual({resolution: 3, smooth: true, wide: true});
-  await page.locator('#wide').uncheck();
+  await (await reveal(page, '#wide')).uncheck();
+  await dismiss(page);
   await expect.poll(shown).toEqual([960, 720, 960, 720]);
   expect(failures).toEqual([]);
 });
@@ -437,7 +469,7 @@ test.describe('fractional zoom', () => {
     test.setTimeout(120000);
     await running(page);
     await paused(page);
-    await page.locator('#scale').click(); await page.locator('#scale').click();
+    await size(page, 3);
     // ×3 at 1.5 is 4.5 device pixels: 5 are used.
     const shown = await scaled(page, 0);
     expect(shown.box.width * 1.5 / shown.width).toBeCloseTo(5);
@@ -447,13 +479,13 @@ test.describe('fractional zoom', () => {
 test('fast forward does not take a key that the player already uses', async ({page}) => {
   const failures = errors(page);
   const {speed, video, ...v4} = structuredClone(DEFAULTS);
-  v4.schema_version = 4; v4.volume = 0.3; v4.extra = 'kept';
+  v4.schema_version = 4; v4.scale = 1; v4.volume = 0.3; v4.extra = 'kept';
   v4.controls.keyboard.cross = ['KeyF']; delete v4.controls.keyboard.fast; delete v4.controls.gamepad.fast;
   await seed(page, v4);
   await options(page);
   await expect(cell(page, 'fast', 'keys')).toHaveText('—');
   const migrated = await record(page);
-  expect(migrated).toEqual({...v4, schema_version: 11, speed: 1, autosave: 60, video: {resolution: 1, smooth: false, wide: false}, partner_panel: false, game: {short_fades: false}, rewind: false, controls: {
+  expect(migrated).toEqual({...v4, scale: 0, schema_version: 12, speed: 1, autosave: 60, video: {resolution: 1, smooth: false, wide: false}, partner_panel: false, game: {short_fades: false}, rewind: false, controls: {
     keyboard: {...v4.controls.keyboard, fast: []}, gamepad: {...v4.controls.gamepad, fast: [11]}}});
   expect(failures).toEqual([]);
 });

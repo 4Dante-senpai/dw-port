@@ -1,7 +1,7 @@
 // Story 9.4 (FR-19): a state saved in the browser continues like the uninterrupted game. The recordings are Scene
 // starts (tools/port/scenes/starts.py), whose digest is the native one.
 const {test, expect} = require('/opt/node_modules/@playwright/test');
-const {seed, errors, store} = require('./storage.cjs');
+const {seed, errors, store, reveal, dismiss} = require('./storage.cjs');
 const {shell, card} = require('./cards_helpers.cjs');
 const fs = require('fs');
 const path = require('path');
@@ -19,14 +19,26 @@ const finish = page => expect.poll(() => page.evaluate(async () => {
 const slot = (page, name) => page.locator(`#slot-list li[data-slot=${name}]`);
 // Two clicks, with time between them: a double click must not confirm.
 async function replace(page, name) {
+  await open(page);
   const button = slot(page, name).locator('button').first();
   await button.click();
   await expect(button).toHaveText('¿Reemplazar?');
   await page.waitForTimeout(500);
   await button.click();
   await expect(page.locator('#state-status')).toHaveText('Partida guardada.');
+  await expect(page.locator('#state-status')).toHaveCSS('opacity', '1');
+  await dismiss(page);
 }
-const open = page => page.locator('#slots').evaluate(details => { details.open = true; });
+const open = page => reveal(page, '#slot-list');
+// Sets one option as a player does; the menu closes and the Game goes on.
+async function option(page, selector, act = control => control.click()) {
+  await act(await reveal(page, selector));
+  await dismiss(page);
+}
+const speed = async (page, value) => {
+  await option(page, `#speed [data-v="${value}"]`);
+  await expect(page.locator('#fast')).toHaveText('Velocidad ×' + value);
+};
 const digest = page => page.evaluate(() => Module.playtestSnapshot.digest);
 
 // `trn`: the main loop, a copy at most 5 s old. `std`: a tournament battle (VBlanks 2510 to 7986 without a safe point).
@@ -95,19 +107,17 @@ test('a battle saved from a live game, loaded twice, matches native', async ({pa
   const frames = await page.evaluate(() => Module.frames);
   expect(frames.presented - frames.shown).toBeLessThan(60);
   // At x2 from here on: the speed belongs to the Shell, so saving and loading must give the same game.
-  await page.locator('#speed').click();
-  await expect(page.locator('#speed')).toHaveText('Velocidad ×2');
+  await speed(page, 2);
   // A game option turned on in the middle of a game is part of its recording, and so of the replay after the load.
-  await page.locator('#short_fades').check();
+  await option(page, '#short_fades', box => box.check());
   await expect.poll(() => page.evaluate(() => Module.recordedInputs)).toMatch(/^\d+ [0-9a-f]{4} 1$/m);
   // Saving in the same battle needs a copy of this game, not of the one the page was playing before the load.
-  await open(page);
   await replace(page, 'manual');
   const again = await page.evaluate(() => readState('manual'));
   expect(again.copy.vblank).toBe(saved.copy.vblank);
   expect(again.until).toBeGreaterThanOrEqual(saved.until);
   // Paused, in the battle: loading resumes the game.
-  await page.locator('#pause').click();
+  await open(page);
   await slot(page, 'manual').getByText('Cargar').click();
   await expect(page.locator('#pause')).toHaveText('Pausa');
   await expect(page.locator('#state-status')).toHaveText(/Partida cargada|Recuperando/);
@@ -132,7 +142,10 @@ test('a live game autosaves without hiccups and the Shell offers to continue it'
   expect(await page.evaluate(() => Module.states.store('auto'))).toBe(true);
   await page.goto('/');
   await expect(page.locator('#continue')).toContainText('Continuar donde estaba (');
-  await expect(page.locator('#slots')).toBeHidden();
+  await expect(page.locator('#slots')).toHaveAttribute('hidden', '');
+  await expect(page.locator('#bar [data-open=slots]')).toBeHidden();
+  await expect(page.locator('#last')).toContainText('Última partida');
+  await expect(page.locator('#last-shot')).toBeVisible();
   await page.locator('#continue').click();
   await expect.poll(() => page.evaluate(() => window.Module?.continued ?? 0), {timeout: 60000}).toBeGreaterThan(2000);
   await expect.poll(() => page.evaluate(() => Module.states.replaying()), {timeout: 60000}).toBe(false);
@@ -155,7 +168,7 @@ test('a live game autosaves without hiccups and the Shell offers to continue it'
   await page.waitForTimeout(3000);
   expect(await page.evaluate(() => Module.audioStats().underruns)).toBe(before.underruns);
   // The same at x2, where the ring has less margin.
-  await page.locator('#speed').click();
+  await speed(page, 2);
   await page.waitForTimeout(1000);
   const fast = await page.evaluate(() => Module.audioStats().underruns);
   for (let i = 0; i < 2; i++) {
@@ -163,7 +176,7 @@ test('a live game autosaves without hiccups and the Shell offers to continue it'
     await page.waitForTimeout(3000);
   }
   expect(await page.evaluate(() => Module.audioStats().underruns)).toBe(fast);
-  await page.locator('#speed').click();
+  await speed(page, 1);
   // Leaving the page keeps the inputs up to the last moment, on top of the last copy.
   await page.keyboard.press('KeyK', {delay: 200});
   await expect.poll(() => page.evaluate(() => Module.recordedInputs)).toMatch(/ 4000\n\d+ 0000\n$/);
@@ -205,8 +218,7 @@ for (const now of [2, 1]) test(`«Continuar» a game saved at 2x goes on at ${no
   await expect.poll(() => page.evaluate(() => Module.states.copies()), {timeout: 120000}).toBeGreaterThan(copies + 1);
   expect(await page.evaluate(() => Module.states.store('auto'))).toBe(true);
   await page.goto('/');
-  await page.locator('#options').evaluate(details => { details.open = true; });
-  await page.locator('#resolution').selectOption(String(now));
+  await option(page, '#resolution', select => select.selectOption(String(now)));
   await page.locator('#continue').click();
   await expect.poll(() => page.evaluate(() => window.Module?.continued ?? 0), {timeout: 60000}).toBeGreaterThan(2000);
   await expect.poll(() => page.evaluate(() => Module.states.replaying()), {timeout: 120000}).toBe(false);
@@ -232,8 +244,8 @@ test('slots keep the old manual state, ask before replacing or deleting, and sur
     await dwStore('states', 'readwrite', states => states.put(old, 'manual'));
   });
   await page.goto('/');
-  await expect(page.locator('#slots')).toBeVisible();
   await open(page);
+  await expect(page.locator('#slots')).toBeVisible();
   await expect(slot(page, 'manual').locator('p')).toHaveText(/^\d+\/\d+\/\d+/);
   await expect(slot(page, 'manual').getByText('Guardar')).toHaveCount(0); // nothing to save yet
   await expect(slot(page, 'slot-2').getByRole('button', {name: 'Cargar'})).toBeDisabled();
@@ -243,6 +255,7 @@ test('slots keep the old manual state, ask before replacing or deleting, and sur
   await expect.poll(() => page.evaluate(() => window.Module?.continued), {timeout: 60000}).toBe(saved.copy.vblank);
   await expect.poll(() => page.evaluate(() => Module.states.replaying()), {timeout: 60000}).toBe(false);
   // An empty slot takes the game at once.
+  await open(page);
   await slot(page, 'slot-2').getByText('Guardar').click();
   await expect(page.locator('#state-status')).toHaveText('Partida guardada.');
   await expect(slot(page, 'slot-2').locator('img')).toBeVisible();
@@ -291,6 +304,7 @@ test('slots keep the old manual state, ask before replacing or deleting, and sur
       return request;
     };
   });
+  await open(page);
   await slot(page, 'slot-3').getByText('Guardar').click();
   await expect(page.locator('#state-status')).toContainText('No hay espacio en el navegador');
   await expect(slot(page, 'slot-3').locator('p')).toHaveText('Vacía');
@@ -300,12 +314,16 @@ test('slots keep the old manual state, ask before replacing or deleting, and sur
   await expect(page.locator('#state-status')).toContainText('No hay espacio en el navegador');
   expect(await page.evaluate(() => readState('slot-2'))).toEqual(second);
   expect(await page.evaluate(async () => (await readState('slot-2-copy')).id)).toBe(second.copy.id);
-  // Two loads at once: only the first one happens.
+  // Two loads at once: only the first one happens. This call does not resume the game as «Cargar» does.
+  await dismiss(page);
   expect(await page.evaluate(() => Promise.allSettled([Module.states.restore('slot-2'), Module.states.restore('manual')]).then(all => all.map(one => one.status)))).toEqual(['fulfilled', 'rejected']);
   await expect.poll(() => page.evaluate(() => Module.states.replaying()), {timeout: 60000}).toBe(false);
   // Loading it still works, and so does deleting.
+  await open(page);
   await slot(page, 'slot-2').getByText('Cargar').click();
   await expect(page.locator('#state-status')).toHaveText(/Partida cargada|Recuperando/);
+  await expect(page.locator('#slots')).toBeHidden(); // loading closes the menus
+  await open(page);
   await slot(page, 'manual').getByText('Borrar').click();
   await page.waitForTimeout(500);
   await slot(page, 'manual').getByText('¿Borrar?').click();
@@ -332,16 +350,16 @@ for (const [name, save] of [['trn', 2600], ['std', 5000]]) test(`${name}: a slot
   const url = `/?cards=1&pack=1&frames=0&replay=playtest_start_${name}&vblanks=${start.vblanks}&digest=1&digest-every=60&capture-mark=runMainMenu&capture-vblank=1000000&states=1`;
   await page.goto(url);
   await until(page, save - 600); // the software WebGL of the tests is slow: only the part that matters runs with it
-  await page.locator('#options').evaluate(details => { details.open = true; });
-  await page.locator('#speed').click();
-  await page.locator('#resolution').selectOption('2');
-  await page.locator('#smooth').check();
-  await page.locator('#wide').check();
+  await speed(page, 2);
+  await option(page, '#resolution', select => select.selectOption('2'));
+  await option(page, '#smooth', box => box.check());
+  await option(page, '#wide', box => box.check());
   await until(page, save);
   await expect.poll(() => page.evaluate(() => Module.states.copies()), {timeout: 300000}).toBeGreaterThan(0);
   await open(page);
   await slot(page, 'slot-4').getByText('Guardar').click();
   await expect(page.locator('#state-status')).toHaveText('Partida guardada.');
+  await dismiss(page);
   const saved = await page.evaluate(() => readState('slot-4'));
   if (name === 'std') expect(saved.until - saved.copy.vblank).toBeGreaterThan(2000);
   await page.goto(url + '&continue=slot-4');
@@ -405,15 +423,14 @@ for (const [name, save, wait] of [['trn', 2600, false], ['std', 5000, true]]) te
   expect(await page.evaluate(() => Module.states.store('manual'))).toBe(true);
   await page.goto('/');
   await expect(page.locator('#rewind-enabled')).not.toBeChecked();
-  await page.locator('#options').evaluate(details => { details.open = true; });
-  await page.locator('#rewind-enabled').check();
+  await option(page, '#rewind-enabled', box => box.check());
   await page.goto(`/?cards=1&pack=1&frames=0&vblanks=${end}&record-inputs=1&digest=1&digest-every=60&states=1&continue=manual`);
   await expect.poll(() => page.evaluate(() => window.Module?.continued !== undefined && !Module.states.replaying()), {timeout: 300000}).toBe(true);
   await page.bringToFront();
-  await page.locator('#speed').click();
-  await page.locator('#resolution').selectOption('2');
-  await page.locator('#smooth').check();
-  await page.locator('#wide').check();
+  await speed(page, 2);
+  await option(page, '#resolution', select => select.selectOption('2'));
+  await option(page, '#smooth', box => box.check());
+  await option(page, '#wide', box => box.check());
   // Left is held across the point the game goes back to; Square is only pressed in what is undone.
   const from = await vblank(page);
   await page.keyboard.down('ArrowLeft');
@@ -436,9 +453,9 @@ for (const [name, save, wait] of [['trn', 2600, false], ['std', 5000, true]]) te
   await page.keyboard.press('KeyK', {delay: 200});
   // The rest only has to reach the end, and without a GPU these options take minutes.
   await until(page, rewound.until + 300);
-  await page.locator('#resolution').selectOption('1');
-  await page.locator('#smooth').uncheck();
-  await page.locator('#wide').uncheck();
+  await option(page, '#resolution', select => select.selectOption('1'));
+  await option(page, '#smooth', box => box.uncheck());
+  await option(page, '#wide', box => box.uncheck());
   await finish(page);
   const result = await page.evaluate(() => Module.playtestSnapshot);
   expect(result.vblank).toBe(end);
@@ -458,8 +475,7 @@ test('rewinding costs nothing until used: off by default, on time and within its
   expect(await page.evaluate(() => Module.states.kept())).toEqual({copies: 0, bytes: 0});
   expect(await page.evaluate(() => Module.states.store('auto'))).toBe(true);
   await page.goto('/');
-  await page.locator('#options').evaluate(details => { details.open = true; });
-  await page.locator('#rewind-enabled').check();
+  await option(page, '#rewind-enabled', box => box.check());
   await page.locator('#continue').click();
   await expect.poll(() => page.evaluate(() => window.Module?.continued ?? 0), {timeout: 60000}).toBeGreaterThan(2000);
   await expect(page.locator('#rewind')).toBeVisible();

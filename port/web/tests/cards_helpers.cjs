@@ -1,6 +1,7 @@
 const {expect} = require('/opt/node_modules/@playwright/test');
 const fs = require('node:fs');
 const crypto = require('node:crypto');
+const {reveal, dismiss} = require('./storage.cjs');
 const size = 131072;
 const pattern = n => Buffer.from(Array.from({length:size}, (_, i) => (n + i * 7) & 255));
 const sha = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
@@ -25,9 +26,8 @@ async function card(page, port = 0, value) {
 async function shell(page, url = '/') {
   await page.goto(url);
   await expect(page.locator('#instance')).toBeHidden();
-  // Not a click: hiding #welcome moves the summary, and Firefox's click can land off it.
-  await page.locator('#cards').evaluate(details => { details.open = true; });
-  await expect(page.locator('#card-slot-1')).toBeVisible();
+  await expect(await reveal(page, '#card-slot-1')).toBeVisible();
+  await dismiss(page);
 }
 async function finished(page) {
   await expect.poll(() => page.evaluate(() => window.Module?.finished), {timeout:30000}).toBe(0);
@@ -37,7 +37,8 @@ async function persisted(page, seq) {
 }
 async function exported(page, port = 1) {
   const download = page.waitForEvent('download');
-  await page.locator(`#card-slot-${port} button`).click();
+  await (await reveal(page, `#card-slot-${port} button`)).click();
+  await dismiss(page);
   const file = await download;
   expect(file.suggestedFilename()).toBe(`digimon-world-card-${port}.mcd`);
   return fs.readFileSync(await file.path());

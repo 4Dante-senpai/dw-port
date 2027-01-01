@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const o = require('./offline_helpers.cjs');
 const h = require('./disc_helpers.cjs');
+const {reveal} = require('./storage.cjs');
 let site;
 test.beforeEach(async ({page}, info) => {
   site = new o.Site(info.project.name); await site.start(); await site.prepare(page);
@@ -210,7 +211,7 @@ for (const mode of ['corrupt', 'quota', 'newer']) test('preserves Pack on ' + mo
     await expect(page.locator('#status')).not.toBeEmpty();
     expect(await o.opfs(page, 'read')).toEqual(before);
   } else {
-    await page.locator('#clear').click(); await expect(page.locator('#pack-status')).toHaveText('Pack ausente');
+    await (await reveal(page, '#clear')).click(); await expect(page.locator('#pack-status')).toHaveText('Pack ausente');
     expect(await h.entries(page)).toEqual([]);
   }
 });
@@ -235,7 +236,7 @@ for (const [kind, moves] of [['build', 2], ['replacement', 3]]) for (let cut = 1
     await page.goto('/'); await expect(page.locator('#disc')).toBeEnabled();
     await page.locator('#disc').setInputFiles([h.bin(h.disc())]); await o.ready(page);
     const {pack} = await stored(), names = await h.entries(page);
-    if (kind === 'build') { await page.locator('#clear').click(); await expect(page.locator('#pack-status')).toHaveText('Pack ausente'); }
+    if (kind === 'build') { await (await reveal(page, '#clear')).click(); await expect(page.locator('#pack-status')).toHaveText('Pack ausente'); }
     else {
       await o.opfs(page, 'version', 0);
       await page.evaluate(async () => { // the hash of the old Pack is another one

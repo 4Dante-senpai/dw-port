@@ -1,5 +1,5 @@
 const {test, expect} = require('/opt/node_modules/@playwright/test');
-const {seed, errors, store, foreignRequests} = require('./storage.cjs');
+const {seed, errors, store, foreignRequests, reveal} = require('./storage.cjs');
 const crypto = require('crypto');
 const fs = require('fs');
 for (const poison of [false, true]) {
@@ -53,7 +53,7 @@ test('a reassigned Start leaves the title after a reload', async ({page}) => {
   test.setTimeout(420000);
   const failures = errors(page), requests = await foreignRequests(page);
   await seedPack(page);
-  await page.locator('#options summary').click();
+  await reveal(page, '#controls');
   await page.locator('#controls tr[data-button=start] .remap').click();
   await page.keyboard.press('z');
   await expect.poll(async () => (await store(page))?.controls.keyboard.start).toEqual(['KeyZ']);

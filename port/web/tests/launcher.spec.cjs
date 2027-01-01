@@ -1,5 +1,5 @@
 const {test, expect} = require('/opt/node_modules/@playwright/test');
-const {errors} = require('./storage.cjs');
+const {errors, reveal, dismiss} = require('./storage.cjs');
 const crypto = require('crypto');
 const fs = require('fs');
 const file = name => `${process.env.DW1_WEB_BUILD}/${name}.pack`; // made by run.py
@@ -84,7 +84,7 @@ test('a failed copy says so, can be retried and keeps the previous Pack', async 
   await expect(page.locator('#pack-status')).toHaveText('Pack disponible');
   expect(await page.evaluate(() => copies)).toBe(0);
   // Without data the host's Pack is one click away, not copied again behind the player's back.
-  await page.locator('#clear').click();
+  await (await reveal(page, '#clear')).click();
   await expect(page.locator('#pack-status')).toHaveText('Pack ausente');
   await expect(page.locator('#load-pack')).toBeEnabled();
   expect(await page.evaluate(() => copies)).toBe(0);
@@ -93,7 +93,7 @@ test('a worker that does not open is a failure, not a Pack', async ({page}) => {
   await offer(page, sha); await synthetic(page);
   await page.goto('/');
   await expect(page.locator('#pack-status')).toHaveText('Pack disponible');
-  await page.locator('#clear').click();
+  await (await reveal(page, '#clear')).click();
   await expect(page.locator('#pack-status')).toHaveText('Pack ausente');
   await page.evaluate(() => { sessionStorage.worker = '/missing.js'; });
   await page.locator('#load-pack').click();
@@ -122,9 +122,11 @@ test('installing is offered over HTTPS only, when the browser says so', async ({
   await page.goto('/');
   await expect(page.locator('#launcher')).toBeVisible();
   expect(await offered()).toBe(true);
+  await reveal(page, '#clear'); // the tab that would show it
   await expect(page.locator('#install')).toBeHidden();
   await page.goto('https://dw1.test/');
   await expect(page.locator('#launcher')).toBeVisible();
+  await reveal(page, '#clear');
   await expect(page.locator('#install')).toBeHidden();
   expect(await offered()).toBe(true);
   await page.locator('#install').click();

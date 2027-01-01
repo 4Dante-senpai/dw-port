@@ -1,6 +1,6 @@
 // Story 9.2 (FR-18): the same recorded game at x1 and x2 ends in the same state as native, in half the wall time.
 const {test, expect} = require('/opt/node_modules/@playwright/test');
-const {seed, store, errors} = require('./storage.cjs');
+const {seed, store, errors, reveal} = require('./storage.cjs');
 const fs = require('fs');
 const VBLANKS = Number(process.env.DW1_SPEED_VBLANKS), RATE = 60.0087172527;
 async function start(page, extra = '') {
@@ -28,12 +28,11 @@ test('a recorded game gives the same state at x1 and x2, in half the time', asyn
   for (const speed of [1, 2]) {
     if (speed === 2) {
       await page.goto('/');
-      await page.locator('#options summary').click();
-      await page.locator('#speed').click();
+      await (await reveal(page, '#speed [data-v="2"]')).click();
       await expect.poll(async () => (await store(page))?.speed).toBe(2);
     }
     await start(page, `&replay=playtest_start_speed&vblanks=${VBLANKS}&digest=1&digest-sparse=1`);
-    await expect(page.locator('#speed')).toHaveText('Velocidad ×' + speed);
+    await expect(page.locator('#fast')).toHaveText('Velocidad ×' + speed);
     // Past the boot, which reads the disc for many VBlanks without presenting.
     result[speed] = await timed(page, 600, VBLANKS - 60);
     await expect.poll(() => page.evaluate(() => Module.finished), {timeout: 60000}).toBe(0);
@@ -83,8 +82,7 @@ for (const speed of [1, 2]) test(`a live game loads at x${speed} without starvin
   await seed(page, 'us.pack');
   if (speed === 2) {
     await page.goto('/');
-    await page.locator('#options summary').click();
-    await page.locator('#speed').click();
+    await (await reveal(page, '#speed [data-v="2"]')).click();
     await expect.poll(async () => (await store(page))?.speed).toBe(2);
   }
   await start(page);

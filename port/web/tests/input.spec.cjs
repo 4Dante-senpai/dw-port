@@ -1,7 +1,7 @@
 const {test, expect} = require('/opt/node_modules/@playwright/test');
 const fs = require('fs');
 const path = require('path');
-const {errors} = require('./storage.cjs');
+const {errors, reveal, dismiss} = require('./storage.cjs');
 const RATE = 60.0087172527;
 // docs/port/controls.md: wire bit of each PlayStation button and its default keys / standard buttons.
 const BUTTONS = [
@@ -342,9 +342,11 @@ test.describe('touch', () => {
     await page.setViewportSize({width: 640, height: 360});
     await expect.poll(() => page.evaluate(() => { const game = document.querySelector('#game').getBoundingClientRect(), touch = document.querySelector('#touch').getBoundingClientRect(); return touch.bottom - game.top; })).toBeLessThanOrEqual(360);
     // Nor do a larger size, 16:9 or the partner panel push them out.
-    await page.locator('#scale').click();
+    await (await reveal(page, '#scale [data-v="2"]')).click();
+    await dismiss(page);
     await expect.poll(layout).toEqual(good);
-    await page.locator('#wide').check();
+    await (await reveal(page, '#wide')).check();
+    await dismiss(page);
     await page.locator('#partner-toggle').click();
     await expect.poll(() => page.evaluate(() => document.querySelector('#screen').width)).toBe(426);
     for (const [width, height] of [[360, 640], [640, 360], [568, 320]]) {
@@ -397,7 +399,8 @@ test.describe('phone', () => {
     await running(page);
     await expect(page.locator('#touch')).toBeVisible();
     // At two device pixels per CSS pixel no whole multiple fills a phone in 16:9.
-    await page.locator('#wide').check();
+    await (await reveal(page, '#wide')).check();
+    await dismiss(page);
     await expect.poll(() => page.evaluate(() => document.querySelector('#screen').getBoundingClientRect().width)).toBeGreaterThan(300);
   });
 });

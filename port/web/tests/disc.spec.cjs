@@ -1,5 +1,5 @@
 const {test, expect} = require('/opt/node_modules/@playwright/test');
-const {errors} = require('./storage.cjs');
+const {errors, reveal} = require('./storage.cjs');
 const h = require('./disc_helpers.cjs');
 const bytes = h.disc();
 const replacement = Buffer.from(bytes); replacement[30 * 2352 + 24] ^= 1;
@@ -39,7 +39,7 @@ for (const mode of ['bin', 'cue', 'drop']) test('build, reload and clear: ' + mo
   if (mode === 'bin') h.evidence(browserName, 'disc', {memory_max_bytes:await h.memoryEnd(page, browserName)});
   await page.reload();
   await expect(page.locator('#play')).toBeEnabled();
-  await page.locator('#clear').click();
+  await (await reveal(page, '#clear')).click();
   await expect(page.locator('#pack-status')).toHaveText('Pack ausente');
   expect(await h.entries(page)).toEqual([]);
   expect(failures).toEqual([]);

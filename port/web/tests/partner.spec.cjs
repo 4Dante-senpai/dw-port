@@ -46,6 +46,8 @@ test('the panel follows the game, survives a reload and leaves the native digest
   await until(page, 2000);
   await expect(page.locator('#partner-name')).toContainText('Agumon');
   const before = await panel(page);
+  // The home screen shows who was in the last game.
+  expect(await page.evaluate(async () => [await Module.states.store('auto'), (await readState('auto')).partner])).toEqual([true, expect.stringContaining('Agumon')]);
   await page.locator('#partner-toggle').click();
   await expect(page.locator('#partner')).toBeHidden();
   await page.locator('#partner-toggle').click();
