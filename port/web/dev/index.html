@@ -15,6 +15,7 @@
 [data-i=play]{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M7%204.5v15l12-7.5z%27%20fill%3D%27black%27/%3E%3C/svg%3E")}
 [data-i=pause]{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M8%205v14M16%205v14%27/%3E%3C/svg%3E")}
 [data-i=save]{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M5%204h11l3%203v13H5zM8%204v5h7V4M8%2020v-6h8v6%27/%3E%3C/svg%3E")}
+[data-i=load]{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M4%2014v6h16v-6M12%2016V4M7%209l5-5%205%205%27/%3E%3C/svg%3E")}
 [data-i=grid]{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M4%205h7v6H4zM13%205h7v6h-7zM4%2013h7v6H4zM13%2013h7v6h-7z%27/%3E%3C/svg%3E")}
 [data-i=gear]{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M4%207h9M17%207h3M4%2017h3M11%2017h9%27/%3E%3Ccircle%20cx%3D%2715%27%20cy%3D%277%27%20r%3D%272%27/%3E%3Ccircle%20cx%3D%279%27%20cy%3D%2717%27%20r%3D%272%27/%3E%3C/svg%3E")}
 [data-i=full]{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M4%209V4h5M15%204h5v5M20%2015v5h-5M9%2020H4v-5%27/%3E%3C/svg%3E")}
@@ -144,10 +145,18 @@
   #hud button { display: flex; align-items: center; justify-content: center; gap: 8px; pointer-events: auto; background: #0a0d18d9; }
   #hud button:hover:enabled { background: var(--yel); }
   #hud kbd, #hud .menu-only { display: none; }
-  #pause { margin-right: auto; }
+  #quick { display: flex; gap: 4px; margin-right: auto; }
+  #quick kbd { opacity: .7; font-size: 12px; }
+  #hud:not(.open) #quick kbd { display: inline; }
+  #hud.open #quick { display: contents; }
+  @media (max-width: 900px) {
+    #hud:not(.open) #quick button { width: 44px; padding: 0; gap: 0; font-size: 0; }
+    #hud:not(.open) #quick kbd { display: none; }
+  }
   #tools { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
   #tools button { width: 44px; padding: 0; gap: 0; font-size: 0; }
   #game.beside #tools { max-width: 140px; }
+  #game.beside #hud:not(.open) #pause { width: 44px; padding: 0; gap: 0; font-size: 0; }
   #hud #fast[aria-pressed=true] { background: var(--yel); color: var(--panel); }
   #game.idle #hud:not(.open, :focus-within) { opacity: 0; }
   #hud.open { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; align-items: stretch; max-height: 100%; overflow: auto; padding: 18px clamp(16px, 4vw, 56px) 22px;
@@ -161,10 +170,16 @@
   #hud.open #pause { background: var(--go); color: var(--panel); --i: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M7%204.5v15l12-7.5z%27%20fill%3D%27black%27/%3E%3C/svg%3E"); }
   #hud.open kbd { display: inline; opacity: .7; }
   /* Beside the screen or below it, never on top (layoutScreen). */
-  #partner { flex: none; width: 232px; margin: 12px 0 auto; padding: 10px 16px; background: var(--lcd); color: var(--lcdink); font: 600 14px/1.5 ui-monospace, monospace; text-align: left; }
+  #partner { flex: none; width: 248px; margin: 12px 0 auto; padding: 10px 16px; background: var(--lcd); color: var(--lcdink); font: 600 14px/1.5 ui-monospace, monospace; text-align: left; }
   #partner p { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   #partner dl { display: grid; grid-template-columns: auto auto; justify-content: space-between; margin: 0; }
+  #partner dt { white-space: nowrap; }
   #partner dd { margin: 0; text-align: right; }
+  #partner-bars div { position: relative; display: flex; justify-content: space-between; margin: 4px 0; padding: 0 6px; background: #1c241526; }
+  #partner-bars div::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--part, 0%); background: #6f9a3c; }
+  #partner-bars div + div::before { background: #5f8fb0; }
+  #partner-bars span { position: relative; }
+  #partner summary { min-height: 32px; padding: 5px 0; cursor: pointer; }
   #partner.side { position: absolute; top: 112px; right: 0; margin: 0; }
   /* A cell may hold two buttons: the corners of the D-pad. */
   #touch { display: flex; flex: none; justify-content: space-between; align-items: flex-end; width: 100%; max-width: 480px; margin: 8px 0 auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -239,11 +254,15 @@
   <canvas id="canvas" width="320" height="240" hidden></canvas>
   <canvas id="screen" width="320" height="240"></canvas>
   <div id="touch" hidden></div>
-  <section id="partner" aria-label="Estado del Digimon" hidden><p id="partner-name"></p><dl></dl></section>
+  <section id="partner" aria-label="Estado del Digimon" hidden><p id="partner-name"></p><div id="partner-bars"></div><dl id="partner-care"></dl><details><summary>Más estadísticas</summary><dl id="partner-stats"></dl></details></section>
   <nav id="hud" aria-label="Juego">
     <button id="pause" data-i="pause" hidden>Pausa</button>
+    <div id="quick">
+      <button id="quick-save" data-i="save" title="Guardado rápido (F2)" hidden disabled>Guardar <kbd>F2</kbd></button>
+      <button id="quick-load" data-i="load" title="Cargar el guardado rápido (F4)" hidden disabled>Cargar <kbd>F4</kbd></button>
+    </div>
     <div id="tools">
-      <button class="menu-only" data-open="slots" data-i="save">Guardar o cargar</button>
+      <button class="menu-only" data-open="slots" data-i="grid">Partidas guardadas</button>
       <button id="rewind" data-i="back" title="Rebobinar 10 s (F7)" hidden>Rebobinar 10 s <kbd>F7</kbd></button>
       <button id="partner-toggle" data-i="heart" title="Estado del Digimon (F9)" hidden aria-controls="partner">Estado del Digimon <kbd>F9</kbd></button>
       <button class="menu-only" data-open="options" data-i="gear">Opciones</button>
@@ -925,23 +944,25 @@ function readState(name) { return dwStore('states', 'readonly', store => store.g
 const stateError = error => error.name === 'QuotaExceededError' ? 'No hay espacio en el navegador para guardar. Las partidas guardadas siguen como estaban.'
   : 'Estado: ' + error.message + '.';
 // The player's slots. The first one keeps the name of the only manual state there was before them.
-const SLOTS = ['manual', 'slot-2', 'slot-3', 'slot-4', 'slot-5', 'slot-6'];
+// "quick" is the one of the buttons over the game, apart from them so a quick save never replaces one of theirs.
+const SLOTS = ['quick', 'manual', 'slot-2', 'slot-3', 'slot-4', 'slot-5', 'slot-6'];
 // A slot's record also has `shot` (data URL), `played` (minutes) and `name`; the older manual state has none of them.
 // `save` is missing before the game starts. Actions run one at a time and return the text to show, or nothing.
 async function slotList(build, {save, load, ready = () => true}) {
   const report = document.querySelector(save ? '#state-status' : '#slots-status'), records = {};
   const rows = await Promise.all(SLOTS.map(async (slot, i) => {
+    const label = i ? 'Ranura ' + i : 'Guardado rápido';
     const row = document.createElement('li'), title = document.createElement('input'), about = document.createElement('p'), actions = document.createElement('div');
     row.dataset.slot = slot;
-    title.maxLength = 40; title.setAttribute('aria-label', 'Nombre de la ranura ' + (i + 1));
+    title.maxLength = 40; title.setAttribute('aria-label', i ? 'Nombre de la ranura ' + i : 'Nombre del guardado rápido');
     let picture, armed;
     async function render() {
       const record = records[slot] = await readState(slot);
       picture?.remove();
       picture = document.createElement(record?.shot ? 'img' : 'div');
-      if (record?.shot) { picture.src = record.shot; picture.alt = 'Captura de la ranura ' + (i + 1); } else picture.className = 'empty';
+      if (record?.shot) { picture.src = record.shot; picture.alt = 'Captura: ' + label; } else picture.className = 'empty';
       row.prepend(picture);
-      title.placeholder = 'Ranura ' + (i + 1); title.value = record?.name || ''; title.disabled = !record;
+      title.placeholder = label; title.value = record?.name || ''; title.disabled = !record;
       about.textContent = !record ? 'Vacía' : new Date(record.saved).toLocaleString('es') +
         (record.played === undefined ? '' : ` · ${Math.floor(record.played / 60)} h ${record.played % 60} min de juego`) +
         (record.build === build ? '' : '. Es de otra versión del port y ya no se puede cargar; la partida de la Memory card sigue disponible.');
@@ -982,12 +1003,12 @@ async function slotList(build, {save, load, ready = () => true}) {
     const refresh = () => { for (const element of actions.children) element.disabled = !ready() || !element.enabled(); };
     row.append(title, about, actions);
     await render();
-    return {row, refresh};
+    return {row, refresh, render, usable: () => records[slot]?.build === build};
   }));
-  if (!save && gameStarted) return () => {}; // the game started meanwhile
+  if (!save && gameStarted) return; // the game started meanwhile
   document.querySelector('#slot-list').replaceChildren(...rows.map(({row}) => row));
   document.querySelector('#slots').hidden = !save && !SLOTS.some(slot => records[slot]);
-  return () => rows.forEach(({refresh}) => refresh());
+  return {refresh: () => rows.forEach(({refresh}) => refresh()), quick: rows[0]};
 }
 async function saveStates(resume) {
   // Indices of the enum in port/host/web/state.c.
@@ -1154,7 +1175,7 @@ async function saveStates(resume) {
         dwStore('states', 'readwrite', states => states.put({...record(copies.auto), ...autoExtra}, 'auto'), {durability: 'strict'}).catch(() => {});
     }
   };
-  const refreshSlots = await slotList(build, {ready: () => !busy(),
+  const slots = await slotList(build, {ready: () => !busy(),
     save: async slot => await store(slot) ? 'Partida guardada.' : 'Todavía no hay partida para guardar.',
     load: async slot => { const {finished} = await request(slot); Module.resume?.(); await finished; return 'Partida cargada.'; }
   }).catch(error => { message.textContent = 'No se pueden leer las partidas guardadas: ' + error.message + '.'; });
@@ -1166,10 +1187,27 @@ async function saveStates(resume) {
     catch (error) { message.textContent = stateError(error); }
   };
   rewindButton.onclick = Module.rewind;
+  // Quick save and load, without opening a menu. From the pause menu they also go back to the game.
+  const saveButton = document.querySelector('#quick-save'), loadButton = document.querySelector('#quick-load');
+  const quick = (button, action) => button.onclick = async () => {
+    button.blur();
+    setMenu('');
+    try { message.textContent = await action(); }
+    catch (error) { message.textContent = stateError(error); }
+  };
+  quick(saveButton, async () => {
+    if (!await store('quick')) return 'Todavía no hay partida para guardar.';
+    await slots?.quick.render();
+    return 'Guardado rápido hecho.';
+  });
+  quick(loadButton, async () => { const {finished} = await request('quick'); Module.resume?.(); await finished; return 'Guardado rápido cargado.'; });
+  saveButton.hidden = loadButton.hidden = false;
   let last = performance.now(), replaying = false;
   setInterval(() => {
     if (replaying !== busy()) { replaying = busy(); if (menu) menuChanged?.(); }
-    refreshSlots?.();
+    slots?.refresh();
+    saveButton.disabled = busy() || Module.finished !== undefined || !read(COPIES);
+    loadButton.disabled = busy() || Module.finished !== undefined || !slots?.quick.usable();
     if (busy()) message.textContent = progress;
     else if (message.textContent === progress) message.textContent = '';
     if (!busy()) progress = 'Recuperando la partida…';
@@ -1276,16 +1314,33 @@ function partnerName() {
 function partnerPanel() {
   const panel = document.querySelector('#partner'), button = document.querySelector('#partner-toggle');
   const name = document.querySelector('#partner-name');
-  const cells = ['Hambre', 'Energía', 'Cansancio', 'Peso', 'Disciplina', 'Felicidad', 'Errores de cuidado', 'Barra de virus'].map(label => {
+  const list = (id, labels) => labels.map(label => {
     const term = document.createElement('dt'), value = document.createElement('dd');
-    term.textContent = label; panel.querySelector('dl').append(term, value); return value;
+    term.textContent = label; panel.querySelector(id).append(term, value); return value;
   });
+  const cells = list('#partner-care', ['Hambre', 'Energía', 'Cansancio', 'Peso', 'Disciplina', 'Felicidad', 'Errores de cuidado', 'Barra de virus']);
+  cells.push(...list('#partner-stats', ['Ataque', 'Defensa', 'Velocidad', 'Inteligencia', 'Edad', 'Vidas', 'Combates', 'Técnicas']));
+  const bars = ['HP', 'MP'].map(label => {
+    const bar = document.createElement('div'), term = document.createElement('span'), value = document.createElement('span');
+    term.textContent = label; bar.append(term, value); panel.querySelector('#partner-bars').append(bar); return value;
+  });
+  const all = panel.querySelector('details');
+  all.open = localStorage.partner_stats === '1';
+  all.ontoggle = () => { localStorage.partner_stats = +all.open; layoutScreen(); };
+  // The focus would keep the keys of the game.
+  all.firstElementChild.onclick = () => all.firstElementChild.blur();
   function render() {
     if (panel.hidden) return;
     const address = Module._web_partner();
     const [present, hungry, energy, cap, tiredness, weight, discipline, happiness, mistakes, virus] = new Int32Array(HEAPU8.buffer, address, 10);
     name.textContent = partnerName() ?? 'Sin compañero por ahora';
     const values = [hungry ? 'Sí' : 'No', `${energy} de ${cap}`, `${tiredness} de 100`, weight, `${discipline} de 100`, happiness, mistakes, `${virus} de 16`];
+    const [hp, hpMax, mp, mpMax, offense, defense, speed, brains, age, ...rest] = new Int32Array(HEAPU8.buffer, address + 80, 12);
+    values.push(offense, defense, speed, brains, `${age} ${age === 1 ? 'día' : 'días'}`, ...rest);
+    [[hp, hpMax], [mp, mpMax]].forEach(([now, top], i) => {
+      bars[i].textContent = present ? `${now} / ${top}` : '—';
+      bars[i].parentElement.style.setProperty('--part', present && top ? Math.min(100, 100 * now / top) + '%' : '0%');
+    });
     cells.forEach((cell, i) => { const value = present ? String(values[i]) : '—'; if (cell.textContent !== value) cell.textContent = value; });
   }
   function show() {
@@ -1749,6 +1804,10 @@ function inputControls() {
     if (e.code !== 'F9' || e.repeat || e.ctrlKey || e.altKey || e.metaKey || 'F9' in keys) return;
     e.preventDefault(); Module.togglePartner();
   }, true);
+  for (const [code, id] of [['F2', '#quick-save'], ['F4', '#quick-load']]) addEventListener('keydown', e => {
+    if (e.code !== code || e.repeat || e.ctrlKey || e.altKey || e.metaKey || code in keys) return;
+    e.preventDefault(); document.querySelector(id).click(); // a hidden or disabled button does nothing
+  }, true);
   const arrows = bits => [...'↑→↓←'].map((arrow, i) => bits >> i & 1 ? arrow : '·').join('');
   (function frame() {
     if (Module.finished !== undefined) return;
@@ -2072,7 +2131,7 @@ async function offerStates() {
       last.append(about); last.hidden = false;
       if (auto.shot) { shot.src = auto.shot; shot.hidden = false; }
     }
-    const refresh = await slotList(build, {load: slot => { start(slot); }, ready: () => !play.disabled});
+    const list = await slotList(build, {load: slot => { start(slot); }, ready: () => !play.disabled}), refresh = () => list?.refresh();
     new MutationObserver(refresh).observe(play, {attributeFilter: ['disabled']});
     refresh();
     states.forEach(([name, id], i) => {

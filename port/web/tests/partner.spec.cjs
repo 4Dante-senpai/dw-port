@@ -42,7 +42,7 @@ test('the panel follows the game, survives a reload and leaves the native digest
   await page.keyboard.press('F9');
   await expect(page.locator('#partner')).toBeVisible();
   await expect(page.locator('#partner-name')).toHaveText('Sin compañero por ahora'); // the title
-  expect((await panel(page)).slice(1)).toEqual(Array(8).fill('—'));
+  expect((await panel(page)).slice(1)).toEqual(Array(16).fill('—'));
   await until(page, 2000);
   await expect(page.locator('#partner-name')).toContainText('Agumon');
   const before = await panel(page);
@@ -64,8 +64,10 @@ test('the panel follows the game, survives a reload and leaves the native digest
 test('the values are the ones in the save', async ({page}) => {
   test.setTimeout(900000);
   const failures = errors(page), original = fs.readFileSync(path.join(directory, 'trn.mcd'));
-  // condition (hungry), virusBar, tiredness, discipline, happiness, energyLevel, weight and careMistakes.
-  const start = await prepare(page, 'trn', edit(original, {0: 4, 30: 7, 34: 23, 40: 81, 42: -35, 60: 17, 66: 42, 82: 5}));
+  // condition (hungry), virusBar, tiredness, discipline, happiness, energyLevel, weight, age, careMistakes and battles; after
+  // PartnerPara (132 bytes) and six counters come the Stats: offense, defense, speed, brains, HP and MP, and the current HP and MP.
+  const start = await prepare(page, 'trn', edit(original, {0: 4, 30: 7, 34: 23, 40: 81, 42: -35, 60: 17, 66: 42, 74: 3, 82: 5, 84: 12,
+    144: 210, 146: 187, 148: 95, 150: 301, 160: 1500, 162: 2400, 164: 750, 166: 600}));
   await page.goto(url(start));
   await page.locator('#partner-toggle').click();
   await expect(page.locator('#partner-name')).toContainText('Agumon', {timeout: 300000});
@@ -73,7 +75,16 @@ test('the values are the ones in the save', async ({page}) => {
   expect(name).toMatch(/^\S+ \(Agumon\)$|^Agumon$/);
   expect(hungry).toBe('Sí');
   expect(energy).toMatch(/^17 de \d+$/);
-  expect(rest).toEqual(['23 de 100', '42', '81 de 100', '-35', '5', '7 de 16']);
+  expect(rest.slice(0, 6)).toEqual(['23 de 100', '42', '81 de 100', '-35', '5', '7 de 16']);
+  expect(rest.slice(6, 11)).toEqual(['210', '187', '95', '301', '3 días']);
+  expect(rest[12]).toBe('12');
+  await expect(page.locator('#partner-bars')).toHaveText('HP750 / 1500MP600 / 2400');
+  const attack = page.locator('#partner-stats dd').first();
+  await expect(attack).toBeHidden(); // HP and MP are always there; the rest opens on request
+  await page.locator('#partner summary').click();
+  await expect(attack).toBeVisible();
+  const [box, screen] = await Promise.all(['#partner', '#screen'].map(id => page.locator(id).boundingBox()));
+  expect(box.x >= screen.x + screen.width || box.y >= screen.y + screen.height).toBe(true);
   expect(failures).toEqual([]);
 });
 

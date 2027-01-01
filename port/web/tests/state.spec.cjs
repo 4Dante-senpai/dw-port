@@ -229,6 +229,34 @@ for (const now of [2, 1]) test(`«Continuar» a game saved at 2x goes on at ${no
 });
 
 // Story 10.2 (FR-22): the player's slots.
+test('the quick save takes one click or F2, apart from the slots, and F4 brings it back', async ({page}) => {
+  test.setTimeout(900000);
+  const failures = errors(page), status = page.locator('#state-status');
+  await seed(page, 'us.pack', fs.readFileSync(`${process.env.DW1_WEB_BUILD}/us.pack.sha256`, 'utf8').trim());
+  await shell(page);
+  await card(page, 0, fs.readFileSync(path.join(directory, 'trn.mcd')));
+  await page.goto('/?cards=1&pack=1&frames=0&replay=playtest_start_trn&vblanks=100000&record-inputs=1&states=1&capture-mark=runMainMenu&capture-vblank=1000000');
+  await expect(page.locator('#quick-save')).toBeVisible();
+  await expect(page.locator('#quick-save')).toBeDisabled(); // the title
+  await until(page, 2500);
+  await expect(page.locator('#quick-load')).toBeDisabled();
+  await page.locator('#quick-save').click();
+  await expect(status).toHaveText('Guardado rápido hecho.');
+  const first = await page.evaluate(() => readState('quick'));
+  expect(await page.evaluate(() => readState('manual'))).toBeFalsy();
+  await expect(page.locator('#quick-load')).toBeEnabled();
+  await page.waitForTimeout(1500);
+  await page.keyboard.press('F2');
+  await expect.poll(async () => (await page.evaluate(() => readState('quick'))).saved).toBeGreaterThan(first.saved);
+  const second = await page.evaluate(() => readState('quick'));
+  await page.keyboard.press('F4');
+  await expect.poll(() => page.evaluate(() => Module.continued)).toBe(second.copy.vblank);
+  await expect(status).toHaveText('Guardado rápido cargado.');
+  await open(page);
+  await expect(slot(page, 'quick').locator('input')).toHaveAttribute('placeholder', 'Guardado rápido');
+  await expect(slot(page, 'quick').locator('img')).toBeVisible();
+  expect(failures).toEqual([]);
+});
 test('slots keep the old manual state, ask before replacing or deleting, and survive a full browser', async ({page}) => {
   test.setTimeout(900000);
   const failures = errors(page), name = 'trn', url = `/?cards=1&pack=1&frames=0&replay=playtest_start_${name}&vblanks=100000&record-inputs=1&states=1`;
