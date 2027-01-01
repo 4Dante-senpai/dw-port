@@ -103,13 +103,13 @@ test('v2 migration preserves extras; volume persists; restore only restores cont
   await page.locator('#restore-defaults').click();
   await expect.poll(() => store(page)).toBeTruthy();
   const previous = await store(page);
-  delete previous.volume; delete previous.scale; delete previous.speed; delete previous.autosave; delete previous.video; delete previous.partner_panel; delete previous.game; delete previous.rewind;
+  delete previous.volume; delete previous.scale; delete previous.speed; delete previous.autosave; delete previous.video; delete previous.partner_panel; delete previous.guide; delete previous.guide_hide_unseen; delete previous.game; delete previous.rewind;
   delete previous.controls.keyboard.fast; delete previous.controls.gamepad.fast; previous.schema_version = 2; previous.extra = {kept: [1, 2]};
   previous.controls.extra = 'kept';
   await store(page, previous); await page.reload();
   await expect(page.locator('#launcher')).toBeVisible();
   const migrated = await store(page);
-  expect(migrated).toEqual({...previous, schema_version: 12, volume: 1, scale: 0, speed: 1, autosave: 60, video: {resolution: 1, smooth: false, wide: false}, partner_panel: false, game: {short_fades: false}, rewind: false,
+  expect(migrated).toEqual({...previous, schema_version: 13, volume: 1, scale: 0, speed: 1, autosave: 60, video: {resolution: 1, smooth: false, wide: false}, partner_panel: false, guide: false, guide_hide_unseen: false, game: {short_fades: false}, rewind: false,
     controls: {...previous.controls, keyboard: {...previous.controls.keyboard, fast: ['KeyF']},
       gamepad: {...previous.controls.gamepad, fast: [11]}}});
   await reveal(page, '#volume');

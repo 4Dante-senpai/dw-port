@@ -1,4 +1,4 @@
-/* What the Shell's partner panel shows (partnerPanel in port/web/dev/index.html). It only reads: the main thread copies
+/* What the Shell's partner panel and evolution guide show (partnerPanel and evolutionGuide in port/web/dev/index.html). It only reads: the main thread copies
  * the fields while the game runs, so nothing here can change the game's state. */
 #include <dw/clock.h>
 #include <dw/entity.h>
@@ -7,6 +7,7 @@
 #include <emscripten.h>
 #include <stdatomic.h>
 #include "../../psyq/playtest.h"
+#include "../guide.h"
 #include "partner.h"
 
 #define MOVIE 7 /* MOV_REL */
@@ -54,6 +55,12 @@ EMSCRIPTEN_KEEPALIVE void *web_partner(void)
     __builtin_memcpy(view.species, DIGIMON_DATA[type].name, sizeof(view.species));
     __builtin_memcpy(view.name, PARTNER_ENTITY.name, sizeof(view.name));
     return &view;
+}
+EMSCRIPTEN_KEEPALIVE void *web_guide(void)
+{
+    static Guide guide;
+    guide_read(&guide, atomic_load(&present));
+    return &guide;
 }
 /* Minutes played, as the game counts them, for the save slots. */
 EMSCRIPTEN_KEEPALIVE int web_playtime(void) { return PLAYTIME_HOURS * 60 + PLAYTIME_MINUTES; }
