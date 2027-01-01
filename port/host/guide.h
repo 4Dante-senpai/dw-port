@@ -1,4 +1,5 @@
-/* What the Shell's evolution guide shows (story 12.1). The layout is read by evolutionGuide in port/web/dev/index.html. */
+/* What the Shell's guide shows: evolutions (story 12.1) and the Digimon of the city (story 12.2). The layouts are read by
+ * evolutionGuide and cityList in port/web/dev/index.html. */
 #ifndef DW1_GUIDE_H
 #define DW1_GUIDE_H
 #include <stdint.h>
@@ -26,4 +27,15 @@ _Static_assert(sizeof(GuideForm) == 104 && sizeof(Guide) == 728, "layout read by
 
 /* Fills the guide from the game's memory without writing it. Nothing is read when present is 0. */
 void guide_read(Guide *guide, int present);
+
+#define CITY_IDS 59 /* recalculatePPandArena counts the ids 3 to 58 of level 3 or more */
+typedef struct {
+    int32_t present, prosperity, area /* the screen's index in MAP_NAME_PTR, -1: none */;
+    uint32_t recruited[2]; /* bit N: Digimon N is in the city */
+    char area_name[48]; /* Shift JIS */
+    char names[CITY_IDS][20]; /* Shift JIS; empty: not a recruit */
+} City;
+_Static_assert(sizeof(City) == 1248, "layout read by the Shell");
+
+void city_read(City *city, int present);
 #endif

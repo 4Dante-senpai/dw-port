@@ -175,6 +175,19 @@ Va al costado de la pantalla si entra y debajo si no; puede estar abierto junto 
 solo queda el botón de la página. `port/host/guide.c` copia los valores desde las tablas del Juego y no escribe nada. Lo
 prueban `ctest -R guide` (sin disco, contra `calculateRequirementScore` y las funciones de selección) y `web_partner`.
 
+## Digimon de la ciudad (historia 12.2)
+
+El mismo cajón tiene el apartado «Digimon de la ciudad», cerrado por defecto: la prosperidad, cuántos de los 50 reclutas
+están en la ciudad, primero los que faltan en la zona donde está el jugador, después el resto por zona y al final los
+reclutados con ✓. A la vista quedan la zona y el nombre; al abrir uno, lo que necesita, y en otro desplegable, cómo se
+consigue. «Ocultar los que no tuve» no cambia esta lista. Dejarlo abierto se recuerda en el navegador.
+
+Del Juego salen las marcas (trigger 200 + id), la prosperidad (pstat 1), los nombres de los Digimon y de la pantalla; no se
+escribe nada. La zona de cada pantalla y las pistas son de la Shell (`AREAS` y `RECRUITS` en `port/web/dev/index.html`).
+Los textos son propios; los hechos se tomaron de [Almar's Guides](https://www.almarsguides.com/retro/walkthroughs/ps1/games/digimonworld/)
+y no se comprobaron en el Juego. «(sin confirmar)» marca los que la fuente no deja claros. Queda pendiente el mapa dibujado.
+Lo prueban `ctest -R guide` (marcas y prosperidad contra `recalculatePPandArena`) y `web_partner`.
+
 ## Pantalla táctil (historia 10.5)
 
 En un teléfono o tableta la cruceta y los botones aparecen al empezar; en una computadora con pantalla táctil, al primer toque y hasta que se use el teclado. Van

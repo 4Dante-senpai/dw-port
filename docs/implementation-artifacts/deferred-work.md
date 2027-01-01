@@ -311,3 +311,11 @@ determinar su relación con la historia. El incidente queda pendiente.
 - source_spec: `docs/implementation-artifacts/spec-12-1-guia-de-evoluciones.md`
   summary: Probar que F9 y F10 no abren su panel cuando están asignadas a un botón del Juego.
   evidence: La guarda `'F10' in keys` no tiene prueba, igual que la de F9, que es anterior a esta historia.
+
+- source_spec: `docs/implementation-artifacts/spec-12-2-digimon-de-la-ciudad.md`
+  summary: Dibujar para el port el mapa de zonas de la historia 12.2 y marcar en él dónde falta gente.
+  evidence: El criterio original lo pide; el dueño pidió la lista y se entregó sin mapa.
+
+- source_spec: `docs/implementation-artifacts/spec-12-2-digimon-de-la-ciudad.md`
+  summary: Comprobar en el Juego las pistas de los 50 Digimon, empezando por los cinco «sin confirmar».
+  evidence: Los textos salen de una guía externa; las marcas y zonas sí se comprobaron contra el Juego.

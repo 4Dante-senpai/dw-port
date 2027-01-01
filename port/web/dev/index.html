@@ -188,6 +188,8 @@
   #partner:not(.side):has(~ #guide:not([hidden], .side)) { margin-bottom: 0; }
   #guide summary { min-height: 32px; padding: 5px 0; cursor: pointer; }
   #guide details details { border-top: 1px solid #1c241540; }
+  #guide h3 { margin: 8px 0 0; font: inherit; text-decoration: underline; }
+  #city p, #city h3 + ul { margin: 0 0 6px; }
   #guide .next summary { background: var(--lcdink); color: var(--lcd); padding-inline: 4px; }
   #guide ul { margin: 0 0 6px; padding: 0; list-style: none; }
   #guide li { padding-left: 1.5em; text-indent: -1.5em; }
@@ -270,7 +272,8 @@
   <div id="touch" hidden></div>
   <section id="partner" aria-label="Estado del Digimon" hidden><p id="partner-name"></p><div id="partner-bars"></div><dl id="partner-care"></dl><details><summary>Más estadísticas</summary><dl id="partner-stats"></dl></details></section>
   <section id="guide" aria-label="Guía" hidden><details open><summary>Evoluciones</summary><p id="guide-head"></p>
-    <label><input type="checkbox" id="guide-hide">Ocultar los que no tuve</label><div id="guide-forms"></div><ul id="guide-special"></ul></details></section>
+    <label><input type="checkbox" id="guide-hide">Ocultar los que no tuve</label><div id="guide-forms"></div><ul id="guide-special"></ul></details>
+    <details id="city"><summary>Digimon de la ciudad</summary><p id="city-head"></p><div id="city-list"></div></details></section>
   <nav id="hud" aria-label="Juego">
     <button id="pause" data-i="pause" hidden>Pausa</button>
     <div id="quick">
@@ -1381,6 +1384,124 @@ function partnerPanel() {
   button.hidden = false;
   show();
 }
+// Who has joined the city and how to bring the rest (story 12.2). The marks, the names and the screen are the game's
+// (port/host/guide.c); the hints are ours, from the facts in Almar's Guides (docs/port/controls.md).
+// [id, zone, needs, how, unconfirmed]
+const ZONES = {ciudad: 'File City', bosque: 'Native Forest', jungla: 'Tropical Jungle', tunel: 'Drill Tunnel', panorama: 'Mt. Panorama', sabana: 'Gear Savanna', geko: 'Geko Swamp', niebla: 'Misty Trees', canon: 'Great Canyon', hielo: 'Freezeland', dino: 'Ancient Dino Region', overdell: 'Overdell', bichos: 'Beetle Land', juguetes: 'Toy Town', factorial: 'Factorial Town', infinito: 'Mt. Infinity', varias: 'Varias zonas'};
+const RECRUITS = [
+  [3, 'bosque', '', 'Está cerca de la entrada del bosque. Hablale y ganale el combate.'],
+  [4, 'jungla', '', 'En el manglar, arriba a la derecha. Alcanza con hablarle.'],
+  [5, 'ciudad', 'Prosperidad 15 o más', 'Hablá con Jijimon, salí de su casa y ganale a Greymon, que aparece en la ciudad.'],
+  [6, 'infinito', 'Mt. Infinity abierto', 'Está en el camino de subida. Ganale el combate.', 1],
+  [7, 'ciudad', 'Prosperidad 50 o más', 'Hablá con Jijimon, salí de su casa y ganale. Después queda abierto Mt. Infinity.'],
+  [8, 'dino', 'Centarumon reclutado', 'Ganale en la zona veloz, seguí por la salida oculta hasta Meteormon y volvé.'],
+  [9, 'tunel', '', 'Ganale a Drimogemon en la zona de viviendas y hablá con el que excava. Esperá 5 días, o pagá 500 bits por ayudante para apurarlo. Con un Champion se puede correr la roca; Meramon está detrás.'],
+  [10, 'bosque', 'Shellmon reclutado; caña Amazing Rod', 'Leé el tablón de la ciudad. Pescá en Dragon Eye Lake a las 8 o a las 17 h y pedile ser amigos.'],
+  [11, 'factorial', '', 'Seguí la historia de la ciudad, ganale a Giromon y después a Numemon.'],
+  [12, 'infinito', 'Mt. Infinity abierto', 'Está en el camino de subida. Ganale el combate.', 1],
+  [13, 'panorama', '', 'En las llanuras, con poca probabilidad (cerca de 5 %): entrá y salí hasta verlo. Hablale y ganale.'],
+  [14, 'juguetes', 'Cherrymon te lleva a Toy Town', 'Entrá en el disfraz con un Numemon, ganale a WaruMonzaemon y llevale el engranaje a Tinmon.'],
+  [17, 'niebla', '', 'Entrando desde Geko Swamp, al norte, cerca del precipicio. Alcanza con hablarle.'],
+  [18, 'sabana', '', 'Hablale tres veces.'],
+  [19, 'bichos', 'Greymon reclutado (Arena); Seadramon te lleva', 'Gimnasio de la derecha: hablá con el de abajo a la izquierda e invitalo a entrenar en la Arena.'],
+  [20, 'hielo', 'Compañero de tipo Vaccine', 'En Ice Sanctuary, por pasadizos ocultos y teletransportes hasta el final.'],
+  [21, 'canon', '', 'Subí con el ascensor hasta el nido y ganale.'],
+  [22, 'hielo', '', 'Ganale dos veces: la segunda, al día siguiente entre las 16 y las 20 h.'],
+  [23, 'hielo', '', 'Dejá que se enferme cerca del iglú un compañero que no soporta el frío. Volvé más tarde con uno que sí lo soporta.'],
+  [24, 'hielo', 'Ogremon vencido en la cueva de Whamon', 'Hablale en su cueva después del combate con Ogremon.'],
+  [25, 'jungla', 'Palmon reclutado', 'El día 15 conseguí una Rain Plant en la ciudad y usala en el brote, una pantalla al este del baño.'],
+  [26, 'overdell', 'Shellmon reclutado; prosperidad 40 o más; compañero Virus', 'Leé la noticia 6 del tablón y andá al laboratorio secreto de la mansión.'],
+  [27, 'factorial', '', 'Segunda pantalla al este. Aparece pocas veces; ganale.'],
+  [28, 'panorama', 'Shellmon reclutado; prosperidad 45 o más', 'Leé la noticia 2 del tablón, apretá ✕ en los círculos de la zona de esporas, leé la noticia 8 y volvé.'],
+  [31, 'sabana', '', 'Tres combates seguidos.'],
+  [32, 'bosque', '', 'En la Cama de Kunemon, dale de comer y después ganale.'],
+  [33, 'panorama', 'Centarumon reclutado; hablá con él en la clínica', 'En la zona de esporas, dale un objeto que cure.'],
+  [34, 'tunel', 'Hablá con Yuramon sobre los bandidos', 'Ganale tres veces: en Great Canyon, en la cueva de Whamon en Freezeland y en el cruce de cuatro caminos del Drill Tunnel.', 1],
+  [35, 'canon', 'Ogremon vencido en Ogre Fortress', 'Bajá con el ascensor y seguí hacia el oeste y el sudoeste. Hablale.'],
+  [36, 'jungla', '', 'En Amida Forest, doblá en cada cruce del laberinto para salir por la puerta O.'],
+  [37, 'overdell', '', 'En el cementerio, al sudeste. Contestá sí, sí y no.'],
+  [38, 'tunel', 'Meramon reclutado', 'Hablale y volvé a los 3 días.'],
+  [39, 'sabana', '', 'En Trash Mountain, el primero que te habla.', 1],
+  [40, 'factorial', 'Numemon reclutado; tienda, clínica, restaurante y Arena abiertos', 'Seguí la historia de la ciudad y volvé al día siguiente.'],
+  [41, 'factorial', 'Andromon reclutado', 'Hablale.'],
+  [42, 'bosque', 'Prosperidad 50 o más; Mt. Infinity abierto', 'Entrá por la puerta del árbol al este de donde estaba Palmon y ganale.'],
+  [45, 'sabana', '', 'Se escapa dos veces: cortale el paso.'],
+  [46, 'bosque', '', 'Al sur del baño. Ganale el combate.'],
+  [47, 'canon', 'Prosperidad 6 o más, para el puente', 'Trabajá en su tienda: 20 clientes y al menos 3075 bits de ganancia.'],
+  [48, 'sabana', 'Meramon reclutado; prosperidad 45 o más', 'Llevale la tablilla de Leomon Ancestor’s Cave, a la que se entra por el Drill Tunnel.'],
+  [49, 'bosque', '', 'En Coela Point, a la tarde: hablale, cruzá, volvé y hablale otra vez.'],
+  [50, 'niebla', '', 'Dos pantallas al este de Geko Swamp y al norte, desde las 4 h hasta el amanecer. Ganale.'],
+  [51, 'bichos', 'Seadramon te lleva', 'Gimnasio de la izquierda, el que está más al norte: elegí la segunda respuesta.'],
+  [52, 'hielo', '', 'Hay tres en la zona: hacé un intercambio con cada uno.'],
+  [53, 'varias', 'Terminar la historia de cada lugar', 'Encontralo en cinco lugares: Ogre Fortress, Leomon Ancestor’s Cave, Toy Town, las cloacas de Factorial Town y Ancient Dino Region. Salí y volvé a entrar en cada uno.'],
+  [54, 'infinito', 'Mt. Infinity abierto', 'Está en el camino de subida. Ganale el combate.', 1],
+  [55, 'jungla', '', 'Primera pantalla al este de la playa, con poca probabilidad (cerca de 5 %). Combate difícil.'],
+  [56, 'infinito', 'Juego terminado y guardado', 'Volvé a la sala final, examiná el huevo y ganale.'],
+  [57, 'hielo', '', 'Ganale al curling.'],
+  [58, 'bosque', 'Tienda secreta abierta', 'De noche, cerca de Digimon Bridge: te embosca con poca probabilidad (cerca de 5 %).'],
+];
+// The zone of each screen name, by its index in MAP_NAME_PTR (src/main/map.c). 51, a cave on the beach, has none; 3, the
+// entrance of Drill Tunnel, is on purpose in two. `varias` repeats the screens of the five places where Nanimon appears.
+const AREAS = {ciudad: [8, 36, 43, 44, 45, 46, 47, 48, 49, 53, 54, 55], bosque: [0, 1, 2, 3, 4, 68], jungla: [5, 6, 69],
+  panorama: [7, 9, 10, 11], tunel: [3, 12, 13, 14, 15, 16, 17, 37], overdell: [18, 19, 27, 28, 29, 64, 65, 66],
+  canon: [20, 21, 22, 23, 24, 25, 26, 39], sabana: [30, 56], dino: [31, 32, 33], hielo: [34, 35, 40, 60], niebla: [38],
+  geko: [41, 42], juguetes: [50, 61, 62, 63], factorial: [52, 57], bichos: [58], infinito: [59, 67],
+  varias: [25, 31, 32, 33, 37, 50, 57, 61, 62, 63]};
+function cityList() {
+  const panel = document.querySelector('#city'), head = document.querySelector('#city-head');
+  const list = document.querySelector('#city-list'), title = panel.querySelector('summary');
+  const make = (tag, text) => { const element = document.createElement(tag); element.textContent = text; return element; };
+  const disclosure = (label, ...content) => {
+    const details = document.createElement('details'), summary = make('summary', label);
+    // The focus would keep the keys of the game.
+    summary.onclick = () => summary.blur();
+    details.ontoggle = layoutScreen;
+    details.append(summary, ...content);
+    return details;
+  };
+  // Each row is made once and moved: what the player opened stays open.
+  const rows = new Map(RECRUITS.map(([id, , needs, how, unconfirmed]) => [id, disclosure('', make('p', `Necesita: ${needs || 'nada especial'}`),
+    disclosure('Cómo conseguirlo', make('p', how + (unconfirmed ? ' (sin confirmar)' : ''))))]));
+  panel.open = localStorage.city_open === '1';
+  panel.ontoggle = () => { localStorage.city_open = +panel.open; layoutScreen(); };
+  title.onclick = () => title.blur();
+  let built;
+  return () => {
+    // City of port/host/guide.h.
+    const address = Module._web_city();
+    const [present, prosperity, area, low, high] = new Int32Array(HEAPU8.buffer, address, 5);
+    const text = (at, size) => new TextDecoder('shift_jis').decode(HEAPU8.slice(address + at, address + at + size)).split('\0')[0].normalize('NFKC').trim();
+    const place = present ? text(20, 48) : '';
+    const name = id => text(68 + 20 * id, 20);
+    const key = present ? [prosperity, area, low, high, place, ...RECRUITS.map(([id]) => name(id))].join() : '';
+    if (key === built) return;
+    built = key;
+    list.replaceChildren();
+    if (!present) { head.textContent = 'Sin compañero por ahora'; return; }
+    const joined = id => (id < 32 ? low >>> id : high >>> id - 32) & 1;
+    const missing = zone => RECRUITS.filter(([id, at]) => at === zone && !joined(id)).map(([id]) => {
+      const row = rows.get(id);
+      row.firstElementChild.textContent = name(id);
+      return row;
+    });
+    const group = (label, items) => list.append(make('h3', label), ...items);
+    const here = Object.keys(AREAS).filter(zone => AREAS[zone].includes(area));
+    const count = RECRUITS.filter(([id]) => joined(id)).length;
+    head.textContent = `Prosperidad ${prosperity} · ${count} de ${RECRUITS.length} en la ciudad`;
+    const now = here.filter(zone => zone !== 'varias').map(zone => ZONES[zone]).join(' y ') || place;
+    if (now) group(`Estás en ${now}`, here.flatMap(missing));
+    if (here.length && !here.some(zone => missing(zone).length)) list.append(make('p', 'No falta nadie acá'));
+    for (const zone of Object.keys(ZONES)) {
+      const items = here.includes(zone) ? [] : missing(zone);
+      if (items.length) group(ZONES[zone], items);
+    }
+    if (count) {
+      const joinedList = document.createElement('ul');
+      joinedList.append(...RECRUITS.filter(([id]) => joined(id)).map(([id]) => make('li', `✓ ${name(id)}`)));
+      group('En la ciudad', [joinedList]);
+    }
+  };
+}
 // The partner's possible evolutions (story 12.1), from port/host/guide.c: the numbers are the game's, never written here.
 function evolutionGuide() {
   const panel = document.querySelector('#guide'), button = document.querySelector('#guide-toggle');
@@ -1389,6 +1510,7 @@ function evolutionGuide() {
   const STATS = ['HP', 'MP', 'Ataque', 'Defensa', 'Velocidad', 'Inteligencia'];
   const HOURS = [, 6, 24, 72, 144]; // by level (src/main/partner_impl.c)
   let built = '', height = 0;
+  const city = cityList();
   const set = (element, text) => { if (element.textContent !== text) element.textContent = text; };
   // The game's special cases (handleSpecialEvolutions), by species and level. `named` may hide the name.
   function cases(type, level, named) {
@@ -1406,6 +1528,7 @@ function evolutionGuide() {
   }
   function render() {
     if (panel.hidden) return;
+    city();
     // Guide and GuideForm of port/host/guide.h.
     const address = Module._web_guide();
     const words = new Int32Array(HEAPU8.buffer, address, 182);
