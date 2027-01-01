@@ -78,8 +78,7 @@ aplican cada VBlank.
 
 ## Pantallas de la Shell (historia 10.7)
 
-- **Inicio:** la primera vez solo pide el disco. Con un Pack muestra el logo, leído del Pack en el navegador (sin él, el título
-  en texto), la última partida con su captura y «Continuar donde estaba», y arriba (abajo en un teléfono) «Jugar»,
+- **Inicio:** la primera vez solo pide el disco. Con un Pack muestra el título, dibujado por la página, la última partida con su captura y «Continuar donde estaba», y arriba (abajo en un teléfono) «Jugar»,
   «Partidas» y «Opciones».
 - **Juego:** ocupa la ventana. Arriba quedan «Pausa» y los accesos a estado del Digimon, rebobinar, velocidad y pantalla
   completa; en una computadora se desvanecen a los 3 s sin mover el ratón.
