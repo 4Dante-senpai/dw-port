@@ -22,7 +22,7 @@ La v2 levanta para sí cuatro "No objetivos" del PRD (§7): multijugador, traduc
 2026-12-31, cuentas con partidas en la nube (épica 18). Siguen fuera
 las versiones JP y PAL y la carga de otros juegos.
 
-**Orden:** 10 → 18 → 11 → 12 → 13 → 14 → 15 → 16 → 17 (el dueño pidió la 18 a continuación de la 10). Solo la 14 necesita otra épica de la v2 (la 13); las demás se pueden
+**Orden:** 10 → 12.1 y 12.2 (adelantadas por el dueño el 2027-01-01) → 18 → 11 → 12 → 13 → 14 → 15 → 16 → 17 (el dueño pidió la 18 a continuación de la 10). Solo la 14 necesita otra épica de la v2 (la 13); las demás se pueden
 adelantar. Las historias se hacen en orden dentro de cada épica.
 
 ## Inventario de requisitos
@@ -389,7 +389,7 @@ para criarlo con un objetivo (FR-30).
 **Then** lista sus evoluciones posibles y, por requisito, el valor actual y el necesario, leídos de `EVOLUTION_REQS`
 **And** la forma que la guía da como próxima es la que elige el Juego, comprobado con un barrido de casos contra su propia función
 **And** los casos especiales (objetos, muerte, eventos) se explican
-**And** por defecto oculta los nombres de formas no vistas, con una opción para mostrarlos
+**And** por defecto muestra todos los nombres, con una opción para ocultar los de formas no vistas (dueño, 2027-01-01)
 
 ### Story 12.2: Mapa y reclutas
 
