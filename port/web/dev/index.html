@@ -135,6 +135,16 @@
   #nickname { min-height: 40px; max-width: 100%; padding: 4px 8px; border: 1px solid var(--line); background: var(--panel); }
   #account-status:empty, #cloud-status:empty { display: none; }
   #cloud-notes > p { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0; }
+  #cloud-result:empty { display: none; }
+  #cloud-versions { min-width: 0; margin: 0; padding: 0; border: 0; }
+  #cloud-versions section { padding: 10px 0; border-bottom: 1px solid var(--line); }
+  #cloud-versions h3 { font-size: 17px; }
+  #cloud-versions .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 12px; margin: 8px 0; }
+  #cloud-versions .two > div, #cloud-versions li { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 10px; background: var(--raise); }
+  #cloud-versions ol { display: grid; gap: 8px; margin: 8px 0 0; padding: 0; list-style: none; }
+  #cloud-versions .two button, #cloud-versions li button { background: var(--panel); border: 1px solid var(--line); }
+  #cloud-versions .note:empty { display: none; }
+  #cloud-versions summary { min-height: 40px; align-content: center; cursor: pointer; }
   #slot-list input { min-height: 40px; margin: 0 12px; padding: 4px 8px; border: 1px solid var(--line); background: var(--panel); }
   #slot-list p { padding: 0 14px; color: var(--soft); font-size: 14px; }
   #slot-list li > div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding: 0 12px; }
@@ -378,10 +388,10 @@
     <button id="home-full" data-i="full" aria-label="Pantalla completa"></button>
   </nav>
   <main>
-    <h1 id="title"><canvas width="118" height="44" role="img" aria-label="Digimon World"></canvas></h1>
+    <h1 id="title" tabindex="-1"><canvas width="118" height="44" role="img" aria-label="Digimon World"></canvas></h1>
     <div id="first">
       <section id="welcome" hidden>
-        <h2>Para empezar, elegí tu disco</h2>
+        <h2 tabindex="-1">Para empezar, elegí tu disco</h2>
         <p>Tu propia copia de Digimon World para PlayStation, versión USA (SLUS-01032), como imagen
           <code>.bin</code> (con o sin <code>.cue</code>). También podés arrastrarla.</p>
         <p id="legal">No se distribuye ningún dato del juego. El disco se valida y se convierte en este
@@ -483,6 +493,8 @@
         <form id="nickname-form" class="set only-launcher"><label for="nickname">Apodo</label><div><input id="nickname" autocomplete="off"> <button>Guardar</button></div></form>
         <div class="set only-launcher"><div><h3>Partidas en la nube</h3><p id="cloud-about">Suben tus Memory cards y nada más. El servidor las lee para sacar métricas.</p></div><input id="cloud" type="checkbox" aria-label="Partidas en la nube" aria-describedby="cloud-about"></div>
         <div id="cloud-status" class="note" role="status"></div>
+        <fieldset id="cloud-versions" class="only-launcher"></fieldset>
+        <p id="cloud-result" class="note only-launcher" role="status" tabindex="-1"></p>
         <p class="note only-launcher"><button id="sign-out">Salir</button></p>
       </div>
       <p class="note" id="account-status" role="status"></p>
@@ -541,7 +553,13 @@ function setMenu(name) {
   else {
     // The keys go back to the Game; on the home, to the button that opened the menu.
     document.activeElement?.blur();
-    if (!gameStarted) opener?.focus();
+    if (!gameStarted) {
+      // A synchronization may have drawn the notes of the home again: the button like the opener, or the heading.
+      const slot = opener?.dataset?.slot;
+      const back = opener?.isConnected ? opener : slot && $(`#cloud-notes [data-slot="${slot}"]`) ||
+        [...document.querySelectorAll('#title, #welcome h2')].find(heading => heading.offsetParent);
+      back?.focus();
+    }
     if (history.state === 'dw1' && !popping) { popping = true; history.back(); }
   }
   menuChanged?.();
@@ -1871,6 +1889,11 @@ function settingsStore(mode, action) { return dwStore('settings', mode, action);
 const CARD_SIZE = 131072;
 let cardSlots;
 const cardImports = new Set();
+// With each card, when it was written: under "date0" and "date1" of the same store.
+function putCard(store, data, port, date = Date.now()) {
+  store.put(date, 'date' + port);
+  return store.put(data, port);
+}
 function cardWarning(error) {
   document.querySelector('#card-warning').textContent = 'No se pudo acceder a la Memory card: ' + error.message + '.';
 }
@@ -1918,7 +1941,7 @@ async function cardsEditor() {
         if (slot.existing && !confirm('¿Reemplazar la Memory card de la ranura ' + (port + 1) + '?')) return;
         const data = await file.arrayBuffer();
         if (data.byteLength !== CARD_SIZE) throw Error('Tamaño inválido: ' + data.byteLength + ' bytes.');
-        await dwStore('cards', 'readwrite', store => store.put(data, port), {durability: 'strict'});
+        await dwStore('cards', 'readwrite', store => putCard(store, data, port), {durability: 'strict'});
         Object.assign(slot, {state: 'Con datos', data, existing: true, writable: true});
         render(); message.textContent = 'Memory card importada en la ranura ' + (port + 1) + '.';
         requestPersistence();
@@ -1970,7 +1993,7 @@ async function attachCards() {
     const copy = snapshot(slot);
     if (!copy || copy.seq <= slot.scheduled) return;
     slot.scheduled = copy.seq;
-    const job = dwStore('cards', 'readwrite', store => store.put(copy.data, port), {durability: 'strict'})
+    const job = dwStore('cards', 'readwrite', store => putCard(store, copy.data, port), {durability: 'strict'})
       .then(() => { slot.persisted = copy.seq; cloudChanged(); }, error => {
         slot.failures++; if (slot.scheduled === copy.seq) slot.scheduled = slot.persisted;
         cardWarning(error);
@@ -2234,21 +2257,50 @@ function sameCard(a, b) {
   const other = new Uint8Array(b);
   return a.byteLength === b.byteLength && new Uint8Array(a).every((byte, i) => byte === other[i]);
 }
+// What a Memory card holds, as card.mjs and the Game read it (src/main/main_menu.c).
+function describeCard(data) {
+  const bytes = new Uint8Array(data), view = new DataView(data), unreadable = 'No se puede leer';
+  const entry = block => bytes.subarray(block * 128, block * 128 + 128);
+  if (bytes[0] !== 0x4d || bytes[1] !== 0x43 || Array.from({length: 16}, (_, i) => entry(i)).some(frame => frame.reduce((a, b) => a ^ b, 0)))
+    return unreadable;
+  const games = [];
+  for (let block = 1; block < 16; block++) {
+    if (entry(block)[0] !== 0x51 || !new TextDecoder().decode(entry(block).slice(10, 30)).startsWith('BASLUS-01032DMR')) continue;
+    // The Game loads the second copy when the first has a wrong checksum.
+    const start = [0, 0xf00].map(copy => block * 8192 + 0x200 + copy).find(start => view.getInt32(start + 0x4fc, true) ===
+      [[0, 0x4e4], [0x500, 0xf00]].reduce((sum, [from, to]) => bytes.subarray(start + from, start + to).reduce((a, b) => a + b, sum), 0));
+    if (start === undefined) { games.push(unreadable); continue; }
+    const text = at => new TextDecoder('shift_jis').decode(bytes.slice(start + at, start + at + 20)).split('\0')[0].normalize('NFKC').trim();
+    games.push(`Jugador: ${text(0x467)}. Compañero: ${text(0x47b)}. ${view.getUint16(start + 0x1da, true)} h jugadas. ` +
+      `Prosperidad ${bytes[start + 0x290 + 346]}.`);
+  }
+  return games.join(' ') || 'Sin partida de Digimon World';
+}
+const when = date => date ? new Date(date).toLocaleString('es') : 'fecha desconocida';
+// An error whose text is for the player.
+const told = text => Object.assign(Error(text), {told: true});
 function cloudSync(api, expired) {
   const box = $('#cloud'), panel = $('#cloud-status'), notes = $('#cloud-notes');
   let tail = Promise.resolve(), waiting = false, stopped = false, timer, delay = 0, notBefore = 0, shown = '';
+  let notice = ''; // why «Bajar» cannot work, on the home until the next action
   const rejected = []; // per slot: {hash, damaged} of a card the server refused, not sent again
-  // lines: for Opciones. items: for the home, [text, button text, action].
-  function show(lines = [], items = []) {
-    const key = JSON.stringify([lines, items.map(([text]) => text)]);
+  const contents = new Map(); // hash of a card of the server → describeCard of it
+  const versions = $('#cloud-versions'), result = $('#cloud-result');
+  // lines: for Opciones. items: for the home, [text, button text, action, slot]. slots: per slot what «Cuenta» needs to
+  // compare and to restore; null takes its section away and undefined leaves what is drawn.
+  function show(lines = [], items = [], slots = []) {
+    draw(slots);
+    if (notice) items = [...items, [notice]];
+    const key = JSON.stringify([lines, items.map(([text, label]) => [text, label])]);
     if (key === shown) return;
     shown = key;
     panel.replaceChildren(...lines.map(line => make('p', line)));
-    notes.replaceChildren(...items.map(([text, label, action]) => {
+    notes.replaceChildren(...items.map(([text, label, action, slot]) => {
       const note = make('p', make('span', text));
       if (label) {
         const button = make('button', label);
-        button.onclick = () => { button.disabled = true; action(); };
+        if (slot !== undefined) button.dataset.slot = slot;
+        button.onclick = () => { button.disabled = true; action(button); };
         note.append(button);
       }
       return note;
@@ -2266,32 +2318,71 @@ function cloudSync(api, expired) {
     if (state.account === account) state.slots[port] = slot;
     return state;
   });
-  // The player accepted the card of the server: it replaces the local one only if that one is still the one compared.
+  // The account or the switch is gone: nothing of what was shown holds.
+  function gone(items) {
+    notice = '';
+    show([], items, [null, null]);
+  }
+  // A card of the server, only if it is the one that was offered.
+  async function fetchCard(path, hash) {
+    const data = await check(await request(path)).arrayBuffer();
+    if (data.byteLength !== CARD_SIZE || await sha256(data) !== hash) throw Object.assign(Error('not the card offered'), {unreadable: true});
+    return data;
+  }
+  async function content(path, hash) {
+    if (!contents.has(hash)) contents.set(hash, describeCard(await fetchCard(path, hash)));
+    return contents.get(hash);
+  }
+  const readLocal = port => dwStore('cards', 'readonly', store => store.get(port));
+  const another = 'Importá otra en «Datos»; antes podés exportarla.';
+  // Before a card of this browser is replaced, the server has it. keep: the copy that is about to be restored.
+  async function copyFirst(port, data, keep) {
+    if (!(data instanceof ArrayBuffer) || data.byteLength !== CARD_SIZE)
+      throw told('La Memory card de este navegador es ilegible y no se puede guardar como copia. No se cambió nada. Importá otra en «Datos».');
+    const response = await request(`/api/cards/${port}/versions`, {method: 'POST', body: data,
+      headers: {'X-Card-Sha256': await sha256(data), ...keep && {'X-Card-Keep': String(keep)}}});
+    if (response.status === 400)
+      throw told('La Memory card de este navegador está dañada y no se puede guardar como copia. No se cambió nada. ' + another);
+    check(response);
+  }
+  // Replaces the local card only if it is still the one that was read.
+  async function writeLocal(port, data, local, date) {
+    if (gameStarted) return false; // never over the card of a game that is open
+    let written = false;
+    const write = dwStore('cards', 'readwrite', store => {
+      const found = store.get(port);
+      found.onsuccess = () => { if (sameCard(found.result, local)) { putCard(store, data, port, date); written = true; } };
+      return found;
+    }, {durability: 'strict'}, false);
+    // A game that starts now waits for it, as for an import.
+    const done = write.catch(() => {}).finally(() => cardImports.delete(done));
+    cardImports.add(done);
+    await write;
+    if (written) {
+      await cardsEditor();
+      requestPersistence();
+    }
+    return written;
+  }
+  // The card of the server replaces the local one, which is first kept as a previous copy.
+  async function take(account, port, remote, local) {
+    if (local !== undefined) await copyFirst(port, local);
+    const data = await fetchCard('/api/cards/' + port, remote.sha256);
+    if (!await writeLocal(port, data, local, remote.saved)) return false;
+    await keep(account, port, {base: remote.sha256, saved: remote.saved});
+    return true;
+  }
+  // The player accepted the card of the server, from the home.
   const download = (account, port, remote, local) => queue(async () => {
+    notice = '';
     try {
       if (stopped || gameStarted) return;
-      const data = await check(await request('/api/cards/' + port)).arrayBuffer();
-      if (data.byteLength !== CARD_SIZE || await sha256(data) !== remote.sha256) throw Error('not the card offered');
-      if (gameStarted) return; // never over the card of a game that is open
-      let written = false;
-      const write = dwStore('cards', 'readwrite', store => {
-        const found = store.get(port);
-        found.onsuccess = () => { if (sameCard(found.result, local)) { store.put(data, port); written = true; } };
-        return found;
-      }, {durability: 'strict'}, false);
-      // A game that starts now waits for it, as for an import.
-      const done = write.catch(() => {}).finally(() => cardImports.delete(done));
-      cardImports.add(done);
-      await write;
-      if (written) {
-        await keep(account, port, {base: remote.sha256, saved: remote.saved});
-        await cardsEditor();
-        requestPersistence();
-      }
+      await take(account, port, remote, local);
     } catch (error) {
       console.warn('cloud: ' + error.message);
       shown = '';
-      show([], [['No se pudo bajar la partida. Probá de nuevo.']]);
+      if (error.told) notice = error.message;
+      show([], error.told ? [] : [['No se pudo bajar la partida. Probá de nuevo.']]);
       if (error.status === 401) await expired();
       later(5000);
       return;
@@ -2299,15 +2390,157 @@ function cloudSync(api, expired) {
     shown = ''; // the offer again, with its button, if it still stands
     sync();
   });
+  // A choice made in «Cuenta». The focus waits in the result: the buttons go away.
+  function choose(task) {
+    notice = '';
+    result.textContent = 'Guardando…';
+    result.focus();
+    versions.disabled = true; // also what is drawn while it is under way
+    queue(async () => {
+      try {
+        result.textContent = stopped || gameStarted ? '' : await task();
+      } catch (error) {
+        console.warn('cloud: ' + error.message);
+        result.textContent = error.told ? error.message : error.status === 409
+          ? 'La partida de la nube cambió. Mirá las versiones otra vez.'
+          : 'No se pudo completar. No se perdió ninguna versión: probá de nuevo.';
+        if (error.status === 401) await expired();
+      }
+      versions.disabled = false;
+      for (const section of versions.children) delete section.dataset.key; // drawn again, with fresh lists
+      shown = '';
+      sync();
+    });
+  }
+  const changed = 'La Memory card de este navegador cambió. Mirá las versiones otra vez.';
+  // «Conservar esta»: the local card becomes the current one, and the one in the server a previous copy.
+  const keepLocal = ({account, port, remote, data, local, base, saved}) => choose(async () => {
+    if (!sameCard(await readLocal(port), data)) return changed;
+    await keep(account, port, {base, saved, pending: local});
+    const response = await request('/api/cards/' + port, {method: 'PUT', body: data,
+      headers: {'X-Card-Sha256': local, 'X-Card-Base': remote.sha256}});
+    if (response.status === 400)
+      throw told('La Memory card de este navegador está dañada y no se puede subir. No se cambió nada. ' + another);
+    const answer = await check(response).json();
+    await keep(account, port, {base: local, saved: answer.saved});
+    return `Ranura ${port + 1}: quedó la de este navegador. La otra está en las copias anteriores.`;
+  });
+  const useRemote = ({account, port, remote, data}) => choose(async () => !await take(account, port, remote, data) ? changed
+    : `Ranura ${port + 1}: quedó la de la nube. La otra está en las copias anteriores.`);
+  // A previous copy becomes the current card, as a new version, in the server and then here.
+  const restore = ({account, port, remote}, version) => choose(async () => {
+    const path = `/api/cards/${port}/versions/${version.n}`;
+    const data = await fetchCard(path, version.sha256); // first: storing the local one may discard it
+    const local = await readLocal(port);
+    if (local !== undefined) await copyFirst(port, local, version.n);
+    if (gameStarted) return '';
+    // Without a base: cut short from here on, the two are a conflict and never an upload over the restored one.
+    await keep(account, port, {});
+    const {saved} = await check(await request('/api/cards/' + port, {method: 'PUT', body: data,
+      headers: {'X-Card-Sha256': version.sha256, 'X-Card-Base': remote.sha256}})).json();
+    if (!await writeLocal(port, data, local, saved).catch(error => console.warn('cloud: ' + error.message)))
+      return `Ranura ${port + 1}: la nube ya tiene la copia restaurada y este navegador no cambió. Las dos se comparan de nuevo.`;
+    await keep(account, port, {base: version.sha256, saved});
+    return `Ranura ${port + 1}: se restauró la copia.`;
+  });
+  function button(text, action, label) {
+    const element = make('button', text);
+    element.type = 'button';
+    if (label) element.setAttribute('aria-label', label);
+    element.onclick = action;
+    return element;
+  }
+  // The list is read when it is opened, in the queue as everything about the cards.
+  function previous(slot) {
+    const list = make('ol'), note = make('p.note'), details = make('details', make('summary', 'Copias anteriores'), note, list);
+    details.setAttribute('aria-label', `Copias anteriores de la ranura ${slot.port + 1}`);
+    details.ontoggle = () => {
+      if (!details.open || list.childElementCount) return;
+      note.textContent = 'Leyendo…';
+      queue(async () => {
+        if (stopped || !details.isConnected) return;
+        try {
+          const path = `/api/cards/${slot.port}/versions`, items = [];
+          for (const version of (await check(await request(path)).json()).versions) {
+            // One that cannot be read does not hide the others; without a connection or a session none is read.
+            const text = await content(`${path}/${version.n}`, version.sha256).catch(error => {
+              if (!error.unreadable && (!error.status || error.status === 401 || error.status === 429)) throw error;
+              return 'No se puede leer';
+            }), date = when(version.saved);
+            const item = make('li', make('strong', date), make('span', text));
+            if (text !== 'No se puede leer') item.append(button('Restaurar', () => restore(slot, version), `Restaurar la copia del ${date}: ${text}`));
+            items.push(item);
+          }
+          list.replaceChildren(...items);
+          note.textContent = items.length ? '' : 'Todavía no hay copias anteriores.';
+        } catch (error) {
+          console.warn('cloud: ' + error.message);
+          note.textContent = 'No se pudieron leer las copias. Cerrá y volvé a abrir.';
+          if (error.status === 401) await expired();
+        }
+      });
+    };
+    return details;
+  }
+  function section(slot) {
+    const number = slot.port + 1, title = make('h3', slot.conflict ? `Ranura ${number}: hay dos versiones` : `Ranura ${number}`);
+    title.tabIndex = -1;
+    const element = make('section', title);
+    element.id = 'cloud-slot-' + number;
+    if (slot.conflict) {
+      const side = (name, date, text, label, action) => {
+        const box = make('div', make('strong', name), make('span', when(date)), make('span', text), button(label, action));
+        box.setAttribute('role', 'group');
+        box.setAttribute('aria-label', name);
+        return box;
+      };
+      // Alike, and the focus goes to the title: neither is the default.
+      element.append(make('p.note', 'Elegí cuál sigue. La otra queda en las copias anteriores.'), make('div.two',
+        side('En este navegador', slot.conflict.date, slot.conflict.local, 'Conservar esta', () => keepLocal(slot)),
+        side('En la nube', slot.remote.saved, slot.conflict.remote, 'Usar la de la nube', () => useRemote(slot))),
+        button('Decidir después', () => setMenu(under)));
+    }
+    element.append(previous(slot));
+    return element;
+  }
+  // A section is built again only when what it says changes, so that the focus and an open list stay.
+  function draw(slots) {
+    for (const port of [0, 1]) {
+      const slot = slots[port], old = $('#cloud-slot-' + (port + 1));
+      if (slot === undefined) continue;
+      const key = slot && JSON.stringify([slot.account, slot.remote.sha256, slot.remote.saved, slot.local, slot.conflict]);
+      if (old && old.dataset.key === key) continue;
+      const focused = old?.contains(document.activeElement), open = old?.querySelector('details').open;
+      let built;
+      if (slot) {
+        built = section(slot);
+        built.dataset.key = key;
+        if (port === 0) versions.prepend(built); else versions.append(built);
+        old?.remove();
+        built.querySelector('details').open = !!open;
+        if (focused) built.querySelector('h3').focus();
+      } else if (old) {
+        old.remove();
+        if (focused) { result.textContent ||= 'Las versiones cambiaron.'; result.focus(); }
+      }
+    }
+  }
+  // From the home: «Cuenta», with the focus on the title of the slot.
+  function compare(port, from) {
+    from.disabled = false;
+    setMenu('options');
+    showTab('account');
+    $(`#cloud-slot-${port + 1} h3`)?.focus();
+  }
   async function run() {
     if (stopped) return;
     if (Date.now() < notBefore) return later(0);
     const record = await settingsStore('readonly', store => store.get('account'));
     let state = await readCloud();
-    if (!state?.enabled || record?.pending) return show();
+    if (!state?.enabled || record?.pending) return gone();
     if (!record) {
       await changeCloud(old => ({...old, fresh: false}));
-      return show([], [['Partidas en la nube en pausa: volvé a entrar.']]);
+      return gone([['Partidas en la nube en pausa: volvé a entrar.']]);
     }
     const {account, cards} = await check(await request('/api/cards')).json();
     // Another account than the one the switch was used with: off, and nothing remembered says anything about this one.
@@ -2319,25 +2552,29 @@ function cloudSync(api, expired) {
     state = await readCloud();
     if (!state.enabled) {
       box.checked = false;
-      return show();
+      return gone();
     }
-    const lines = [], items = [];
+    const lines = [], items = [], slots = [];
     let failure;
     for (const port of [0, 1]) {
       const say = (line, ...item) => { lines.push(`Ranura ${port + 1}: ${line}`); if (item.length) items.push(item); };
       try {
         const data = await dwStore('cards', 'readonly', store => store.get(port));
+        const remote = cards.find(card => card.slot === port);
         if (data !== undefined && !(data instanceof ArrayBuffer && data.byteLength === CARD_SIZE)) {
           say('la Memory card es ilegible y no se sincroniza.');
+          // Nothing to compare, and the copies of the server can still be seen.
+          slots[port] = remote ? {account, port, remote, local: 'unreadable'} : null;
           continue;
         }
-        const local = data && await sha256(data), remote = cards.find(card => card.slot === port);
+        const local = data && await sha256(data);
         let {base, saved, pending} = state.slots[port];
         // Both sides have it: also an upload that arrived and whose answer did not.
         if (remote && (remote.sha256 === local || remote.sha256 === pending)) ({sha256: base, saved} = remote);
+        let current = remote, conflict = false; // the card of the server after this comparison
         if (local && local === remote?.sha256) say('en la nube.');
         else if (local && (!remote || remote.sha256 === base)) {
-          if (!(await readCloud()).enabled) return show();
+          if (!(await readCloud()).enabled) return gone();
           if (rejected[port]?.hash !== local) {
             await keep(account, port, {base, saved, pending: local});
             const response = await request('/api/cards/' + port, {method: 'PUT', body: data,
@@ -2348,6 +2585,7 @@ function cloudSync(api, expired) {
             else {
               ({saved} = await check(response).json());
               base = local;
+              current = {sha256: local, saved};
             }
           }
           if (rejected[port]?.hash !== local) say('en la nube.');
@@ -2358,9 +2596,25 @@ function cloudSync(api, expired) {
           // An older one than the base is a server that went back to a backup: not something to offer.
           say('hay una partida más nueva en la nube.', `Hay una partida más nueva en la ranura ${port + 1} (${new Date(remote.saved).toLocaleString('es')}).`,
             'Bajar', () => download(account, port, remote, data));
-        } else if (local) {
-          say('hay dos versiones. No se cambió ninguna.', `Hay dos versiones de la ranura ${port + 1}. No se cambió ninguna.`);
-        } else say('vacía.');
+        } else if (local) conflict = true;
+        else say('vacía.');
+        // Nothing of this is offered over a game.
+        let slot = current && !gameStarted ? {account, port, remote: current, data, local, base, saved} : null;
+        if (conflict) {
+          try {
+            if (slot) slot.conflict = {date: await readLocal('date' + port), local: describeCard(data),
+              remote: await content('/api/cards/' + port, current.sha256)};
+          } catch (error) {
+            if (error.status === 401 || error.status === 429) throw error;
+            console.warn('cloud: ' + error.message);
+            failure = error; // tried again; what was drawn stays
+            slot = undefined;
+          }
+          // «Elegir» only when there is where to.
+          say('hay dos versiones. No se cambió ninguna.', `Hay dos versiones de la ranura ${port + 1}. No se cambió ninguna.`,
+            ...slot?.conflict ? ['Elegir', from => compare(port, from), port] : []);
+        }
+        slots[port] = slot;
         await keep(account, port, {base, saved});
       } catch (error) {
         if (error.status === 401 || error.status === 429) throw error;
@@ -2369,7 +2623,7 @@ function cloudSync(api, expired) {
           : error.status ? 'no se pudo sincronizar, se reintenta.' : 'sin conexión con tu cuenta, se reintenta.');
       }
     }
-    show(lines, items);
+    show(lines, items, slots);
     if (failure) throw Object.assign(failure, {shown: true});
     delay = 0;
   }
@@ -2401,7 +2655,7 @@ function cloudSync(api, expired) {
     sync();
   };
   readCloud().then(state => { box.checked = !!state?.enabled; sync(); }, error => console.warn('cloud: ' + error.message));
-  cloudChanged = () => later(1000); // a save writes the card more than once
+  cloudChanged = () => { notice = ''; later(1000); }; // a save writes the card more than once
   addEventListener('online', () => later(0));
   return {
     sync,
@@ -2427,7 +2681,12 @@ async function accountPanel() {
   const open = () => { if (!gameStarted) { setMenu('options'); showTab('account'); } };
   // A filter in front of the server redirects to another site, which the CSP blocks: the same as no network.
   const api = (path, options) => fetch(path, {signal: AbortSignal.timeout(10000), ...options});
-  const expired = async () => { await save(); show(null, 'Tu sesión venció. Entrá de nuevo.'); cloud.sync(); };
+  const expired = async () => {
+    await save();
+    show(null, 'Tu sesión venció. Entrá de nuevo.');
+    $('#cloud-result').textContent = '';
+    cloud.sync();
+  };
   const cloud = cloudSync(api, expired);
   // Guardar or Salir make the answer of the first question out of date.
   let used = false;
@@ -2469,6 +2728,7 @@ async function accountPanel() {
       await save();
       show(null);
       await cloud.off();
+      $('#cloud-result').textContent = '';
     } catch { note.textContent = 'No se pudo salir: sin conexión. Tu sesión sigue abierta.'; }
     finally { cloud.resume(); }
   };

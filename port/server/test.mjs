@@ -596,6 +596,60 @@ test('a damaged card is refused and the stored one stays', async t => {
   assert.strictEqual(validCard(chain([1, 0xa1, 1, 16384], [2, 0xa3])), true); // a deleted file
 });
 
+test('a previous copy is stored without changing the card, once; 5 stay, and the one to restore', async t => {
+  const service = await accounts(t), player = browser(service), beto = browser(service);
+  await player.enter('ana');
+  await beto.enter('beto');
+  const card = tag => syntheticCard({tag});
+  const store = (who, bytes, headers = {}) => who.go('/api/cards/0/versions', {method: 'POST', body: bytes,
+    headers: {Origin: 'http://dw1.test', 'X-Card-Sha256': hash(bytes), ...headers}});
+  const versions = async () => (await player.go('/api/cards/0/versions')).json.versions;
+  const hashes = async () => (await versions()).map(version => version.sha256);
+  assert.strictEqual((await store(player, card(1))).status, 409); // it would be the card of an empty slot
+  await put(player, 0, card(0));
+  assert.strictEqual((await store(player, card(0))).status, 200); // the current one is already there
+  assert.deepStrictEqual(await versions(), []);
+  for (const tag of [1, 2, 3, 4, 5, 2]) assert.strictEqual((await store(player, card(tag))).status, 200);
+  assert.deepStrictEqual(await cardsOf(player), [[0, hash(card(0))]]);
+  assert.deepStrictEqual(await hashes(), [2, 5, 4, 3, 1].map(tag => hash(card(tag))));
+  const oldest = (await versions()).at(-1);
+  await store(player, card(6)); // the sixth discards the oldest
+  assert.deepStrictEqual(await hashes(), [6, 2, 5, 4, 3].map(tag => hash(card(tag))));
+  assert.strictEqual((await player.go(`/api/cards/0/versions/${oldest.n}`)).status, 404);
+  const keep = (await versions()).at(-1);
+  await store(player, card(7), {'X-Card-Keep': String(keep.n)});
+  assert.deepStrictEqual(await hashes(), [7, 6, 2, 5, 3].map(tag => hash(card(tag))));
+  assert.ok((await player.go(`/api/cards/0/versions/${keep.n}`)).bytes.equals(card(3)));
+  assert.ok((await player.go('/api/cards/0')).bytes.equals(card(0)));
+  await put(player, 0, card(8), card(0)); // the card that was current is the newest copy
+  assert.deepStrictEqual(await hashes(), [0, 7, 6, 2, 5].map(tag => hash(card(tag))));
+  // Each account its own; whole cards, from the page, signed in.
+  const mine = (await versions())[0].n;
+  assert.strictEqual((await beto.go(`/api/cards/0/versions/${mine}`)).status, 404);
+  assert.strictEqual((await player.go(`/api/cards/1/versions/${mine}`)).status, 404);
+  assert.deepStrictEqual((await beto.go('/api/cards/0/versions')).json, {versions: []});
+  const nobody = browser(service);
+  for (const path of ['/api/cards/0/versions', `/api/cards/0/versions/${mine}`]) assert.strictEqual((await nobody.go(path)).status, 401);
+  assert.strictEqual((await store(nobody, card(9))).status, 401);
+  assert.strictEqual((await store(player, card(9), {Origin: 'http://evil.test'})).status, 403);
+  assert.strictEqual((await store(player, card(9).subarray(1))).status, 400);
+  assert.strictEqual((await store(player, card(9), {'X-Card-Sha256': hash(card(1))})).status, 400);
+  for (const path of ['/api/cards/2/versions', '/api/cards/0/versions/x', '/api/cards/0/versions/:n']) assert.strictEqual((await player.go(path)).status, 404);
+  assert.deepStrictEqual(await hashes(), [0, 7, 6, 2, 5].map(tag => hash(card(tag))));
+});
+
+test('going back and forth between two contents keeps the other previous copies', async t => {
+  const service = await accounts(t), player = browser(service), card = tag => syntheticCard({tag});
+  await player.enter('ana');
+  let last;
+  for (const tag of [1, 2, 3, 4, 5, 6, 5, 6, 5, 6]) {
+    assert.strictEqual((await put(player, 0, card(tag), last)).status, 200);
+    last = card(tag);
+  }
+  assert.deepStrictEqual((await player.go('/api/cards/0/versions')).json.versions.map(version => version.sha256),
+    [5, 4, 3, 2, 1].map(tag => hash(card(tag))));
+});
+
 test('the blank card of the port is accepted', () => {
   const card = Buffer.alloc(131072); // card_image_new (port/psyq/card_image.c)
   card.write('MC');
