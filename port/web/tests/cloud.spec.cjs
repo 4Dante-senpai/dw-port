@@ -779,6 +779,24 @@ const confirm = async (page, word) => {
   await erase(page).click();
 };
 
+test('another account signed in from another tab is not the one deleted', async ({page}) => {
+  await signedIn(page);
+  await reveal(page, '#delete-confirm');
+  const api = page.context().request, me = async () => (await (await api.get(env.origin + '/api/me')).json()).account;
+  const ana = await me();
+  // The cookie of the other tab, without its page.
+  const login = await api.get(env.origin + '/api/login', {maxRedirects: 0});
+  await api.get(login.headers().location + '&person=beto');
+  const beto = await me();
+  expect(beto).not.toBe(ana);
+  const reloaded = page.waitForEvent('load');
+  await confirm(page, 'BORRAR');
+  await reloaded;
+  await expect(page.locator('#signed-out')).toBeHidden();
+  expect(await me()).toBe(beto);
+  await expect.poll(() => page.evaluate(async () => (await settingsStore('readonly', store => store.get('account')))?.account)).toBe(beto);
+});
+
 test('a DELETE whose answer is lost is reported as done, with the field and the button held until then', async ({page}) => {
   await signedIn(page);
   let release;

@@ -395,6 +395,21 @@ test('a change needs the own Origin; nicknames are 1 to 20 visible characters; 6
   assert.strictEqual((await player.rename('Ana')).status, 200);
 });
 
+test('a page that shows another account than the one of the session changes and reads nothing', async t => {
+  const service = await accounts(t), player = browser(service);
+  await player.enter('ana');
+  const shown = (await player.go('/api/me')).json.account;
+  await player.enter('beto'); // another tab
+  const headers = {Origin: service.origin, 'X-Account': shown};
+  for (const [path, method, body] of [['/api/me', 'PUT', '{"nickname":"Ana"}'], ['/api/me', 'DELETE', '{"confirm":"BORRAR"}'],
+    ['/api/cards/0', 'PUT', 'x'], ['/api/cards/0/versions', 'POST', 'x'], ['/api/cards', 'GET'], ['/api/export', 'GET']])
+    assert.strictEqual((await player.go(path, {method, body, headers})).status, 412, `${method} ${path}`);
+  assert.strictEqual(count(service.db, 'accounts'), 2);
+  const now = (await player.go('/api/me', {headers})).json.account;
+  assert.notStrictEqual(now, shown);
+  assert.strictEqual((await player.go('/api/me', {method: 'DELETE', body: '{"confirm":"BORRAR"}', headers: {...headers, 'X-Account': now}})).status, 204);
+});
+
 test('limits: accounts and logins', async t => {
   assert.deepStrictEqual(LIMITS, {accounts: 1000, writes: 60, logins: 120});
   let time = Math.ceil(Date.now() / 60000) * 60000;
@@ -426,7 +441,7 @@ test('the cookies and headers of a filter in front change nothing', async t => {
     if (value) player.jar.set('CF_Authorization', value);
     else player.jar.delete('CF_Authorization');
     const response = await player.go('/api/me', {headers: value ? {'Cf-Access-Authenticated-User-Email': value, 'Cf-Access-Jwt-Assertion': value} : {}});
-    assert.deepStrictEqual(response.json, {nickname: 'Ana'});
+    assert.strictEqual(response.json.nickname, 'Ana');
   }
 });
 

@@ -2710,7 +2710,7 @@ function cloudSync(api, expired) {
   };
 }
 // The account (AD-19) is optional. Without having signed in nothing is asked of /api/: the record "account" in "settings"
-// says whether there is one, {nickname} or, between «Entrar» and the first answer, {pending: true}.
+// says whether there is one, {nickname, account} or, between «Entrar» and the first answer, {pending: true}.
 async function accountPanel() {
   const note = $('#account-status'), name = $('#nickname');
   const save = record => settingsStore('readwrite', store => record ? store.put(record, 'account') : store.delete('account'));
@@ -2742,7 +2742,13 @@ async function accountPanel() {
   // On the home only: nothing covers the Game.
   const open = () => { if (!gameStarted) { setMenu('options'); showTab('account'); } };
   // A filter in front of the server redirects to another site, which the CSP blocks: the same as no network.
-  const api = (path, options) => fetch(path, {signal: AbortSignal.timeout(10000), ...options});
+  let account; // the one this page shows: the cookie may be of another one by now, from another tab
+  async function api(path, options) {
+    const response = await fetch(path, {signal: AbortSignal.timeout(10000), ...options,
+      headers: {...options?.headers, ...account && {'X-Account': account}}});
+    if (response.status === 412 && !gameStarted) location.reload(); // shows the account there is now
+    return response;
+  }
   const expired = async () => {
     await save();
     show(null, 'Tu sesión venció. Entrá de nuevo.');
@@ -2777,6 +2783,7 @@ async function accountPanel() {
         return;
       }
       const answer = await response.json();
+      ({account} = answer);
       await save(answer);
       show(answer, 'Apodo guardado.');
     } catch { note.textContent = 'No se pudo guardar: sin conexión con tu cuenta.'; }
@@ -2814,7 +2821,8 @@ async function accountPanel() {
     }
     const me = await api('/api/me').catch(() => null);
     if (me?.status === 401) return true;
-    note.textContent = me?.ok ? 'No se pudo borrar. Tu cuenta sigue.' : 'No se sabe si se borró. Volvé a abrir la página con conexión.';
+    const same = me?.ok && (await me.json().catch(() => null))?.account === account;
+    note.textContent = same ? 'No se pudo borrar. Tu cuenta sigue.' : 'No se sabe si se borró. Volvé a abrir la página con conexión.';
     return false;
   }
   $('#delete-form').onsubmit = async event => {
@@ -2844,6 +2852,7 @@ async function accountPanel() {
     ['full', 'No hay lugar para cuentas nuevas.'], ['none', 'Este servidor no tiene cuentas.']]).get(location.hash.slice('#login='.length));
   if (location.hash.startsWith('#login=')) history.replaceState(history.state, '', location.pathname + location.search);
   const record = await settingsStore('readonly', store => store.get('account')).catch(() => undefined);
+  account = record?.account;
   show(record?.pending ? null : record, result);
   if (result) open();
   if (!record) return;
@@ -2857,6 +2866,7 @@ async function accountPanel() {
     if (!response.ok) throw Error();
     const answer = await response.json();
     if (used) return;
+    ({account} = answer);
     await save(answer);
     show(answer, result);
     cloud.sync();

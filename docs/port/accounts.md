@@ -178,7 +178,9 @@ y dice por cuál entrar.
 
 Rutas: `GET /api/login`, `GET /api/callback`, `GET` y `PUT /api/me` (apodo), `POST /api/logout`; `GET /api/export` y
 `DELETE /api/me` (ver «Mis datos»). El resultado de un ingreso que no
-termina vuelve en el fragmento: `/#login=cancelled|failed|full|none`. Los cambios exigen `Origin` igual a `DW1_ORIGIN`.
+termina vuelve en el fragmento: `/#login=cancelled|failed|full|none`. Los cambios exigen `Origin` igual a `DW1_ORIGIN`. `GET /api/me` da también
+`account`, y la página lo manda en `X-Account`: si otra pestaña entró con otra cuenta, el pedido recibe 412 sin hacer nada y la página se
+vuelve a cargar.
 
 Sin `DW1_ORIGIN` o sin las dos claves, el servicio arranca y «Entrar» dice que el servidor no tiene cuentas. Las claves se leen al
 arrancar: después de cargarlas o cambiarlas, reiniciar el contenedor.
@@ -271,8 +273,8 @@ puede jugar.
 
 1. En Google Cloud: crear un cliente OAuth «Aplicación web» con `https://<dominio>/api/callback` como dirección de vuelta.
 2. Instalar el servicio `dw1-api` en el servidor público con `port/web/deploy/compose.yaml` y `COMPOSE_PROFILES=accounts` («A mano», en
-   `docs/port/setup.md`). El job `public` solo despliega la página: mientras el comando `deploy` de ese servidor no acepte las dos
-   imágenes, el servicio se actualiza a mano, con la línea `api image:` del mismo `private-deploy` que la página.
+   `docs/port/setup.md`). El job `public` manda `deploy sha256:<página> sha256:<servicio>`: el comando de ese servidor tiene que aceptar
+   los dos.
 3. Poner `DW1_ORIGIN=https://<dominio>` en `.env`, cargar el id y el secreto (ver «Ingreso»; nunca en el repositorio) y reiniciar el
    contenedor.
 4. Revisar el disco: los respaldos llegan a 21 GB con 1.000 cuentas llenas, y conviene que estén en otro disco (ver «Respaldos»).

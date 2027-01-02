@@ -816,8 +816,8 @@ nombre `dw1-api`, sin puerto publicado, con volúmenes que sobreviven a los desp
 `private-deploy` publica también `dw1-api` en el registry. La página se despliega primero: si el servicio no arranca, vuelve el
 anterior (o se quita, si era el primero), la página nueva queda y el script termina con error (código 3 en el privado, y el job
 corre igual la suite de la página antes de fallar). `--rollback` vuelve atrás los dos. Las claves, la dirección pública y el
-proveedor simulado de testing, en «Ingreso» de `docs/port/accounts.md`. El servidor público todavía no lo
-tiene: `/api/` da 502 y nada más cambia.
+proveedor simulado de testing, en «Ingreso» de `docs/port/accounts.md`. El job `public` los
+despliega juntos; un servidor sin el servicio da 502 en `/api/` y nada más cambia.
 
 ## Publicación (Historia 7.3)
 
@@ -829,7 +829,7 @@ según cuántas haya: «Respaldos» de `docs/port/accounts.md`). Con Docker aden
 en las opciones del contenedor. En uso, nginx ocupa unos 20 MB de RAM y la imagen 88 MB de disco.
 
 **Desde GitLab:** el job manual `public` despliega por SSH el digest que `private-deploy` ya probó en ese pipeline
-(`deploy sha256:<digest>`) y juega la suite `deploy` contra el servidor. Si la imagen no arranca, el servidor vuelve solo a la
+(`deploy sha256:<página> sha256:<servicio de cuentas>`) y juega la suite `deploy` contra el servidor. Si la imagen no arranca, el servidor vuelve solo a la
 anterior; si arranca y la suite falla, el job corre `rollback`. Usa las variables protegidas `DW1_PUBLIC_SSH_HOST`,
 `DW1_PUBLIC_SSH_KEY` y `DW1_PUBLIC_SSH_KNOWN_HOSTS` (las dos últimas de tipo File). Mientras no exista `DW1_PUBLIC_URL`, prueba
 contra `http://$DW1_PUBLIC_SSH_HOST:8080`: el Chromium de la suite acepta ese origen, el de un jugador no.
