@@ -10,6 +10,7 @@
 #include "../../psyq/savestate.h"
 #include "../../psyq/playtest.h"
 #include "input.h"
+#include "../guide.h"
 #include "state.h"
 
 /* i32 words shared with the Shell (pauseControls in port/web/dev/index.html uses these indices):
@@ -30,7 +31,8 @@ EMSCRIPTEN_KEEPALIVE void *web_control_address(void) { return control; }
 unsigned web_pace_speed(void)
 {
     unsigned speed = atomic_load(&control[SPEED]);
-    return speed ? speed : 1;
+    /* The presses of a finisher's charge count per game frame: faster than x1 nobody can fill the bar. */
+    return speed > 1 && !finisher_charging() ? speed : 1;
 }
 static uint64_t now_ns(void) { return (uint64_t)(emscripten_get_now() * 1e6); }
 void web_pace_hold(void)

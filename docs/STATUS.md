@@ -1,11 +1,14 @@
 # Estado del proyecto — DW1 Web Port
 
-Última actualización: 2026-12-30
+Última actualización: 2027-01-02
 
 ## Retomar aquí (2026-12-30)
 
 - Testing: http://192.168.20.11:8090, despliegue con
   `git push -o ci.variable="DW1_DEPLOY_ONLY=1" origin main`.
+- Pedidos del dueño del 2027-01-02: los botones de arriba del Juego ya no se ocultan, y mientras carga un ataque definitivo el Juego va
+  a ×1 (`finisher_charging`, `docs/port/controls.md`). `web_shell` pasa; en `web_speed` falla solo la partida grabada a ×2 en Firefox (×1,72 a
+  ×1,89 con el host cargado, carga media 18 a 20), igual que sin el cambio: repetirla con el host libre.
 - Historia 6.10, sesión del dueño hecha. Corregidos: ataques sin proyectil ni daño (triage 24) y
   caída al evolucionar (triage 25). Falta que el dueño confirme ambos en testing.
 - Corregido el replay que divergía de la web (triage 26): la sesión de 7 minutos da el mismo

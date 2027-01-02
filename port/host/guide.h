@@ -38,4 +38,7 @@ typedef struct {
 _Static_assert(sizeof(City) == 1248, "layout read by the Shell");
 
 void city_read(City *city, int present);
+
+/* A player is charging a finisher with L1/R1, in any of the three battle overlays. */
+int finisher_charging(void);
 #endif

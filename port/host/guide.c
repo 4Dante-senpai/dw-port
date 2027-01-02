@@ -6,6 +6,7 @@
 #include <dw/params.h>
 #include <dw/partner.h>
 #include <dw/script.h>
+#include <dw/world_object.h>
 #include "guide.h"
 
 int16_t getInTrainingEvolutionTarget(int32_t currentDigimon);
@@ -127,4 +128,12 @@ void city_read(City *city, int present)
     if (area < 0 || area >= 70) return; /* MAP_NAME_PTR */
     city->area = area;
     __builtin_strncpy(city->area_name, MAP_NAME_PTR[area], sizeof(city->area_name) - 1);
+}
+
+int finisher_charging(void)
+{
+    /* The charge bar of BTL, STD and VS: each adds this object for the 80 ticks of the charge and nothing else uses it. */
+    for (int i = 0; i < NUM_WORLD_OBJECTS; i++)
+        if (WORLD_OBJECTS[i].objectId == 0x19a) return 1;
+    return 0;
 }

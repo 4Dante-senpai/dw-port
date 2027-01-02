@@ -10,7 +10,7 @@ void web_pace_hold(void);
 /* The VBlank count jumps (a save state was loaded). */
 void web_pace_restart(void);
 void *web_control_address(void);
-/* Wall clock factor asked for by the Shell, 1 by default (AD-8, FR-18). */
+/* Wall clock factor asked for by the Shell, 1 by default and while a finisher charges (AD-8, FR-18). Game thread only. */
 unsigned web_pace_speed(void);
 /* present_gl.c: the state brings the drawing hooks and the VRAM of the session that saved it. */
 void web_renderer_reload(void);

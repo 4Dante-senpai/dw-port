@@ -68,6 +68,21 @@ test('holding the fast forward key speeds up and releasing it returns to the cho
   expect(await rate()).toBeGreaterThan(2);
   // The game never sees the key.
   expect((await page.evaluate(() => Module.input())).padValue).toBe(0);
+  // While a finisher charges (its charge bar is a world object, 0x19a) the game runs at x1. The last slot of the table is free.
+  const map = fs.readFileSync(`${process.env.DW1_WEB_BUILD}/dw1.map`, 'utf8');
+  const slot = parseInt(map.match(/^ *([0-9a-f]+) .* WORLD_OBJECTS$/m)[1], 16) + 127 * 12;
+  const mark = id => page.evaluate(([slot, id]) => {
+    const was = HEAP16[slot / 2];
+    HEAP16[slot / 2] = id;
+    return was;
+  }, [slot, id]);
+  const free = await mark(0x19a);
+  expect([0, -1]).toContain(free);
+  await page.waitForTimeout(200);
+  expect(await rate()).toBeCloseTo(1, 1);
+  await mark(free);
+  await page.waitForTimeout(200);
+  expect(await rate()).toBeGreaterThan(2);
   await page.keyboard.up('f');
   await page.waitForTimeout(500);
   expect(await rate()).toBeCloseTo(1, 1);

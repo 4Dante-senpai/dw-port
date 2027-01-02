@@ -1,11 +1,13 @@
 /* L1, no disc: the guide agrees with the game's own functions over many states and writes nothing.
  * Linked with the game objects; the game never starts (--wrap=main). */
+#include <dw/combat.h>
 #include <dw/entity.h>
 #include <dw/evl.h>
 #include <dw/map.h>
 #include <dw/params.h>
 #include <dw/partner.h>
 #include <dw/script.h>
+#include <dw/world_object.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -14,6 +16,8 @@
 int8_t calculateRequirementScore(int32_t current, int8_t target, int8_t isMaxCM, int8_t isMaxBattles,
                                  int8_t currentBest);
 int16_t getFreshEvolutionTarget(int32_t currentDigimon);
+void STD_initializeFinisherChargeup(int16_t tech);
+void STD_removeFinisherChargeup(void);
 int16_t getInTrainingEvolutionTarget(int32_t currentDigimon);
 int16_t getRookieEvolutionTarget(int32_t currentDigimon);
 int16_t getChampionEvolutionTarget(int32_t currentDigimon);
@@ -228,6 +232,16 @@ int __wrap_main(void)
     PARTNER_ENTITY.digimonEntity.entity.type = 3;
     guide_read(&guide, 0);
     CHECK(!guide.present && !guide.count);
+    /* The battle's own functions: x1 only while the charge bar is up. */
+    static CombatData combat;
+    COMBAT_DATA_PTR = &combat;
+    combat.player.hoveredCommand[0] = 1;
+    initializeWorldObjects();
+    CHECK(!finisher_charging());
+    STD_initializeFinisherChargeup(0x3a);
+    CHECK(finisher_charging());
+    STD_removeFinisherChargeup();
+    CHECK(!finisher_charging());
     printf("test_guide: %d forms, %d next forms, %d borders\n", checked, chosen, flips);
     return 0;
 }
