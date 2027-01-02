@@ -4,7 +4,7 @@
 
 ## Retomar aquí (2026-12-30)
 
-- Testing: http://192.168.20.11:8090, despliegue con
+- Testing: http://deploy.homelab.local:8090, despliegue con
   `git push -o ci.variable="DW1_DEPLOY_ONLY=1" origin main`.
 - Pedidos del dueño del 2027-01-02: los botones de arriba del Juego ya no se ocultan, y mientras carga un ataque definitivo el Juego va
   a ×1 (`finisher_charging`, `docs/port/controls.md`). `web_shell` pasa; en `web_speed` falla solo la partida grabada a ×2 en Firefox (×1,72 a
@@ -93,6 +93,11 @@
   estadísticas en el panel del Digimon, hechos. Guía de evoluciones (`F10`, historia 12.1) hecha; y guía de Digimon de la
   ciudad (12.2) hecha, ambas adelantadas a la Épica 18. Pendiente de la 12.2: el mapa dibujado; las pistas no se comprobaron jugando.
   Rediseño de la guía (pestañas, tarjetas y barras) y del estado del Digimon, pedido el mismo día, hecho.
+- Épica 18 (`epic-18-retro-2027-01-02.md`, `docs/port/accounts.md`): las seis historias hechas el 2027-01-02. Servicio de cuentas en Node
+  con SQLite junto a la página (18.2), ingreso con Google (18.3), Memory cards en la nube, apagadas por defecto (18.4), elección
+  entre dos versiones y 5 copias anteriores (18.5), y «Mis datos» (18.6). En testing se entra con un proveedor **simulado**, por
+  http://deploy.homelab.local:8090 (por la IP no deja entrar y lo dice). **Nunca se probó contra Google**: falta que el dueño
+  cree el cliente, instale el servicio en el servidor público y apruebe abrirlo.
 - Pruebas por capas: `tools/port/quick.sh` para lo que toca un cambio; los pipelines largos con disco corren
   solo programados o con `DW1_FULL=1`, y `DW1_FOCUS` corre tests puntuales (`docs/port/testing-env.md`).
 - Partida del dueño: `memory_cards/nunemon.mcd` (privada, fuera de Git).
