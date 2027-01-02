@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 10-11-2026 12:35
-last_updated: 01-02-2027 09:44
+last_updated: 01-02-2027 10:37
 project: dw-port
 project_key: NOKEY
 tracking_system: file-system
@@ -439,14 +439,14 @@ action_items:
     action: "Create the Google client, install the accounts service on the public
       server and do one real sign-in (docs/port/accounts.md, owner steps)"
     owner: "Demian"
-    status: open
+    status: done
     ref: "docs/implementation-artifacts/epic-18-retro-2027-01-02.md"
   - id: "epic-18-retro-item-33-make-the-deploy-command-of-the-public-se"
     epic: 18
     action: "Make the deploy command of the public server and the public job take
       the accounts service image too"
     owner: "Demian and Claude"
-    status: open
+    status: done
     ref: "docs/implementation-artifacts/epic-18-retro-2027-01-02.md"
   - id: "epic-18-retro-item-34-bind-the-requests-that-change-data-to-th"
     epic: 18

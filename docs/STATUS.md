@@ -96,8 +96,9 @@
 - Épica 18 (`epic-18-retro-2027-01-02.md`, `docs/port/accounts.md`): las seis historias hechas el 2027-01-02. Servicio de cuentas en Node
   con SQLite junto a la página (18.2), ingreso con Google (18.3), Memory cards en la nube, apagadas por defecto (18.4), elección
   entre dos versiones y 5 copias anteriores (18.5), y «Mis datos» (18.6). En testing se entra con un proveedor **simulado**, por
-  http://deploy.homelab.local:8090 (por la IP no deja entrar y lo dice). **Nunca se probó contra Google**: falta que el dueño
-  cree el cliente, instale el servicio en el servidor público y apruebe abrirlo.
+  http://deploy.homelab.local:8090 (por la IP no deja entrar y lo dice). Desde el 2027-01-02 (`bed085f`) corre también en
+  el servidor público, detrás del login, con Google de verdad: ingreso, apodo y una Memory card subida. Abrirlo a otras personas lo
+  aprueba el dueño.
 - `web_cloud` en Firefox falló una vez el 2027-01-02 con un `toEqual`, sin identificar la prueba (registro perdido), con cuatro corridas a la vez.
   Después pasaron tres suites completas y 55 repeticiones de las pruebas con esa comparación. Si vuelve, guardar el registro.
 - Pruebas por capas: `tools/port/quick.sh` para lo que toca un cambio; los pipelines largos con disco corren
