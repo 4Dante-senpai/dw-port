@@ -824,7 +824,8 @@ tiene: `/api/` da 502 y nada más cambia.
 El servidor solo entrega archivos estáticos; el juego, el disco y las partidas quedan en el navegador de cada jugador. No
 hace falta GPU ni el disco del juego en el servidor. La base y sus volúmenes son solo del servicio de cuentas, que es opcional.
 
-**LXC:** Debian 12 o 13 sin privilegios, 1 CPU, 512 MB de RAM y 8 GB de disco. Con Docker adentro, activar `nesting` y `keyctl`
+**LXC:** Debian 12 o 13 sin privilegios, 1 CPU, 512 MB de RAM y 8 GB de disco (con el servicio de cuentas, más
+según cuántas haya: «Respaldos» de `docs/port/accounts.md`). Con Docker adentro, activar `nesting` y `keyctl`
 en las opciones del contenedor. En uso, nginx ocupa unos 20 MB de RAM y la imagen 88 MB de disco.
 
 **Desde GitLab:** el job manual `public` despliega por SSH el digest que `private-deploy` ya probó en ese pipeline

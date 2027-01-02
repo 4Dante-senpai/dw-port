@@ -5,8 +5,8 @@ import http from 'node:http';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {validCard} from './card.mjs';
-import {SESSION_DAYS, backup, closeSession, keepCard, listCards, listCopies, open, openSession, readCard, readCopy, readable,
-  setNickname, signIn, useSession, writeCard} from './db.mjs';
+import {SESSION_DAYS, backup, closeSession, deleteAccount, emptyLog, exportAccount, keepCard, listCards, listCopies, open,
+  openSession, readCard, readCopy, readable, setNickname, signIn, useSession, writeCard} from './db.mjs';
 import {fakeProvider} from './fake.mjs';
 import {oidc, sha256} from './oidc.mjs';
 
@@ -76,8 +76,17 @@ export function configure({DW1_ORIGIN: address, DW1_PROVIDER: wanted = '', DW1_S
     discovery: () => `${issuer}/.well-known/openid-configuration`})};
 }
 
+let again;
+// Empties the log now, or tries again every minute until whoever is reading is gone.
+function clearLog(db, log) {
+  clearTimeout(again);
+  if (!db.isOpen || emptyLog(db)) return;
+  log('the log of the database could not be emptied; trying again in a minute');
+  again = setTimeout(clearLog, 60000, db, log).unref();
+}
+
 // provider: what oidc() gives, or nothing on a server without accounts.
-export function routes(db, {origin, name, provider, log = console.log, now = Date.now, limits = LIMITS, timeout = 8000} = {}) {
+export function routes(db, {origin, name, provider, backups, log = console.log, now = Date.now, limits = LIMITS, timeout = 8000} = {}) {
   // Without HTTPS (testing) the browser refuses the prefix and Secure.
   const secure = !origin?.startsWith('http://'), prefix = secure ? '__Host-' : '';
   const LOGIN = `${prefix}dw1_login`, SESSION = `${prefix}dw1_session`;
@@ -200,7 +209,19 @@ export function routes(db, {origin, name, provider, log = console.log, now = Dat
         setNickname(db, account.id, value);
         return [200, {nickname: value}];
       },
+      // Story 18.6. The player writes the nickname, or BORRAR without one. Every session of the account goes with it.
+      DELETE: (request, body) => {
+        if (foreign(request)) return [403, {error: 'forbidden'}];
+        const account = session(request);
+        if (!account) return [401, {error: 'signed out'}];
+        let value;
+        try { value = JSON.parse(body.toString()).confirm.trim(); } catch { value = null; }
+        if (value?.normalize() !== (account.nickname ?? 'BORRAR').normalize()) return [400, {error: 'wrong confirmation'}];
+        if (!deleteAccount(db, backups, account.id, {now: now()})) clearLog(db, log);
+        return [204, '', {'Set-Cookie': cookie(SESSION, '', 0)}];
+      },
     },
+    '/api/export': {GET: signed(account => [200, exportAccount(db, account.id)])},
     '/api/cards': {GET: request => {
       const account = session(request);
       // The account tells the page whether what it remembers of its cards is about this one.
@@ -290,11 +311,12 @@ function main() {
     } catch (error) {
       console.error(`backup failed: ${error.message}`);
     }
+    clearLog(db, console.log); // also of a deletion cut short by a stop
   };
   daily();
   setInterval(daily, 3600000).unref();
   const provider = accounts.provider?.(() => `http://127.0.0.1:${server.address().port}`);
-  const server = createServer({...routes(db, {...accounts, provider}), ...accounts.routes});
+  const server = createServer({...routes(db, {...accounts, provider, backups}), ...accounts.routes});
   server.listen(Number(port), () => console.log(`listening on ${server.address().port}`));
   const stop = () => {
     server.close(() => { db.close(); process.exit(0); });

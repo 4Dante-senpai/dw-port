@@ -101,11 +101,38 @@ El servidor acepta 131.072 bytes con cabecera `MC`, las sumas de la cabecera y d
 coherente por archivo (`port/server/card.mjs`). Compara y cambia en una transacción. Cada subida es una versión nueva; quedan la actual y
 5 copias anteriores por ranura.
 
+## Mis datos (historia 18.6)
+
+En «Cuenta», desde el inicio, la página dice qué guarda el servidor (la lista de «Reglas del servicio»), para qué, dónde y que los
+respaldos lo olvidan a los 14 días.
+
+«Descargar mis datos» baja un `.mcd` por versión de cada ranura (la actual y las copias), con la ranura y la fecha en el nombre, y un
+`.json` con el resto. No hay archivo comprimido: cada `.mcd` se importa desde «Datos». Si un archivo falla no se baja ninguno y se puede
+repetir. Los enlaces quedan a la vista, porque un navegador puede no dejar guardar varios archivos de una vez. Es el único caso, además
+de las partidas en la nube activadas, en que la página pide `/api/cards`, y solo porque el jugador lo pide.
+
+`GET /api/export` responde `{account, provider, subject, nickname, created, sessions: [{used, expires}], cards: [{slot, n, sha256,
+saved, current}]}`, con las fechas en ISO 8601; la página le agrega a cada tarjeta el nombre de su archivo (`file`). La huella de cada
+sesión no se baja: no sirve fuera del servidor.
+
+«Borrar mi cuenta» pide escribir el apodo, o «BORRAR» si no tiene. `DELETE /api/me` exige sesión, `Origin` y `{"confirm": "..."}` igual a
+eso, comparado en NFC (400 si no), y responde 204. El número de cuenta va primero a la lista de borrados; después se borran la cuenta, sus sesiones y sus
+tarjetas en una sola sentencia y se vacía el registro de escritura (WAL), así que nada queda en `/data`. Si otro proceso está leyendo la
+base, el servicio no lo espera: responde igual, lo anota en el registro y reintenta cada minuto (también cada hora y al arrancar). Si la
+respuesta del borrado se pierde, la página pregunta a `GET /api/me` antes de decir qué pasó.
+
+En la lista de borrados (`deleted.txt`) quedan 15 días el número de cuenta y la fecha, sin la identidad: es lo que impide que restaurar un
+respaldo traiga la cuenta de vuelta. La página lo dice. En el navegador solo se olvidan la cuenta y la sincronización: las Memory
+cards no cambian. Otro equipo con la sesión abierta recibe 401 en su próximo pedido. Volver a entrar con la misma cuenta de Google crea
+una cuenta nueva y vacía. Las métricas se calculan sobre lo que existe, así que no queda rastro.
+
 ## Respaldos
 
 El servicio copia la base una vez por día y al arrancar si falta la del día (`VACUUM INTO`, con escritura a un temporal y cambio de nombre) y
 conserva 14. Cada respaldo lleva las Memory cards: en el peor caso son 14 copias de hasta 1,5 GB, unos 21 GB. Una prueba restaura una copia. Van a una carpeta aparte, para poder montarla en otro disco: una copia en el mismo disco no
-protege de perderlo. Dónde montarla lo decide quien administra el servidor.
+protege de perderlo. Dónde montarla lo decide quien administra el servidor: con compose, `DW1_BACKUP_MOUNT`;
+en el privado, crear antes el volumen `dw1-web-api-backup` sobre la carpeta elegida (`docker volume create -o type=none -o o=bind
+-o device=<ruta> dw1-web-api-backup`).
 
 Lo que se borra desaparece de los respaldos a los 14 días. Restaurar no lo trae de vuelta: junto a los respaldos queda una lista con el número al
 azar de cada cuenta borrada, sin su identidad, y `restore` la aplica. También cierra todas las sesiones.
@@ -149,7 +176,8 @@ eso, `docker compose up` levanta solo la página.
 `GET /api/status` da además `origin` cuando hay cuentas: una página abierta por otra dirección (la IP en vez del nombre) no sale de ella
 y dice por cuál entrar.
 
-Rutas: `GET /api/login`, `GET /api/callback`, `GET` y `PUT /api/me` (apodo), `POST /api/logout`. El resultado de un ingreso que no
+Rutas: `GET /api/login`, `GET /api/callback`, `GET` y `PUT /api/me` (apodo), `POST /api/logout`; `GET /api/export` y
+`DELETE /api/me` (ver «Mis datos»). El resultado de un ingreso que no
 termina vuelve en el fragmento: `/#login=cancelled|failed|full|none`. Los cambios exigen `Origin` igual a `DW1_ORIGIN`.
 
 Sin `DW1_ORIGIN` o sin las dos claves, el servicio arranca y «Entrar» dice que el servidor no tiene cuentas. Las claves se leen al
@@ -242,5 +270,15 @@ puede jugar.
 ## Lo que hace el dueño
 
 1. En Google Cloud: crear un cliente OAuth «Aplicación web» con `https://<dominio>/api/callback` como dirección de vuelta.
-2. Cargar el id y el secreto en el servidor (ver «Ingreso»); nunca en el repositorio.
-3. Aprobar que se abra a otras personas.
+2. Instalar el servicio `dw1-api` en el servidor público con `port/web/deploy/compose.yaml` y `COMPOSE_PROFILES=accounts` («A mano», en
+   `docs/port/setup.md`). El job `public` solo despliega la página: mientras el comando `deploy` de ese servidor no acepte las dos
+   imágenes, el servicio se actualiza a mano, con la línea `api image:` del mismo `private-deploy` que la página.
+3. Poner `DW1_ORIGIN=https://<dominio>` en `.env`, cargar el id y el secreto (ver «Ingreso»; nunca en el repositorio) y reiniciar el
+   contenedor.
+4. Revisar el disco: los respaldos llegan a 21 GB con 1.000 cuentas llenas, y conviene que estén en otro disco (ver «Respaldos»).
+5. Aprobar que se abra a otras personas.
+
+Hasta entonces, en el servidor público la pestaña «Cuenta» dice «No se pudo conectar» y todo lo demás anda igual.
+
+En testing, el registro de sesiones de diagnóstico (`/sessions/`) guarda también las Memory cards con las que se juega, con o sin
+cuenta, y «Borrar mi cuenta» no lo toca. Ese registro no existe en los otros servidores.

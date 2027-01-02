@@ -132,7 +132,13 @@
   #slot-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 18px; margin: 0; padding: 0; list-style: none; }
   #slot-list li { display: flex; flex-direction: column; gap: 6px; padding-bottom: 14px; background: var(--raise); }
   #slot-list img, #slot-list .empty { width: 100%; aspect-ratio: 16 / 10; object-fit: contain; background: #05070e; }
-  #nickname { min-height: 40px; max-width: 100%; padding: 4px 8px; border: 1px solid var(--line); background: var(--panel); }
+  #my-data h3 { margin-top: 20px; font-size: 17px; }
+  #export-status:empty, #export-files:empty { display: none; }
+  #export-files { margin: 0; padding-left: 20px; font-size: 14px; overflow-wrap: anywhere; }
+  #export-files a { display: inline-block; padding: 4px 0; color: inherit; }
+  #delete-word { overflow-wrap: anywhere; white-space: pre-wrap; }
+  #delete-form > div { display: flex; flex-wrap: wrap; gap: 8px; }
+  :is(#nickname, #delete-confirm) { min-height: 40px; max-width: 100%; padding: 4px 8px; border: 1px solid var(--line); background: var(--panel); }
   #account-status:empty, #cloud-status:empty { display: none; }
   #cloud-notes > p { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0; }
   #cloud-result:empty { display: none; }
@@ -395,7 +401,8 @@
         <p>Tu propia copia de Digimon World para PlayStation, versión USA (SLUS-01032), como imagen
           <code>.bin</code> (con o sin <code>.cue</code>). También podés arrastrarla.</p>
         <p id="legal">No se distribuye ningún dato del juego. El disco se valida y se convierte en este
-          navegador; el Pack y las partidas quedan solo en este dispositivo.</p>
+          navegador. El Pack queda solo en este dispositivo, y las partidas también, salvo que actives «Partidas en la
+          nube» con tu cuenta: entonces suben tus Memory cards.</p>
       </section>
       <label id="drop-zone">Elegir o arrastrar el disco
         <input id="disc" type="file" disabled multiple accept=".bin,.cue">
@@ -496,6 +503,16 @@
         <fieldset id="cloud-versions" class="only-launcher"></fieldset>
         <p id="cloud-result" class="note only-launcher" role="status" tabindex="-1"></p>
         <p class="note only-launcher"><button id="sign-out">Salir</button></p>
+        <div id="my-data" class="only-launcher">
+          <h3>Mis datos</h3>
+          <p class="note">El servidor de quien publica esta página guarda tu identificador de Google, tu apodo, la fecha de alta, tus sesiones (una huella de cada una y cuándo vence) y tus Memory cards de la nube, con sus copias y sus fechas. Sirven para reconocerte, llevar tus partidas a otros equipos y sacar métricas. Lo que se borra desaparece de los respaldos a los 14 días. Al borrar la cuenta, su número y la fecha quedan 15 días en una lista de borrados, sin tu identidad, para que restaurar un respaldo no la traiga de vuelta.</p>
+          <p class="note"><button id="export">Descargar mis datos</button></p>
+          <p id="export-status" class="note" role="status"></p>
+          <ul id="export-files" aria-label="Archivos descargados"></ul>
+          <h3>Borrar mi cuenta</h3>
+          <p class="note" id="delete-about">Borra tu cuenta, las Memory cards de la nube con sus copias y todas tus sesiones. No se puede deshacer. Las Memory cards de este navegador no cambian.</p>
+          <form id="delete-form" class="set"><label for="delete-confirm">Para confirmar, escribí <strong id="delete-word"></strong></label><div><input id="delete-confirm" autocomplete="off" aria-describedby="delete-about"> <button disabled>Borrar mi cuenta</button></div></form>
+        </div>
       </div>
       <p class="note" id="account-status" role="status"></p>
     </section>
@@ -2277,6 +2294,11 @@ function describeCard(data) {
   return games.join(' ') || 'Sin partida de Digimon World';
 }
 const when = date => date ? new Date(date).toLocaleString('es') : 'fecha desconocida';
+// A local date as part of a file name.
+const stamp = date => {
+  const d = new Date(date), two = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}_${two(d.getHours())}-${two(d.getMinutes())}-${two(d.getSeconds())}`;
+};
 // An error whose text is for the player.
 const told = text => Object.assign(Error(text), {told: true});
 function cloudSync(api, expired) {
@@ -2443,6 +2465,23 @@ function cloudSync(api, expired) {
     await keep(account, port, {base: version.sha256, saved});
     return `Ranura ${port + 1}: se restauró la copia.`;
   });
+  // Story 18.6: [file name, content] of everything the server has of the account, or null if one of them failed.
+  const everything = () => queue(async () => {
+    if (stopped) return null;
+    try {
+      const data = await check(await request('/api/export')).json(), files = [], copies = [0, 0];
+      for (const card of data.cards) {
+        card.file = `dw1-ranura-${card.slot + 1}_${stamp(card.saved)}_${card.current ? 'actual' : 'copia-' + ++copies[card.slot]}.mcd`;
+        files.push([card.file, await fetchCard(`/api/cards/${card.slot}${card.current ? '' : '/versions/' + card.n}`, card.sha256)]);
+      }
+      files.push([`dw1-mis-datos_${stamp(Date.now())}.json`, JSON.stringify(data, null, 2)]);
+      return files;
+    } catch (error) {
+      console.warn('cloud: ' + error.message);
+      if (error.status === 401) await expired();
+      return null;
+    }
+  });
   function button(text, action, label) {
     const element = make('button', text);
     element.type = 'button';
@@ -2495,7 +2534,7 @@ function cloudSync(api, expired) {
         return box;
       };
       // Alike, and the focus goes to the title: neither is the default.
-      element.append(make('p.note', 'Elegí cuál sigue. La otra queda en las copias anteriores.'), make('div.two',
+      element.append(make('p.note', 'Elegí cuál sigue. La otra queda en las copias anteriores, que son las últimas 5.'), make('div.two',
         side('En este navegador', slot.conflict.date, slot.conflict.local, 'Conservar esta', () => keepLocal(slot)),
         side('En la nube', slot.remote.saved, slot.conflict.remote, 'Usar la de la nube', () => useRemote(slot))),
         button('Decidir después', () => setMenu(under)));
@@ -2636,6 +2675,7 @@ function cloudSync(api, expired) {
       delay = Math.min(delay ? delay * 2 : 5000, 300000);
       later(delay);
     }).catch(error => console.warn('cloud: ' + error.message));
+    return tail; // what the task gave
   }
   // A call during a synchronization asks for one more after it.
   function sync() {
@@ -2659,6 +2699,9 @@ function cloudSync(api, expired) {
   addEventListener('online', () => later(0));
   return {
     sync,
+    everything,
+    // The account is gone: nothing is remembered about its cards.
+    async forget() { await dwStore('settings', 'readwrite', store => store.delete('cloud')); box.checked = false; },
     // Nothing new starts until resume; resolves when what is under way ends.
     stop() { stopped = true; return tail; },
     resume() { stopped = false; sync(); },
@@ -2676,7 +2719,26 @@ async function accountPanel() {
     $('#signed-in').hidden = !record;
     name.value = $('#nickname-shown').textContent = record?.nickname ?? '';
     note.textContent = text;
+    $('#delete-word').textContent = record?.nickname || 'BORRAR';
+    confirmation.value = '';
+    erase.disabled = true;
+    if (!record) listFiles([]);
   };
+  const confirmation = $('#delete-confirm'), erase = $('#delete-form button');
+  const confirmed = () => confirmation.value.trim().normalize() === $('#delete-word').textContent.normalize();
+  confirmation.oninput = () => { erase.disabled = !confirmed(); };
+  // The links stay: a browser may not let a page save several files at once.
+  function listFiles(files) {
+    const list = $('#export-files');
+    for (const link of list.querySelectorAll('a')) URL.revokeObjectURL(link.href);
+    list.replaceChildren(...files.map(([file, data]) => {
+      const link = make('a', file);
+      link.href = URL.createObjectURL(new Blob([data], {type: 'application/octet-stream'}));
+      link.download = file;
+      return make('li', link);
+    }));
+    $('#export-status').textContent = files.length ? 'Si el navegador no guardó alguno, bajalo desde acá.' : '';
+  }
   // On the home only: nothing covers the Game.
   const open = () => { if (!gameStarted) { setMenu('options'); showTab('account'); } };
   // A filter in front of the server redirects to another site, which the CSP blocks: the same as no network.
@@ -2731,6 +2793,52 @@ async function accountPanel() {
       $('#cloud-result').textContent = '';
     } catch { note.textContent = 'No se pudo salir: sin conexión. Tu sesión sigue abierta.'; }
     finally { cloud.resume(); }
+  };
+  $('#export').onclick = async () => {
+    const button = $('#export'), status = $('#export-status');
+    button.disabled = true;
+    listFiles([]);
+    status.textContent = 'Preparando la descarga…';
+    const files = await cloud.everything();
+    button.disabled = false;
+    if (!files) { status.textContent = 'No se pudo bajar todo y no se bajó nada. Probá de nuevo.'; return; }
+    listFiles($('#signed-in').hidden ? [] : files); // nothing if it was left meanwhile
+    for (const link of $('#export-files').querySelectorAll('a')) link.click();
+  };
+  // The answer to a DELETE may be lost: only the service says whether the account is still there.
+  async function erased(response) {
+    if (response?.status === 204) return true;
+    if (response?.status === 400) {
+      note.textContent = 'La confirmación no coincide. Volvé a abrir la página y probá de nuevo.';
+      return false;
+    }
+    const me = await api('/api/me').catch(() => null);
+    if (me?.status === 401) return true;
+    note.textContent = me?.ok ? 'No se pudo borrar. Tu cuenta sigue.' : 'No se sabe si se borró. Volvé a abrir la página con conexión.';
+    return false;
+  }
+  $('#delete-form').onsubmit = async event => {
+    event.preventDefault();
+    if (!confirmed() || gameStarted) return;
+    used = true;
+    confirmation.disabled = erase.disabled = true;
+    note.textContent = 'Borrando…';
+    await cloud.stop(); // as for «Salir»
+    try {
+      const response = await api('/api/me', {method: 'DELETE', body: JSON.stringify({confirm: confirmation.value})}).catch(() => null);
+      if (response?.status === 401) return await expired();
+      if (!await erased(response)) return;
+      show(null, 'Se borró tu cuenta. Las Memory cards de este navegador no cambiaron.');
+      $('#cloud-result').textContent = '';
+      $('#sign-in').focus();
+      // What the browser remembers goes after: a failure here does not bring the account back.
+      await save().catch(error => console.warn('account: ' + error.message));
+      await cloud.forget().catch(error => console.warn('cloud: ' + error.message));
+    } finally {
+      confirmation.disabled = false;
+      erase.disabled = !confirmed();
+      cloud.resume();
+    }
   };
   const result = new Map([['cancelled', 'Ingreso cancelado.'], ['failed', 'No se pudo entrar. Probá de nuevo.'],
     ['full', 'No hay lugar para cuentas nuevas.'], ['none', 'Este servidor no tiene cuentas.']]).get(location.hash.slice('#login='.length));
