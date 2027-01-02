@@ -392,13 +392,12 @@ test('leaving the game takes two separate clicks; a failure closes the menu and 
   await expect(page.locator('#hud.open')).toHaveCount(0);
   await expect(page.locator('#game-error p')).toHaveText('Primera causa');
 });
-test('the buttons fade while only playing; Debug shows its data over the game', async ({page}) => {
+test('the buttons stay visible while only playing; Debug shows its data over the game', async ({page}) => {
   test.setTimeout(60000);
   await page.route('**/sessions/**', r => r.fulfill({status: 200, headers: {'Cross-Origin-Embedder-Policy': 'require-corp'}}));
   await play(page);
-  await expect(page.locator('#game')).toHaveClass(/idle/, {timeout: 8000});
-  await page.mouse.move(300, 300);
-  await expect(page.locator('#game')).not.toHaveClass(/idle/);
+  await page.waitForTimeout(4000);
+  await expect(page.locator('#hud')).toHaveCSS('opacity', '1');
   await (await reveal(page, '#debug-overlay')).check();
   await dismiss(page);
   await expect(page.locator('#dbg')).toContainText(/VBlank +\d+[^]*Commit/);

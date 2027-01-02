@@ -144,7 +144,7 @@
   #screen:has(~ #touch:not([hidden])), #screen:has(~ :is(#partner, #guide):not([hidden], .side)) { margin-bottom: 0; }
   #game.touch-below { padding-top: 64px; }
   #game.touch-below #screen { margin-top: 0; }
-  #hud { position: fixed; inset: 0 0 auto; z-index: 3; display: flex; justify-content: flex-end; align-items: flex-start; gap: 4px; padding: 8px; pointer-events: none; transition: opacity .25s; }
+  #hud { position: fixed; inset: 0 0 auto; z-index: 3; display: flex; justify-content: flex-end; align-items: flex-start; gap: 4px; padding: 8px; pointer-events: none; }
   #hud button { display: flex; align-items: center; justify-content: center; gap: 8px; pointer-events: auto; background: #0a0d18d9; }
   #hud button:hover:enabled { background: var(--yel); }
   #hud kbd, #hud .menu-only { display: none; }
@@ -161,7 +161,6 @@
   #game.beside #tools { max-width: 140px; }
   #game.beside #hud:not(.open) #pause { width: 44px; padding: 0; gap: 0; font-size: 0; }
   #hud #fast[aria-pressed=true] { background: var(--yel); color: var(--panel); }
-  #game.idle #hud:not(.open, :focus-within) { opacity: 0; }
   #hud.open { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; align-items: stretch; max-height: 100%; overflow: auto; padding: 18px clamp(16px, 4vw, 56px) 22px;
     border-bottom: 6px solid var(--go); background: var(--panel); box-shadow: 0 0 0 100vmax #0a0d1866; pointer-events: auto; }
   #hud.open::before { content: "Pausa"; grid-column: 1 / -1; font-size: 30px; font-weight: 700; text-align: left; }
@@ -586,14 +585,6 @@ setInterval(() => {
   view.textContent = `VBlank     ${now.vblanks}\nRitmo      ${rate.toFixed(1)} Hz\nA tiempo   ${now.frames ? (100 * (1 - now.late / now.frames)).toFixed(1) : '—'} %\n` +
     `Audio      ${Module.audioStats?.().underruns ?? '—'} cortes\nNavegador  ${input?.mask.toString(16).padStart(4, '0') ?? '—'}\nJuego      ${input?.padValue.toString(16).padStart(4, '0') ?? '—'}\nCommit     ${$('#version').textContent}`;
 }, 250);
-// The buttons over the Game fade while the player only plays.
-let idleTimer;
-function wake() {
-  $('#game').classList.remove('idle');
-  clearTimeout(idleTimer);
-  idleTimer = setTimeout(() => $('#game').classList.toggle('idle', $('#touch').hidden), 3000);
-}
-for (const type of ['pointermove', 'pointerdown']) $('#game').addEventListener(type, wake);
 capabilities().then(missing => {
   if (!missing.length) { start().catch(e => { status.textContent = e.message; }); return; }
   const list = document.querySelector('#capabilities');
@@ -959,7 +950,6 @@ function boot(args, audioContext, resume = query.get('continue')) {
   $('#game').append($('#slots'), $('#options'), $('#notices'));
   $('#log').append(status);
   $('#pause').hidden = false;
-  wake();
   addEventListener('error', e => { if (/RuntimeError|abort/i.test(e.message)) gameFailed('El juego se detuvo por un error.'); });
   // Its buttons start a game: the running one brings its own list (saveStates).
   document.querySelector('#slot-list').replaceChildren(); document.querySelector('#slots').hidden = true;

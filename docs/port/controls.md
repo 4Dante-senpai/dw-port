@@ -81,7 +81,7 @@ aplican cada VBlank.
 - **Inicio:** la primera vez solo pide el disco. Con un Pack muestra el título, dibujado por la página, la última partida con su captura y
   «Continuar donde estaba», y arriba (abajo en un teléfono) «Jugar», «Partidas» y «Opciones».
 - **Juego:** ocupa la ventana. Arriba quedan «Pausa», «Guardar» (`F2`) y «Cargar» (`F4`), y los accesos a estado del Digimon, rebobinar, velocidad y pantalla
-  completa; en una computadora se desvanecen a los 3 s sin mover el ratón.
+  completa. Quedan siempre a la vista.
 - **Menús:** pausa, partidas y opciones detienen el Juego. `Escape` abre la pausa y sube un nivel; el botón atrás del
   navegador sube un nivel. «Volver al inicio» recarga la página (pide un segundo clic).
 - **Opciones:** Imagen, Sonido, Juego, Controles y Datos. Reasignar controles, Memory cards, instalar y borrar datos solo
@@ -131,7 +131,8 @@ con «Ajustar», si el múltiplo no es entero, el navegador la suaviza. Se sale 
 
 «Velocidad» alterna ×1 (por defecto) y ×2, en Opciones o con el botón de la pantalla del juego, y se guarda en `speed` («Restaurar
 valores por defecto» no lo cambia). «Avance rápido» (tecla `F`, botón 11 del gamepad, reasignable) pide ×4 mientras se
-mantiene; el juego nunca ve esa tecla. En `native` el factor se elige con `--speed N` (1 a 4). La migración v4 → v5
+mantiene; el juego nunca ve esa tecla. Mientras el jugador carga un ataque definitivo con L1/R1 el Juego va a ×1 y después vuelve solo a la
+velocidad elegida: los toques se cuentan por cuadro del juego y a más velocidad no se llega a llenar la barra. En `native` el factor se elige con `--speed N` (1 a 4). La migración v4 → v5
 deja «Avance rápido» sin asignar si el jugador ya usaba `F` o el botón 11.
 
 Solo cambia el reloj de pared (AD-8): una partida grabada da el mismo estado a cualquier velocidad. El audio se acelera
