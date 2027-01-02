@@ -214,7 +214,7 @@ development_status:
   18-3-entrar-con-mi-cuenta: done
   18-4-memory-cards-en-la-nube: done
   18-5-conflictos-y-copias-anteriores: done
-  18-6-mis-datos: backlog
+  18-6-mis-datos: in-progress
   epic-18-retrospective: optional
 action_items:
   - id: "epic-2-retro-item-1-fix-gssortot-over-the-ot-without-termina"
