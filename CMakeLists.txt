@@ -962,7 +962,7 @@ if(EMSCRIPTEN)
   set_tests_properties(web_login PROPERTIES TIMEOUT 300)
   add_test(NAME web_cloud COMMAND python3 -I -B
     ${CMAKE_SOURCE_DIR}/port/web/tests/run.py ${CMAKE_BINARY_DIR} cloud)
-  set_tests_properties(web_cloud PROPERTIES TIMEOUT 600)
+  set_tests_properties(web_cloud PROPERTIES TIMEOUT 1200)
   add_test(NAME web_input COMMAND python3 -I -B
     ${CMAKE_SOURCE_DIR}/port/web/tests/run.py ${CMAKE_BINARY_DIR} input)
   set_tests_properties(web_input PROPERTIES TIMEOUT 600)

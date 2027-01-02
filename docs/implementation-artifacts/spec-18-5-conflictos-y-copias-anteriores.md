@@ -2,7 +2,7 @@
 title: 'Historia 18.5: Conflictos y copias anteriores'
 type: 'feature'
 created: '2027-01-02'
-status: 'in-progress'
+status: 'done'
 route: 'dispatch'
 baseline_commit: '06fe321944b8826bd93a97abc012f6dfc8a47646'
 review_loop_iteration: 0
@@ -59,10 +59,10 @@ ranura se ven y se restauran desde el mismo lugar.
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `port/server/server.mjs`, `db.mjs` -- `GET /api/cards/<ranura>/versions`, `GET /api/cards/<ranura>/versions/<n>`, y subir una copia sin volverla la actual
-- [ ] `port/web/dev/index.html` -- comparación, elección, copias anteriores y restauración
-- [ ] `port/server/test.mjs`, `port/web/tests/cloud.spec.cjs` -- la matriz, con cortes en cada pedido de las dos elecciones
-- [ ] `docs/port/accounts.md` -- cómo se resuelve un conflicto
+- [x] `port/server/server.mjs`, `db.mjs` -- `GET /api/cards/<ranura>/versions`, `GET /api/cards/<ranura>/versions/<n>`, y subir una copia sin volverla la actual
+- [x] `port/web/dev/index.html` -- comparación, elección, copias anteriores y restauración
+- [x] `port/server/test.mjs`, `port/web/tests/cloud.spec.cjs` -- la matriz, con cortes en cada pedido de las dos elecciones
+- [x] `docs/port/accounts.md` -- cómo se resuelve un conflicto
 
 **Acceptance Criteria:**
 - Given cualquier elección, when termina, then la versión no elegida se puede restaurar byte a byte
@@ -71,9 +71,30 @@ ranura se ven y se restauran desde el mismo lugar.
 
 ## Implementation Notes
 
+- Sin migración 3: la copia se inserta y en la misma transacción la fila actual se mueve arriba (`keepCard` en `db.mjs`). Volver atrás el
+  despliegue no exige restaurar la base.
+- La fecha de la tarjeta local se anota en el almacén `cards` (`date0`, `date1`) en la misma transacción que la escribe. Las escritas
+  antes de esta historia muestran «fecha desconocida».
+- Restaurar olvida la base antes de subir: un corte queda como conflicto y nunca como subida automática.
+- «Bajar» (18.4) también guarda primero la local como copia.
+
 ## Spec Change Log
 
 ## Review Triage Log
+
+| Hallazgo | Veredicto | Evidencia |
+|---|---|---|
+| Restaurar ida y vuelta repite contenidos y desplaza versiones distintas de las 5 copias | high | Cierto. Al subir se quita la copia repetida, en la misma transacción |
+| «Elegir» sin nada que elegir si falla la lectura o hay un Juego abierto | medium | Cierto. Solo aparece con la comparación lista |
+| Un fallo de red borra la comparación, la lista abierta y el foco | medium | Cierto. Se conserva lo dibujado |
+| Tarjeta local ilegible o dañada: sin copias a la vista ni salida | medium | Cierto. Se ven las copias y el mensaje dice qué hacer |
+| Una elección encolada sobre un estado viejo | medium | Cierto. Los botones quedan deshabilitados hasta terminar |
+| Restaurada en la nube y no en el navegador: el mensaje dice que nada cambió | medium | Cierto. Lo dice |
+| Una copia ilegible impide restaurar las demás | medium | Cierto. Se aísla |
+| Ruta literal `/:n` responde 500; mensaje de otra cuenta; foco tras «Decidir después» | low | Cierto. Corregido |
+| Sin prueba: ranura 2, Jugar durante una restauración, copia antes de «Bajar», fecha local, segunda copia y nombres japoneses | medium | Cierto. Pruebas agregadas |
+| La fecha de una copia es la de cuando llegó al servidor | low | Real. La fecha de juego no está en la tarjeta; el texto muestra además las horas jugadas. Rechazado |
+| Botones del color de la tarjeta que los contiene | medium | Visto en capturas propias, en PC y teléfono. Corregido |
 
 ## Verification
 

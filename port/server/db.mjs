@@ -138,13 +138,43 @@ export function writeCard(db, account, slot, {sha256, base, data}, {now = Date.n
     const card = current(db, account, slot, 'sha256, saved');
     let saved = card?.sha256 === sha256 ? card.saved : null;
     if (saved === null && (card?.sha256 ?? 'none') === base) {
-      db.prepare('INSERT INTO cards (account, slot, sha256, saved, data) VALUES (?, ?, ?, ?, ?)').run(account, slot, sha256, now, data);
+      const {lastInsertRowid} = db.prepare('INSERT INTO cards (account, slot, sha256, saved, data) VALUES (?, ?, ?, ?, ?)')
+        .run(account, slot, sha256, now, data);
+      // Going back to a content must not use up a second place: its older rows go.
+      db.prepare('DELETE FROM cards WHERE account = ? AND slot = ? AND sha256 = ? AND copy <> ?').run(account, slot, sha256, lastInsertRowid);
       db.prepare(`DELETE FROM cards WHERE account = ?1 AND slot = ?2 AND copy NOT IN
         (SELECT copy FROM cards WHERE account = ?1 AND slot = ?2 ORDER BY copy DESC LIMIT ${PREVIOUS_COPIES + 1})`).run(account, slot);
       saved = now;
     }
     db.exec('COMMIT');
     return saved;
+  } catch (error) {
+    if (db.isTransaction) db.exec('ROLLBACK');
+    throw error;
+  }
+}
+
+// Story 18.5: the previous copies of a slot, newest first, and one of them.
+export const listCopies = (db, account, slot) => db.prepare(
+  'SELECT copy AS n, sha256, saved FROM cards WHERE account = ? AND slot = ? ORDER BY copy DESC LIMIT -1 OFFSET 1').all(account, slot);
+export const readCopy = (db, account, slot, copy) =>
+  db.prepare('SELECT data FROM cards WHERE account = ? AND slot = ? AND copy = ?').get(account, slot, copy)?.data ?? null;
+
+// Stores a card as the newest previous copy. The current one is the newest row, so it is moved on top in the same
+// transaction. The same content is not stored twice. keep: a copy that is not the one to discard. False without a card.
+export function keepCard(db, account, slot, {sha256, data}, {keep = 0, now = Date.now()} = {}) {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const card = current(db, account, slot, 'copy, sha256');
+    if (card && card.sha256 !== sha256) {
+      db.prepare('DELETE FROM cards WHERE account = ? AND slot = ? AND sha256 = ?').run(account, slot, sha256);
+      db.prepare('INSERT INTO cards (account, slot, sha256, saved, data) VALUES (?, ?, ?, ?, ?)').run(account, slot, sha256, now, data);
+      db.prepare('UPDATE cards SET copy = (SELECT max(copy) + 1 FROM cards) WHERE copy = ?').run(card.copy);
+      db.prepare(`DELETE FROM cards WHERE account = ?1 AND slot = ?2 AND copy NOT IN (SELECT copy FROM cards
+        WHERE account = ?1 AND slot = ?2 ORDER BY copy = ?3 DESC, copy DESC LIMIT ${PREVIOUS_COPIES + 1})`).run(account, slot, keep);
+    }
+    db.exec('COMMIT');
+    return !!card;
   } catch (error) {
     if (db.isTransaction) db.exec('ROLLBACK');
     throw error;

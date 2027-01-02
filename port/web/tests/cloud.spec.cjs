@@ -121,12 +121,14 @@ test('two versions are a conflict and nothing changes; two equal ones are synchr
   await activate(twin);
   await expect(note(twin)).toContainText('Hay dos versiones de la ranura 1. No se cambió ninguna.');
   await expect(down(twin)).toHaveCount(0);
-  expect([await local(twin), await inCloud(twin), seen]).toEqual([h.sha(card(2)), h.sha(card(1)), ['GET /api/cards']]);
+  // The card of the server is read to show what it holds.
+  await expect.poll(() => seen).toEqual(['GET /api/cards', 'GET /api/cards/0']);
+  expect([await local(twin), await inCloud(twin)]).toEqual([h.sha(card(2)), h.sha(card(1))]);
   // The same content on both sides.
   await h.card(twin, 0, card(1));
   await home(twin);
   await expect(line(twin)).toContainText('Ranura 1: en la nube.');
-  expect(seen.filter(request => request !== 'GET /api/cards')).toEqual([]);
+  expect(seen.filter(request => request !== 'GET /api/cards')).toEqual(['GET /api/cards/0']);
   // Changed on both: the first to arrive is in the cloud, the other is kept where it is.
   await home(page);
   await play(page);
@@ -383,4 +385,288 @@ test('turned off, a written card asks nothing of /api/cards', async ({page, cont
   await expect.poll(() => local(page, 1)).toBe(h.sha(card(2)));
   await page.waitForTimeout(2000);
   expect(seen).toEqual([]);
+});
+
+// Story 18.5.
+const putCloud = async (page, bytes, port = 0) => {
+  const base = await inCloud(page, port);
+  const response = await page.context().request.put(`${env.origin}/api/cards/${port}`, {data: bytes, maxRetries: 2,
+    headers: {Origin: env.origin, 'X-Card-Sha256': h.sha(bytes), 'X-Card-Base': base === 404 ? 'none' : base}});
+  expect(response.status()).toBe(200);
+};
+const copies = async (page, port = 0) =>
+  (await (await page.context().request.get(`${env.origin}/api/cards/${port}/versions`, {maxRetries: 2})).json()).versions;
+const kept = async page => (await copies(page)).map(version => version.sha256);
+const section = page => page.locator('#cloud-slot-1');
+const side = (page, name) => section(page).getByRole('group', {name});
+const result = page => page.locator('#cloud-result');
+const choice = (page, name) => page.getByRole('button', {name});
+const restores = page => section(page).getByRole('button', {name: /^Restaurar/});
+const compare = async page => {
+  await home(page);
+  await note(page).getByRole('button', {name: 'Elegir'}).click();
+  await expect(section(page).getByRole('heading')).toBeFocused();
+};
+
+test('a conflict shows both contents and is resolved, and a copy restored, with the keyboard only', async ({page}) => {
+  const failures = errors(page);
+  const mine = syntheticCard({tag: 1, prosperity: 30, player: 'ANA', partner: 'AGUMON', hours: 7});
+  const theirs = syntheticCard({tag: 2});
+  await signedIn(page);
+  await activate(page);
+  await putCloud(page, theirs);
+  await home(page);
+  await reveal(page, '#card-slot-1');
+  await h.importCard(page, mine);
+  await expect.poll(() => local(page)).toBe(h.sha(mine));
+  await dismiss(page);
+  await note(page).getByRole('button', {name: 'Elegir'}).focus();
+  await page.keyboard.press('Enter');
+  await expect(section(page).getByRole('heading')).toBeFocused();
+  await expect(side(page, 'En este navegador')).toContainText('Jugador: ANA. Compañero: AGUMON. 7 h jugadas. Prosperidad 30.');
+  await expect(side(page, 'En este navegador')).toContainText(/\d{4}/);
+  await expect(side(page, 'En la nube')).toContainText('Sin partida de Digimon World');
+  await expect(side(page, 'En la nube')).toContainText(/\d{4}/);
+  // «Decidir después»: nothing changes and it is still there.
+  await choice(page, 'Decidir después').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.sheet.open')).toHaveCount(0);
+  await expect(note(page).getByRole('button', {name: 'Elegir'})).toBeFocused();
+  expect([await local(page), await inCloud(page), await kept(page)]).toEqual([h.sha(mine), h.sha(theirs), []]);
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+  await expect(choice(page, 'Conservar esta')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(result(page)).toHaveText('Ranura 1: quedó la de este navegador. La otra está en las copias anteriores.');
+  await expect(result(page)).toBeFocused();
+  await expect(choice(page, 'Conservar esta')).toHaveCount(0);
+  await expect(note(page)).toBeEmpty();
+  expect([await local(page), await inCloud(page), await kept(page)]).toEqual([h.sha(mine), h.sha(mine), [h.sha(theirs)]]);
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Enter');
+  await expect(restores(page)).toHaveCount(1);
+  await expect(section(page).locator('li')).toContainText('Sin partida de Digimon World');
+  await page.keyboard.press('Tab');
+  await expect(restores(page)).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(result(page)).toHaveText('Ranura 1: se restauró la copia.');
+  await expect(result(page)).toBeFocused();
+  await expect.poll(() => local(page)).toBe(h.sha(theirs));
+  expect(await inCloud(page)).toBe(h.sha(theirs));
+  expect(await kept(page)).toEqual([h.sha(mine)]); // what is current does not take a place among the copies
+  await expect(restores(page)).toHaveCount(1); // the list stays open
+  await expect(line(page)).toContainText('Ranura 1: en la nube.');
+  // Not offered with a game open.
+  await dismiss(page);
+  await play(page);
+  await reveal(page, '#cloud-status');
+  await expect(page.locator('#cloud-versions')).toBeHidden();
+  expect(failures).toEqual([]);
+});
+
+test('a cut at each request of a choice or a restore never loses a version', async ({page}) => {
+  test.setTimeout(150000); // twelve cuts, each with its own conflict
+  await signedIn(page);
+  await activate(page);
+  const bytes = new Map(), make = tag => {
+    const card = syntheticCard({tag, prosperity: 10});
+    bytes.set(h.sha(card), card);
+    return card;
+  };
+  let tag = 0;
+  await putCloud(page, make(++tag));
+  // Two new versions over a synchronized base: a conflict.
+  const conflict = async () => {
+    const mine = make(++tag), theirs = make(++tag);
+    await putCloud(page, theirs);
+    await h.card(page, 0, mine);
+    await compare(page);
+    return [h.sha(mine), h.sha(theirs)];
+  };
+  const everywhere = async () => [await local(page), await inCloud(page), ...await kept(page)];
+  // lost: the request arrives and its answer does not.
+  const cut = async (pattern, method, lost) => {
+    let done = false;
+    await page.route(pattern, async route => {
+      if (done || route.request().method() !== method) return route.continue();
+      done = true;
+      if (lost) await route.fetch();
+      await route.abort();
+    });
+    return async () => { expect(done).toBe(true); await page.unroute(pattern); };
+  };
+  const failed = async () => expect(result(page)).toContainText('No se pudo completar.');
+  for (const [pattern, method, button] of [['**/api/cards/0', 'PUT', 'Conservar esta'],
+    ['**/api/cards/0/versions', 'POST', 'Usar la de la nube'], ['**/api/cards/0', 'GET', 'Usar la de la nube']]) {
+    for (const lost of [false, true]) {
+      const [mine, theirs] = await conflict();
+      const end = await cut(pattern, method, lost);
+      await choice(page, button).click();
+      await failed();
+      await end();
+      expect(await everywhere()).toEqual(expect.arrayContaining([mine, theirs]));
+      expect(await local(page)).toBe(mine);
+      // Still a conflict, or solved because the upload arrived.
+      if (method === 'PUT' && lost) {
+        await expect(line(page)).toContainText('Ranura 1: en la nube.');
+        expect(await inCloud(page)).toBe(mine);
+      } else {
+        expect(await inCloud(page)).toBe(theirs);
+        await choice(page, button).click();
+        await expect(result(page)).toContainText('quedó la de');
+        expect(await everywhere()).toEqual(expect.arrayContaining([mine, theirs]));
+        expect(await inCloud(page)).toBe(button === 'Conservar esta' ? mine : theirs);
+        await expect.poll(() => local(page)).toBe(button === 'Conservar esta' ? mine : theirs);
+      }
+    }
+  }
+  // Restoring the oldest of five, which storing the local card would discard.
+  for (const [pattern, method] of [['**/api/cards/0/versions/*', 'GET'], ['**/api/cards/0/versions', 'POST'], ['**/api/cards/0', 'PUT']]) {
+    for (const lost of [false, true]) {
+      const [mine, theirs] = await conflict();
+      await section(page).locator('summary').click();
+      await expect(restores(page)).toHaveCount(5);
+      const chosen = (await kept(page))[4];
+      const end = await cut(pattern, method, lost);
+      await restores(page).last().click();
+      await failed();
+      await end();
+      expect(await everywhere()).toEqual(expect.arrayContaining([mine, theirs, chosen]));
+      expect(await local(page)).toBe(mine);
+      // Never solved by itself: the local card does not go up over anything.
+      await home(page);
+      await expect(note(page)).toContainText('Hay dos versiones de la ranura 1.');
+      expect(await inCloud(page)).toBe(method === 'PUT' && lost ? chosen : theirs);
+    }
+  }
+  // Closed in the middle of a choice.
+  const [mine, theirs] = await conflict();
+  await page.route('**/api/cards/0/versions', () => {});
+  const sent = page.waitForRequest(request => request.method() === 'POST' && request.url().endsWith('/versions'));
+  await choice(page, 'Usar la de la nube').click();
+  await sent;
+  await page.goto('about:blank');
+  await page.unroute('**/api/cards/0/versions');
+  await compare(page);
+  expect([await local(page), await inCloud(page)]).toEqual([mine, theirs]);
+  // The cloud moves while the two are shown: nothing is replaced, and they are shown again.
+  const newer = make(++tag);
+  await putCloud(page, newer);
+  await choice(page, 'Conservar esta').click();
+  await expect(result(page)).toHaveText('La partida de la nube cambió. Mirá las versiones otra vez.');
+  expect([await local(page), await inCloud(page)]).toEqual([mine, h.sha(newer)]);
+  // Every copy is whole, byte for byte.
+  for (const version of await copies(page)) {
+    const response = await page.context().request.get(`${env.origin}/api/cards/0/versions/${version.n}`, {maxRetries: 2});
+    expect((await response.body()).equals(bytes.get(version.sha256))).toBe(true);
+  }
+  // A damaged card of this browser cannot be kept: nothing changes.
+  const damaged = Buffer.from(bytes.get(mine));
+  damaged[127] ^= 1;
+  await h.card(page, 0, damaged);
+  await compare(page);
+  await expect(side(page, 'En este navegador')).toContainText('No se puede leer');
+  await choice(page, 'Usar la de la nube').click();
+  await expect(result(page)).toContainText('está dañada y no se puede guardar como copia');
+  expect([await local(page), await inCloud(page)]).toEqual([h.sha(damaged), h.sha(newer)]);
+});
+
+const localDate = page => page.evaluate(() => dwStore('cards', 'readonly', store => store.get('date0')));
+
+test('«Bajar» keeps the local card first, and each card has its date', async ({page}) => {
+  await signedIn(page);
+  await h.card(page, 0, card(1));
+  await activate(page);
+  await expect.poll(() => inCloud(page)).toBe(h.sha(card(1)));
+  await home(page);
+  await play(page);
+  const before = Date.now();
+  await save(page, card(2));
+  await expect.poll(() => inCloud(page), {timeout: 20000}).toBe(h.sha(card(2)));
+  expect(await localDate(page)).toBeGreaterThanOrEqual(before);
+  await putCloud(page, card(3));
+  await home(page);
+  await page.route('**/api/cards/0/versions', route => route.abort(), {times: 1});
+  await down(page).click();
+  await expect(note(page)).toContainText('No se pudo bajar la partida.');
+  expect(await local(page)).toBe(h.sha(card(2)));
+  await down(page).click(); // offered again by itself
+  await expect.poll(() => local(page)).toBe(h.sha(card(3)));
+  expect(await kept(page)).toContain(h.sha(card(2)));
+  const {cards} = await (await page.context().request.get(`${env.origin}/api/cards`, {maxRetries: 2})).json();
+  expect(await localDate(page)).toBe(cards[0].saved);
+});
+
+test('slot 2 is resolved and restored alone, a copy that cannot be read hides no other, and «Jugar» stops a restore', async ({page}) => {
+  await signedIn(page);
+  await h.card(page, 0, card(1));
+  await activate(page);
+  await expect.poll(() => inCloud(page)).toBe(h.sha(card(1)));
+  await putCloud(page, card(2), 1);
+  await h.card(page, 1, card(3));
+  await home(page);
+  await note(page).getByRole('button', {name: 'Elegir'}).click();
+  const two = page.locator('#cloud-slot-2');
+  await expect(two.getByRole('heading')).toBeFocused();
+  // The notes of the home were drawn again meanwhile: the focus goes to the button like the one that opened.
+  await page.evaluate(() => {
+    const notes = document.querySelector('#cloud-notes');
+    notes.replaceChildren(...Array.from(notes.children, child => child.cloneNode(true)));
+  });
+  await two.getByRole('button', {name: 'Decidir después'}).click();
+  await expect(note(page).getByRole('button', {name: 'Elegir'})).toBeFocused();
+  await home(page);
+  await note(page).getByRole('button', {name: 'Elegir'}).click();
+  await choice(page, 'Usar la de la nube').click();
+  await expect(result(page)).toContainText('Ranura 2: quedó la de la nube.');
+  await expect.poll(() => local(page, 1)).toBe(h.sha(card(2)));
+  await two.locator('summary').click();
+  await two.getByRole('button', {name: /^Restaurar/}).click();
+  await expect(result(page)).toHaveText('Ranura 2: se restauró la copia.');
+  await expect.poll(() => local(page, 1)).toBe(h.sha(card(3)));
+  expect([await inCloud(page, 1), await local(page), await inCloud(page), await kept(page)])
+    .toEqual([h.sha(card(3)), h.sha(card(1)), h.sha(card(1)), []]);
+  // Two copies, the newest answered with an error: the other one is still offered.
+  await putCloud(page, card(4), 1);
+  await h.card(page, 1, card(4));
+  await home(page);
+  await expect(line(page)).toContainText('Ranura 2: en la nube.');
+  const [newest] = await copies(page, 1);
+  await page.route(`**/api/cards/1/versions/${newest.n}`, route => route.fulfill({status: 500, body: ''}));
+  await (await reveal(page, '#cloud-slot-2 summary')).click();
+  await expect(two.locator('li')).toHaveCount(2);
+  await expect(two.locator('li').first()).toContainText('No se puede leer');
+  await expect(two.getByRole('button', {name: /^Restaurar/})).toHaveCount(1);
+  // «Jugar» while the local card is being stored: no PUT, and nothing changes.
+  let release;
+  const held = new Promise(resolve => { release = resolve; });
+  await page.route('**/api/cards/1/versions', async route => {
+    if (route.request().method() === 'POST') await held;
+    await route.continue();
+  });
+  const seen = cardRequests(page.context());
+  const sent = page.waitForRequest(request => request.method() === 'POST' && request.url().endsWith('/versions'));
+  await two.getByRole('button', {name: /^Restaurar/}).click();
+  await sent;
+  await expect(two.getByRole('button', {name: /^Restaurar/})).toBeDisabled();
+  await play(page);
+  const answered = page.waitForResponse(response => response.request().method() === 'POST');
+  release();
+  await answered;
+  await page.waitForTimeout(1000);
+  expect(seen.filter(request => request.startsWith('PUT'))).toEqual([]);
+  expect([await local(page, 1), await inCloud(page, 1)]).toEqual([h.sha(card(4)), h.sha(card(4))]);
+});
+
+test('what a card holds: the second copy of a damaged save, and names in full width', async ({page}) => {
+  await home(page);
+  const name = bytes => Buffer.from(bytes);
+  const whole = syntheticCard({prosperity: 12, hours: 3, player: name([0x82, 0x60, 0x82, 0x6d, 0x82, 0x60]), partner: name([0x82, 0x61])});
+  const describe = bytes => page.evaluate(bytes => describeCard(Uint8Array.from(bytes).buffer), Array.from(bytes));
+  const text = 'Jugador: ANA. Compañero: B. 3 h jugadas. Prosperidad 12.';
+  expect(await describe(whole)).toBe(text);
+  whole[8192 + 0x200 + 0x10] ^= 1;
+  expect(await describe(whole)).toBe(text);
+  whole[8192 + 0x200 + 0xf00 + 0x10] ^= 1;
+  expect(await describe(whole)).toBe('No se puede leer');
 });

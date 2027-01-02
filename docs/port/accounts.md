@@ -54,7 +54,7 @@ nube (N) y el de la última versión que tuvieron los dos lados (B, la base):
 | Solo hay nube | Se ofrece en el inicio; se baja al aceptar |
 | L igual a B y la fecha de N posterior a la de B | Se ofrece en el inicio; se baja al aceptar |
 | L igual a B y la fecha de N anterior (el servidor volvió a un respaldo) | Conflicto |
-| Todo lo demás | Conflicto: no se sube ni se baja, y las dos quedan como estaban. Elegir es de la historia 18.5 |
+| Todo lo demás | Conflicto: no se sube ni se baja, y las dos quedan como estaban hasta que el jugador elija |
 
 Se compara al abrir la página, al activar, un segundo después de cada escritura de una Memory card (guardado o importación) y al volver
 la conexión. Las comparaciones y las bajadas van de a una. Si una ranura falla, la otra sigue, y se reintenta esperando 5 s, 10 s, 20 s y
@@ -68,17 +68,38 @@ local cambió o si mientras tanto se abrió el Juego.
 
 El estado está en IndexedDB, `settings`, clave `cloud`: `{account, enabled, fresh, slots: [{base, saved, pending}]}`.
 
+### Conflictos y copias anteriores (historia 18.5)
+
+«Cuenta» muestra las dos versiones de una ranura en conflicto, cada una con su fecha (la local, cuándo se escribió en este navegador;
+las tarjetas escritas antes de esta historia no la tienen) y lo que hay en ella, leído en la página: jugador, compañero, horas y
+prosperidad. «Conservar esta» sube la local con la de la nube como base. «Usar la de la nube» sube la local como copia anterior y recién
+entonces baja la otra. «Decidir después» no toca nada. Ninguna es la opción por defecto.
+
+Antes de reemplazar una Memory card de este navegador, también al aceptar «Bajar», se la sube como copia; si eso falla, no se
+reemplaza. Una tarjeta dañada o ilegible no se puede guardar, así que tampoco se reemplaza (importar otra desde «Datos» sigue
+disponible).
+
+Restaurar una copia la vuelve a subir como versión actual y después la escribe en la ranura; no borra las otras. Antes se olvida la base:
+si se corta en el medio, quedan como conflicto y nada se sube solo. No se ofrece con el Juego abierto.
+
+Una copia guardada sin pasar a ser la actual no necesita marca en la base: la actual sigue siendo la fila más nueva, así que en la misma
+transacción se la mueve arriba. El mismo contenido no se guarda dos veces como copia anterior. `X-Card-Keep` nombra la copia que se va a
+restaurar, para que guardar la local no descarte justo esa.
+
 **Rutas**, todas sobre la cuenta de la sesión (la dirección solo nombra la ranura):
 
 | Ruta | Respuesta |
 |---|---|
 | `GET /api/cards` | `{account, cards: [{slot, sha256, saved}]}` |
 | `GET /api/cards/0` y `/1` | Los 131.072 bytes, o 404 |
+| `GET /api/cards/<ranura>/versions` | `{versions: [{n, sha256, saved}]}`: las copias anteriores, la más nueva primero |
+| `GET /api/cards/<ranura>/versions/<n>` | Los 131.072 bytes, o 404 |
+| `POST /api/cards/<ranura>/versions` | Guarda una copia anterior sin cambiar la actual. Cuerpo y `X-Card-Sha256` como en `PUT`; `X-Card-Keep` opcional. Exige `Origin`. 409 si la ranura está vacía |
 | `PUT /api/cards/0` y `/1` | Cuerpo: la tarjeta. `X-Card-Sha256` y `X-Card-Base` (un hash o `none`). Exige `Origin`. 409 si la base no es la actual; 400 si no es una Memory card |
 
 El servidor acepta 131.072 bytes con cabecera `MC`, las sumas de la cabecera y del directorio correctas y una cadena de bloques
-coherente por archivo (`port/server/card.mjs`). Compara y cambia en una transacción. Cada subida es una copia nueva; quedan la actual y
-5 anteriores por ranura.
+coherente por archivo (`port/server/card.mjs`). Compara y cambia en una transacción. Cada subida es una versión nueva; quedan la actual y
+5 copias anteriores por ranura.
 
 ## Respaldos
 

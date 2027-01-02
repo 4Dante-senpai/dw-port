@@ -5,8 +5,8 @@ import http from 'node:http';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {validCard} from './card.mjs';
-import {SESSION_DAYS, backup, closeSession, listCards, open, openSession, readCard, readable, setNickname, signIn, useSession,
-  writeCard} from './db.mjs';
+import {SESSION_DAYS, backup, closeSession, keepCard, listCards, listCopies, open, openSession, readCard, readCopy, readable,
+  setNickname, signIn, useSession, writeCard} from './db.mjs';
 import {fakeProvider} from './fake.mjs';
 import {oidc, sha256} from './oidc.mjs';
 
@@ -99,24 +99,39 @@ export function routes(db, {origin, name, provider, log = console.log, now = Dat
   // The header of a 429 over the writes of an account: the seconds left of the current minute.
   const retry = () => ({'Retry-After': String(60 - Math.floor(now() / 1000) % 60)});
   // Story 18.4: always the card of the account of the session; the address names only the slot.
-  const card = slot => ({
-    GET: request => {
-      const account = session(request);
-      if (!account) return [401, {error: 'signed out'}];
-      const data = readCard(db, account.id, slot);
-      return data ? [200, Buffer.from(data)] : [404, {error: 'not found'}];
-    },
-    PUT: (request, body) => {
-      if (foreign(request)) return [403, {error: 'forbidden'}];
-      const account = session(request);
-      if (!account) return [401, {error: 'signed out'}];
+  const signed = handler => (request, body) => {
+    const account = session(request);
+    return account ? handler(account, request, body) : [401, {error: 'signed out'}];
+  };
+  const bytes = data => data ? [200, Buffer.from(data)] : [404, {error: 'not found'}];
+  // A card that arrives: from the page, signed in, within the limit, whole and what its hash says.
+  const upload = handler => (request, body) => {
+    if (foreign(request)) return [403, {error: 'forbidden'}];
+    return signed(account => {
       if (!writes(account.id)) return [429, {error: 'too many writes'}, retry()];
-      const sha = createHash('sha256').update(body).digest('hex'), base = request.headers['x-card-base'];
-      if (request.headers['x-card-sha256'] !== sha || !/^(none|[0-9a-f]{64})$/.test(base) || !validCard(body))
-        return [400, {error: 'not a Memory card'}];
+      const sha = createHash('sha256').update(body).digest('hex');
+      if (request.headers['x-card-sha256'] !== sha || !validCard(body)) return [400, {error: 'not a Memory card'}];
+      return handler(account, sha, request, body);
+    })(request, body);
+  };
+  const card = slot => ({
+    GET: signed(account => bytes(readCard(db, account.id, slot))),
+    PUT: upload((account, sha, request, body) => {
+      const base = request.headers['x-card-base'];
+      if (!/^(none|[0-9a-f]{64})$/.test(base)) return [400, {error: 'not a Memory card'}];
       const saved = writeCard(db, account.id, slot, {sha256: sha, base, data: body}, {now: now()});
       return saved === null ? [409, {error: 'conflict'}] : [200, {sha256: sha, saved}];
-    },
+    }),
+  });
+  // Story 18.5: the previous copies. A POST adds one without changing the card of the slot.
+  const copies = slot => ({
+    GET: signed(account => [200, {versions: listCopies(db, account.id, slot)}]),
+    POST: upload((account, sha, request, body) =>
+      keepCard(db, account.id, slot, {sha256: sha, data: body}, {keep: Number(request.headers['x-card-keep']) || 0, now: now()})
+        ? [200, {sha256: sha}] : [409, {error: 'conflict'}]),
+  });
+  const copy = slot => ({
+    GET: signed((account, request) => bytes(readCopy(db, account.id, slot, Number(/\d+(?=$|\?)/.exec(request.url)[0])))),
   });
 
   return {
@@ -193,6 +208,10 @@ export function routes(db, {origin, name, provider, log = console.log, now = Dat
     }},
     '/api/cards/0': card(0),
     '/api/cards/1': card(1),
+    '/api/cards/0/versions': copies(0),
+    '/api/cards/1/versions': copies(1),
+    '/api/cards/0/versions/:n': copy(0),
+    '/api/cards/1/versions/:n': copy(1),
     '/api/logout': {POST: request => {
       if (foreign(request)) return [403, {error: 'forbidden'}];
       const token = cookies(request)[SESSION];
@@ -230,7 +249,8 @@ export function createServer(table, log = console.log) {
       tooLarge();
     });
     request.on('end', async () => {
-      const route = Object.hasOwn(table, path) && table[path];
+      const name = Object.hasOwn(table, path) ? path : path.replace(/\/\d{1,15}$/, '/:n');
+      const route = !path.includes('/:') && Object.hasOwn(table, name) && table[name]; // ":n" is not an address
       if (!route) return reply(404, {error: 'not found'});
       const handler = route[request.method === 'HEAD' ? 'GET' : request.method];
       if (!handler) return reply(405, {error: 'method not allowed'}, {Allow: Object.keys(route).join(', ')});
