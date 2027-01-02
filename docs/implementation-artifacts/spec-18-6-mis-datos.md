@@ -2,7 +2,7 @@
 title: 'Historia 18.6: Mis datos'
 type: 'feature'
 created: '2027-01-02'
-status: 'in-progress'
+status: 'done'
 route: 'dispatch'
 baseline_commit: 'e5ba72b9e61e534dc20a59fbaa680abffeb0a89f'
 review_loop_iteration: 0
@@ -52,11 +52,11 @@ context: ['{project-root}/docs/implementation-artifacts/epic-18-context.md', '{p
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `port/server/server.mjs`, `db.mjs` -- `GET /api/export` (JSON, con la lista de versiones) y `DELETE /api/me` con la confirmación
-- [ ] `port/web/dev/index.html` -- «Mis datos»
-- [ ] `port/server/test.mjs`, `port/web/tests/cloud.spec.cjs` -- la matriz; después de borrar, los bytes de la tarjeta y el `sub` no están en la base ni en su WAL
-- [ ] `docs/port/accounts.md`
-- [ ] `port/web/dev/index.html` -- el inicio dice que «las partidas quedan solo en este dispositivo»: con la nube activa es falso. Corregir el texto (y sus pruebas)
+- [x] `port/server/server.mjs`, `db.mjs` -- `GET /api/export` (JSON, con la lista de versiones) y `DELETE /api/me` con la confirmación
+- [x] `port/web/dev/index.html` -- «Mis datos»
+- [x] `port/server/test.mjs`, `port/web/tests/cloud.spec.cjs` -- la matriz; después de borrar, los bytes de la tarjeta y el `sub` no están en la base ni en su WAL
+- [x] `docs/port/accounts.md`
+- [x] `port/web/dev/index.html` -- el inicio dice que «las partidas quedan solo en este dispositivo»: con la nube activa es falso. Corregir el texto (y sus pruebas)
 
 **Acceptance Criteria:**
 - Given los archivos bajados, when se importan en otro navegador, then las ranuras tienen los mismos bytes
@@ -64,9 +64,28 @@ context: ['{project-root}/docs/implementation-artifacts/epic-18-context.md', '{p
 
 ## Implementation Notes
 
+- El `.json` no lleva la huella de las sesiones: no sirve fuera del servidor.
+- Los enlaces de la descarga quedan a la vista, porque un navegador puede no guardar varios archivos de una vez.
+- Cambio frente a la matriz: sin red, la página no afirma que «la cuenta sigue», porque la respuesta pudo perderse después del borrado. Pregunta a
+  `/api/me` y, si tampoco contesta, dice que no se sabe.
+- Si otro proceso está leyendo la base, los bytes borrados siguen en el WAL hasta la pasada siguiente (se reintenta cada minuto).
+
 ## Spec Change Log
 
 ## Review Triage Log
+
+| Hallazgo | Veredicto | Evidencia |
+|---|---|---|
+| «Tu cuenta sigue» con la cuenta ya borrada: respuesta perdida, fallo local tras el 204 o error al vaciar el WAL | high | Cierto, por tres caminos. Corregido y probado |
+| El vaciado del WAL espera 5 s a un lector y nginx corta a los 4 s | medium | Cierto. No espera; se reintenta cada minuto |
+| El vaciado comparte el `try` con el respaldo | medium | Cierto. Separado |
+| Un segundo DELETE mientras corre el primero | low | Cierto. Campo y botón deshabilitados |
+| Descargar mientras se sale no hace nada y no lo dice | low | Cierto. Lo dice |
+| Apodo con dos espacios o en otra forma Unicode: la confirmación no coincide nunca | medium | Cierto. Corregido |
+| La lista de borrados conserva número y fecha 15 días y no se dice | medium | Cierto. Está en la página y en la documentación |
+| Sin prueba: sesión vencida, apodo cambiado en otro equipo, enlaces tras «Salir», lector concurrente | medium | Cierto. Pruebas agregadas |
+| La descarga no es una foto única si otro equipo sube a la vez | low | Real; falla entera, lo dice y se repite. Rechazado |
+| Otro equipo conserva el registro `cloud` de la cuenta borrada | low | Número sin dueño en su propio navegador; se limpia al entrar otra cuenta. Rechazado |
 
 ## Verification
 

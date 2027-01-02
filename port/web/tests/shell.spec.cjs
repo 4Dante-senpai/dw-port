@@ -51,6 +51,7 @@ test('a second tab waits for the dw1-game lock without starting anything', async
   await expect(page.locator('#launcher')).toBeVisible();
   await expect(page.locator('#welcome')).toBeVisible();
   await expect(page.locator('#legal')).toContainText('No se distribuye ningún dato del juego');
+  await expect(page.locator('#legal')).toContainText('salvo que actives «Partidas en la nube»');
   await expect(page.locator('#welcome')).toContainText('SLUS-01032');
   // The first time there is only the request for the disc; Memory cards and data are in Opciones.
   await expect(page.locator('#drop-zone')).toBeVisible();

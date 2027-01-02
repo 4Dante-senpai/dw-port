@@ -1,4 +1,4 @@
-// node --test port/server/test.mjs: the I/O matrices of stories 18.2, 18.3 and 18.4.
+// node --test port/server/test.mjs: the I/O matrices of stories 18.2, 18.3, 18.4 and 18.6.
 import assert from 'node:assert';
 import {spawn, spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
@@ -11,7 +11,7 @@ import {join} from 'node:path';
 import {test} from 'node:test';
 import {fileURLToPath} from 'node:url';
 import {prosperity, validCard} from './card.mjs';
-import {MIGRATIONS, PREVIOUS_COPIES, backup, deleteAccount, open, openExisting, restore, stats, writeCard} from './db.mjs';
+import {MIGRATIONS, PREVIOUS_COPIES, backup, deleteAccount, emptyLog, open, openExisting, restore, stats, writeCard} from './db.mjs';
 import {fakeProvider} from './fake.mjs';
 import {oidc} from './oidc.mjs';
 import {BODY_LIMIT, LIMITS, configure, createServer, routes} from './server.mjs';
@@ -217,7 +217,7 @@ async function accounts(t, {claims, data, backups, origin = 'http://dw1.test', n
   const fake = fakeProvider(origin, {claims});
   let url;
   const provider = oidc({...fake.config, discovery: () => `${url}/api/fake/.well-known/openid-configuration`});
-  const table = {...routes(db, {origin, name: 'fake', provider, log: line => lines.push(line), now, limits, timeout}), ...fake.routes};
+  const table = {...routes(db, {origin, name: 'fake', provider, backups, log: line => lines.push(line), now, limits, timeout}), ...fake.routes};
   ({url} = await serve(t, table));
   return {db, url, table, lines, data, backups, origin};
 }
@@ -704,4 +704,87 @@ test('60 writes a minute per account, with Retry-After', async t => {
   assert.deepStrictEqual([refused.status, refused.headers.get('retry-after')], [429, '45']);
   time += 45000;
   assert.strictEqual((await put(player, 0, card)).status, 200);
+});
+
+const erase = (player, confirm, headers = {Origin: 'http://dw1.test'}) =>
+  player.go('/api/me', {method: 'DELETE', body: JSON.stringify({confirm}), headers});
+
+test('the export holds everything kept of the account, and of no other', async t => {
+  let time = NOW;
+  const service = await accounts(t, {now: () => time}), player = browser(service), beto = browser(service);
+  await player.enter('ana');
+  await beto.enter('beto');
+  await put(beto, 0, syntheticCard({tag: 9}));
+  const export_ = async () => (await player.go('/api/export')).json;
+  let data = await export_();
+  assert.deepStrictEqual([data.provider, data.subject, data.nickname, data.created, data.cards],
+    ['fake', 'ana', null, new Date(NOW).toISOString(), []]);
+  assert.deepStrictEqual(data.sessions, [{used: new Date(NOW).toISOString(), expires: new Date(NOW + 90 * DAY).toISOString()}]);
+  const first = syntheticCard({tag: 1}), second = syntheticCard({tag: 2});
+  await put(player, 0, first);
+  time += 1000;
+  await put(player, 0, second, first);
+  await put(player, 1, first);
+  data = await export_();
+  assert.deepStrictEqual(data.cards.map(({slot, sha256, current}) => [slot, sha256, current]),
+    [[0, hash(second), true], [0, hash(first), false], [1, hash(first), true]]);
+  assert.ok((await player.go(`/api/cards/0/versions/${data.cards[1].n}`)).bytes.equals(first));
+  assert.strictEqual((await browser(service).go('/api/export')).status, 401);
+});
+
+test('deleting the account asks for the confirmation and leaves nothing of it in the data folder', async t => {
+  const service = await accounts(t), one = browser(service), two = browser(service), beto = browser(service);
+  await one.enter('ana-unmistakable');
+  await two.enter('ana-unmistakable');
+  await beto.enter('beto');
+  // Bytes nobody else has, all over the card.
+  const marked = tag => { const card = syntheticCard({tag}); card.fill(`secret-of-ana-${tag} `, 16 * 8192 - 60000, 16 * 8192 - 1); return card; };
+  const first = marked(1), second = marked(2), his = syntheticCard({tag: 3});
+  assert.strictEqual((await put(one, 0, first)).status, 200);
+  assert.strictEqual((await put(one, 0, second, first)).status, 200);
+  assert.strictEqual((await put(beto, 0, his)).status, 200);
+  const held = () => readdirSync(service.data).filter(name => {
+    const bytes = readFileSync(join(service.data, name));
+    return bytes.includes('ana-unmistakable') || bytes.includes('secret-of-ana');
+  });
+  assert.notDeepStrictEqual(held(), []);
+  const id = (await one.go('/api/cards')).json.account;
+  for (const wrong of ['', 'borrar', 'Ana', undefined, 7]) assert.strictEqual((await erase(one, wrong)).status, 400);
+  assert.strictEqual((await one.go('/api/me', {method: 'DELETE', headers: {Origin: service.origin}})).status, 400);
+  assert.strictEqual((await erase(one, 'BORRAR', {Origin: 'http://evil.test'})).status, 403);
+  assert.strictEqual((await erase(browser(service), 'BORRAR')).status, 401);
+  await one.rename('Ana');
+  assert.strictEqual((await erase(one, 'BORRAR')).status, 400); // with a nickname, that is what is written
+  assert.strictEqual(count(service.db, 'accounts'), 2);
+  const deleted = await erase(one, ' Ana ');
+  assert.deepStrictEqual([deleted.status, deleted.text, one.jar.size], [204, '', 0]);
+  assert.deepStrictEqual(held(), []);
+  assert.match(readFileSync(join(service.backups, 'deleted.txt'), 'utf8'), new RegExp(`^${id} `, 'm'));
+  assert.deepStrictEqual([count(service.db, 'accounts'), count(service.db, 'sessions'), count(service.db, 'cards')], [1, 1, 1]);
+  assert.strictEqual((await two.go('/api/cards')).status, 401); // the other device
+  assert.ok((await beto.go('/api/cards/0')).bytes.equals(his));
+  await one.enter('ana-unmistakable');
+  assert.deepStrictEqual([await one.me(), await cardsOf(one)], [null, []]);
+  assert.notStrictEqual((await one.go('/api/cards')).json.account, id);
+});
+
+test('with another process reading, deleting answers at once and the next pass empties the log', async t => {
+  const service = await accounts(t), player = browser(service);
+  await player.enter('ana');
+  const card = syntheticCard();
+  card.fill('secret-of-ana ', 16 * 8192 - 60000, 16 * 8192 - 1);
+  assert.strictEqual((await put(player, 0, card)).status, 200);
+  const reader = openExisting(service.data);
+  reader.exec('BEGIN');
+  reader.prepare('SELECT count(*) FROM cards').get();
+  const started = Date.now();
+  assert.strictEqual((await erase(player, 'BORRAR')).status, 204);
+  assert.ok(Date.now() - started < 3000, 'it did not wait for the reader'); // the busy timeout is 5 s
+  assert.ok(readFileSync(join(service.data, 'dw1.db-wal')).includes('secret-of-ana'));
+  assert.match(service.lines.join('\n'), /could not be emptied/);
+  assert.strictEqual(emptyLog(service.db), false);
+  reader.exec('COMMIT');
+  reader.close();
+  assert.strictEqual(emptyLog(service.db), true);
+  for (const name of readdirSync(service.data)) assert.ok(!readFileSync(join(service.data, name)).includes('secret-of-ana'), name);
 });

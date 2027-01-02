@@ -3,6 +3,7 @@
 const {test, expect} = require('/opt/node_modules/@playwright/test');
 const {spawnSync} = require('child_process');
 const path = require('path');
+const fs = require('fs');
 const {errors, reveal, dismiss} = require('./storage.cjs');
 const h = require('./cards_helpers.cjs');
 const {syntheticCard} = require('./card_fixture.cjs');
@@ -670,3 +671,165 @@ test('what a card holds: the second copy of a damaged save, and names in full wi
   whole[8192 + 0x200 + 0xf00 + 0x10] ^= 1;
   expect(await describe(whole)).toBe('No se puede leer');
 });
+
+// Story 18.6.
+const exportStatus = page => page.locator('#export-status');
+const erase = page => page.locator('#delete-form button');
+// Presses «Descargar mis datos» and reads what the browser saves.
+const downloadAll = async (page, count) => {
+  const saved = [];
+  page.on('download', download => saved.push(download));
+  await (await reveal(page, '#export')).click();
+  await expect.poll(() => saved.length).toBe(count);
+  return Object.fromEntries(await Promise.all(saved.map(async download =>
+    [download.suggestedFilename(), fs.readFileSync(await download.path())])));
+};
+
+test('«Mis datos» downloads every version as .mcd files that another browser imports, and the rest as .json', async ({page, browser}) => {
+  const failures = errors(page);
+  await signedIn(page);
+  await reveal(page, '#export');
+  await expect(page.locator('#my-data')).toContainText('El servidor de quien publica esta página guarda');
+  await expect(page.locator('#my-data')).toContainText('a los 14 días');
+  // A new account: only the .json.
+  const empty = await downloadAll(page, 1);
+  expect(Object.keys(empty)[0]).toMatch(/^dw1-mis-datos_[\d_-]+\.json$/);
+  expect(JSON.parse(Object.values(empty)[0])).toMatchObject({provider: 'fake', nickname: null, cards: []});
+  page.removeAllListeners('download');
+  await putCloud(page, card(1));
+  await putCloud(page, card(2));
+  await putCloud(page, card(3), 1);
+  // One fails: nothing is saved, and it can be repeated.
+  await page.route('**/api/cards/0/versions/*', route => route.abort(), {times: 1});
+  await page.locator('#export').click();
+  await expect(exportStatus(page)).toHaveText('No se pudo bajar todo y no se bajó nada. Probá de nuevo.');
+  await expect(page.locator('#export-files a')).toHaveCount(0);
+  const files = await downloadAll(page, 4), names = Object.keys(files).filter(name => name.endsWith('.mcd')).sort();
+  expect(names.map(name => name.replace(/_[\d_-]+_/, ' '))).toEqual(['dw1-ranura-1 actual.mcd', 'dw1-ranura-1 copia-1.mcd', 'dw1-ranura-2 actual.mcd']);
+  for (const name of names) expect(name).toMatch(/_\d{4}-\d\d-\d\d_\d\d-\d\d-\d\d_/);
+  const data = JSON.parse(files[Object.keys(files).find(name => name.endsWith('.json'))]);
+  expect(data.cards.map(entry => entry.file).sort()).toEqual(names);
+  await expect(page.locator('#export-files a')).toHaveCount(4);
+  // Imported in another browser, the slots have the same bytes.
+  const context = await browser.newContext({serviceWorkers: 'block'}), twin = await context.newPage();
+  await home(twin);
+  twin.on('dialog', dialog => dialog.accept());
+  await reveal(twin, '#card-slot-1');
+  for (const [name, port, bytes] of [[names[0], 0, card(2)], [names[2], 1, card(3)], [names[1], 0, card(1)]]) {
+    await h.importCard(twin, files[name], port + 1, name);
+    await expect.poll(() => local(twin, port)).toBe(h.sha(bytes));
+  }
+  await context.close();
+  expect(failures.filter(text => !/Failed to load|NetworkError|blocked/i.test(text))).toEqual([]);
+});
+
+test('deleting the account asks for the word, keeps the local cards and closes the other device', async ({page, browser}) => {
+  await signedIn(page);
+  await h.card(page, 0, card(1));
+  await activate(page);
+  await expect.poll(() => inCloud(page)).toBe(h.sha(card(1)));
+  const twin = await other(browser);
+  await h.card(twin, 0, card(2));
+  await reveal(page, '#delete-confirm');
+  await expect(page.locator('#delete-word')).toHaveText('BORRAR');
+  await expect(erase(page)).toBeDisabled();
+  await page.locator('#delete-confirm').fill('borrar');
+  await expect(erase(page)).toBeDisabled();
+  await page.locator('#nickname').fill('Ana');
+  await page.locator('#nickname-form button').click();
+  await expect(page.locator('#delete-word')).toHaveText('Ana');
+  await page.locator('#delete-confirm').fill('BORRAR');
+  await expect(erase(page)).toBeDisabled();
+  await page.locator('#delete-confirm').fill('Ana');
+  await expect(erase(page)).toBeEnabled();
+  // A DELETE that never arrives: the account stays. With the service down, nothing can be said.
+  await page.route('**/api/me', route => route.abort(), {times: 1});
+  await erase(page).click();
+  await expect(status(page)).toHaveText('No se pudo borrar. Tu cuenta sigue.');
+  await stopService();
+  await erase(page).click();
+  await expect(status(page)).toHaveText('No se sabe si se borró. Volvé a abrir la página con conexión.');
+  await expect(page.locator('#signed-in')).toBeVisible();
+  await startService();
+  await erase(page).click();
+  await expect(status(page)).toHaveText('Se borró tu cuenta. Las Memory cards de este navegador no cambiaron.');
+  await expect(page.locator('#sign-in')).toBeVisible();
+  await expect(note(page)).toBeEmpty();
+  expect(await local(page)).toBe(h.sha(card(1)));
+  expect(await page.evaluate(async () => [await settingsStore('readonly', store => store.get('account')), await readCloud()]))
+    .toEqual([undefined, undefined]);
+  const seen = apiRequests(page.context());
+  await home(page);
+  await page.waitForTimeout(500);
+  expect(seen).toEqual([]);
+  // The other device: signed out on its next request, with its card.
+  await home(twin);
+  await expect(await reveal(twin, '#account-status')).toHaveText('Tu sesión venció. Entrá de nuevo.');
+  expect(await local(twin)).toBe(h.sha(card(2)));
+  await twin.context().close();
+  // The same person again: a new and empty account, with the switch off.
+  await enter(page);
+  await expect(status(page)).toHaveText('Elegí un apodo.');
+  await expect(await reveal(page, '#cloud')).not.toBeChecked();
+  expect(await inCloud(page)).toBe(404);
+});
+
+const confirm = async (page, word) => {
+  await (await reveal(page, '#delete-confirm')).fill(word);
+  await erase(page).click();
+};
+
+test('a DELETE whose answer is lost is reported as done, with the field and the button held until then', async ({page}) => {
+  await signedIn(page);
+  let release;
+  const held = new Promise(resolve => { release = resolve; });
+  await page.route('**/api/me', async route => {
+    await held;
+    await route.fetch();
+    await route.abort();
+  }, {times: 1});
+  await confirm(page, 'BORRAR');
+  await expect(status(page)).toHaveText('Borrando…');
+  await expect(page.locator('#delete-confirm')).toBeDisabled();
+  await expect(erase(page)).toBeDisabled();
+  release();
+  await expect(status(page)).toHaveText('Se borró tu cuenta. Las Memory cards de este navegador no cambiaron.');
+  await expect(page.locator('#sign-in')).toBeVisible();
+});
+
+test('a session that ended is said before deleting or downloading; another nickname refuses; «Salir» drops the links',
+  async ({page, context, browser}) => {
+    const ended = 'Tu sesión venció. Entrá de nuevo.';
+    await signedIn(page);
+    await context.clearCookies();
+    await confirm(page, 'BORRAR');
+    await expect(status(page)).toHaveText(ended);
+    await enter(page);
+    await expect(status(page)).toHaveText('Elegí un apodo.');
+    await context.clearCookies();
+    await (await reveal(page, '#export')).click();
+    await expect(status(page)).toHaveText(ended);
+    await expect(page.locator('#export-files a')).toHaveCount(0);
+    await enter(page);
+    await expect(status(page)).toHaveText('Elegí un apodo.');
+    // Two spaces in a row are shown and asked for as they are.
+    await page.locator('#nickname').fill('Ana  B');
+    await page.locator('#nickname-form button').click();
+    await expect(page.locator('#delete-word')).toHaveText('Ana  B', {useInnerText: true});
+    // Another device changes the nickname: this one still asks for the old one, and the account stays.
+    const second = await browser.newContext({serviceWorkers: 'block'}), twin = await second.newPage();
+    await home(twin);
+    await enter(twin);
+    await (await reveal(twin, '#nickname')).fill('Beto');
+    await twin.locator('#nickname-form button').click();
+    await expect(status(twin)).toHaveText('Apodo guardado.');
+    await confirm(page, 'Ana  B');
+    await expect(status(page)).toHaveText('La confirmación no coincide. Volvé a abrir la página y probá de nuevo.');
+    await expect(page.locator('#signed-in')).toBeVisible();
+    await (await reveal(twin, '#export')).click();
+    await expect(twin.locator('#export-files a')).toHaveCount(1);
+    await twin.locator('#sign-out').click();
+    await expect(twin.locator('#sign-in')).toBeVisible();
+    await expect(twin.locator('#export-files a')).toHaveCount(0);
+    await second.close();
+  });

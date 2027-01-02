@@ -255,11 +255,42 @@ function deletedList(backupDir) {
   return existsSync(list) ? readFileSync(list, 'utf8').split('\n').filter(Boolean).map(line => line.split(' ')) : [];
 }
 
+// Story 18.6: everything kept of an account. The cards themselves are downloaded one by one.
+export function exportAccount(db, id) {
+  const iso = time => new Date(time).toISOString(), slots = new Set();
+  const account = db.prepare('SELECT id, provider, subject, nickname, created FROM accounts WHERE id = ?').get(id);
+  const sessions = db.prepare('SELECT used FROM sessions WHERE account = ? ORDER BY used DESC').all(id)
+    .map(({used}) => ({used: iso(used), expires: iso(used + SESSION_DAYS * DAY)}));
+  // The first row of a slot is its current card, the others its previous copies.
+  const cards = db.prepare('SELECT slot, copy AS n, sha256, saved FROM cards WHERE account = ? ORDER BY slot, copy DESC').all(id)
+    .map(card => {
+      const current = !slots.has(card.slot);
+      slots.add(card.slot);
+      return {...card, saved: iso(card.saved), current};
+    });
+  return {account: account.id, provider: account.provider, subject: account.subject, nickname: account.nickname,
+    created: iso(account.created), sessions, cards};
+}
+
+// secure_delete zeroes the database, but the log keeps the old pages until it is emptied. Never waits for a reader,
+// which would hold the whole service, and never throws: false if the log could not be emptied.
+export function emptyLog(db) {
+  try {
+    db.exec('PRAGMA busy_timeout = 0');
+    return !db.prepare('PRAGMA wal_checkpoint(TRUNCATE)').get().busy;
+  } catch {
+    return false;
+  } finally {
+    db.exec('PRAGMA busy_timeout = 5000');
+  }
+}
+
 // The list is written first, so that a restore cannot bring the account back.
 export function deleteAccount(db, backupDir, id, {now = Date.now()} = {}) {
   // The leading newline keeps an id off a line that an interrupted append left unfinished.
   appendFileSync(join(backupDir, 'deleted.txt'), `\n${id} ${day(now)}\n`, {flush: true});
-  db.prepare('DELETE FROM accounts WHERE id = ?').run(id);
+  db.prepare('DELETE FROM accounts WHERE id = ?').run(id); // one statement: sessions and cards go with it, or nothing
+  return emptyLog(db); // false: the account is gone, but its bytes are still in the log
 }
 
 // Throws while another process has the database open. A damaged one does not stop a restore.
