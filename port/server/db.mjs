@@ -3,6 +3,7 @@ import {appendFileSync, copyFileSync, existsSync, fsyncSync, openSync, closeSync
   renameSync, rmSync, statSync, writeFileSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
 import {join} from 'node:path';
+import {prosperity} from './card.mjs';
 
 // node:sqlite says it is experimental on Node 24. Only that warning is silenced.
 const emitWarning = process.emitWarning;
@@ -18,7 +19,12 @@ export const MIGRATIONS = [
      nickname TEXT, created INTEGER NOT NULL, UNIQUE (provider, subject)) STRICT;
    CREATE TABLE sessions (hash TEXT PRIMARY KEY, account TEXT NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
      used INTEGER NOT NULL) STRICT;`,
+  // The newest row of an account and slot is its Memory card; the older ones are its previous copies.
+  `CREATE TABLE cards (copy INTEGER PRIMARY KEY, account TEXT NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+     slot INTEGER NOT NULL CHECK (slot IN (0, 1)), sha256 TEXT NOT NULL, saved INTEGER NOT NULL, data BLOB NOT NULL) STRICT;
+   CREATE INDEX cards_slot ON cards (account, slot);`,
 ];
+export const PREVIOUS_COPIES = 5;
 const KEEP_DAYS = 14, LIST_DAYS = 15, DAY = 86400000;
 const BACKUP_NAME = /^dw1-(\d{4}-\d\d-\d\d)(-[\w-]+)?\.db(-wal)?$/;
 const day = time => new Date(time).toISOString().slice(0, 10);
@@ -98,7 +104,52 @@ export function readable(db) {
   }
 }
 
-export const stats = db => ({accounts: db.prepare('SELECT count(*) AS n FROM accounts').get().n});
+const accountCount = db => db.prepare('SELECT count(*) AS n FROM accounts').get().n;
+
+// Totals only, computed when asked: nothing of this is stored, and no row is per account.
+export function stats(db, {now = Date.now()} = {}) {
+  const totals = {accounts: accountCount(db), cards: 0, changed_30d: 0, with_game: 0,
+    prosperity: {'0-19': 0, '20-49': 0, '50-79': 0, '80+': 0}};
+  for (const {saved, data} of db.prepare('SELECT saved, data FROM cards WHERE copy IN (SELECT max(copy) FROM cards GROUP BY account, slot)').iterate()) {
+    totals.cards++;
+    if (saved > now - 30 * DAY) totals.changed_30d++;
+    const city = prosperity(Buffer.from(data));
+    if (city === null) continue;
+    totals.with_game++;
+    totals.prosperity[city < 20 ? '0-19' : city < 50 ? '20-49' : city < 80 ? '50-79' : '80+']++;
+  }
+  return totals;
+}
+
+const current = (db, account, slot, columns) =>
+  db.prepare(`SELECT ${columns} FROM cards WHERE account = ? AND slot = ? ORDER BY copy DESC LIMIT 1`).get(account, slot);
+
+export const listCards = (db, account) => [0, 1].flatMap(slot => {
+  const card = current(db, account, slot, 'sha256, saved');
+  return card ? [{slot, ...card}] : [];
+});
+export const readCard = (db, account, slot) => current(db, account, slot, 'data')?.data ?? null;
+
+// Compare and change in one transaction. base: the hash the upload starts from, or "none". Gives when the card was
+// saved, or null if the current one is not the base. The same content again changes nothing.
+export function writeCard(db, account, slot, {sha256, base, data}, {now = Date.now()} = {}) {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const card = current(db, account, slot, 'sha256, saved');
+    let saved = card?.sha256 === sha256 ? card.saved : null;
+    if (saved === null && (card?.sha256 ?? 'none') === base) {
+      db.prepare('INSERT INTO cards (account, slot, sha256, saved, data) VALUES (?, ?, ?, ?, ?)').run(account, slot, sha256, now, data);
+      db.prepare(`DELETE FROM cards WHERE account = ?1 AND slot = ?2 AND copy NOT IN
+        (SELECT copy FROM cards WHERE account = ?1 AND slot = ?2 ORDER BY copy DESC LIMIT ${PREVIOUS_COPIES + 1})`).run(account, slot);
+      saved = now;
+    }
+    db.exec('COMMIT');
+    return saved;
+  } catch (error) {
+    if (db.isTransaction) db.exec('ROLLBACK');
+    throw error;
+  }
+}
 
 export const SESSION_DAYS = 90;
 
@@ -106,7 +157,7 @@ export const SESSION_DAYS = 90;
 export function signIn(db, provider, subject, {limit, now = Date.now()}) {
   const found = db.prepare('SELECT id FROM accounts WHERE provider = ? AND subject = ?').get(provider, subject);
   if (found) return found.id;
-  if (stats(db).accounts >= limit) return null;
+  if (accountCount(db) >= limit) return null;
   const id = randomUUID();
   db.prepare('INSERT INTO accounts VALUES (?, ?, ?, NULL, ?)').run(id, provider, subject, now);
   return id;

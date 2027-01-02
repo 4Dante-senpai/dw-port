@@ -133,7 +133,8 @@
   #slot-list li { display: flex; flex-direction: column; gap: 6px; padding-bottom: 14px; background: var(--raise); }
   #slot-list img, #slot-list .empty { width: 100%; aspect-ratio: 16 / 10; object-fit: contain; background: #05070e; }
   #nickname { min-height: 40px; max-width: 100%; padding: 4px 8px; border: 1px solid var(--line); background: var(--panel); }
-  #account-status:empty { display: none; }
+  #account-status:empty, #cloud-status:empty { display: none; }
+  #cloud-notes > p { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0; }
   #slot-list input { min-height: 40px; margin: 0 12px; padding: 4px 8px; border: 1px solid var(--line); background: var(--panel); }
   #slot-list p { padding: 0 14px; color: var(--soft); font-size: 14px; }
   #slot-list li > div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding: 0 12px; }
@@ -412,6 +413,7 @@
     <div id="notes">
       <p id="storage-warning"></p>
       <p id="update-status" role="status"></p>
+      <div id="cloud-notes" role="status"></div>
     </div>
   </main>
 </section>
@@ -479,6 +481,8 @@
       <div id="signed-in" hidden>
         <p class="set only-playing">Apodo <strong id="nickname-shown"></strong></p>
         <form id="nickname-form" class="set only-launcher"><label for="nickname">Apodo</label><div><input id="nickname" autocomplete="off"> <button>Guardar</button></div></form>
+        <div class="set only-launcher"><div><h3>Partidas en la nube</h3><p id="cloud-about">Suben tus Memory cards y nada más. El servidor las lee para sacar métricas.</p></div><input id="cloud" type="checkbox" aria-label="Partidas en la nube" aria-describedby="cloud-about"></div>
+        <div id="cloud-status" class="note" role="status"></div>
         <p class="note only-launcher"><button id="sign-out">Salir</button></p>
       </div>
       <p class="note" id="account-status" role="status"></p>
@@ -1918,6 +1922,7 @@ async function cardsEditor() {
         Object.assign(slot, {state: 'Con datos', data, existing: true, writable: true});
         render(); message.textContent = 'Memory card importada en la ranura ' + (port + 1) + '.';
         requestPersistence();
+        cloudChanged();
       } catch (error) { message.textContent = error.message; }
       finally { input.value = ''; input.disabled = false; cardImports.delete(pending); complete(); }
     };
@@ -1966,7 +1971,7 @@ async function attachCards() {
     if (!copy || copy.seq <= slot.scheduled) return;
     slot.scheduled = copy.seq;
     const job = dwStore('cards', 'readwrite', store => store.put(copy.data, port), {durability: 'strict'})
-      .then(() => { slot.persisted = copy.seq; }, error => {
+      .then(() => { slot.persisted = copy.seq; cloudChanged(); }, error => {
         slot.failures++; if (slot.scheduled === copy.seq) slot.scheduled = slot.persisted;
         cardWarning(error);
       }).finally(() => jobs.delete(job));
@@ -2209,6 +2214,204 @@ function inputControls() {
     requestAnimationFrame(frame);
   })();
 }
+// Partidas en la nube (story 18.4, docs/port/accounts.md). Off until the player turns it on. The Game only uses the Memory
+// cards in IndexedDB: this compares each one with the server's and with the last one both had (base), by SHA-256.
+// Record "cloud" in "settings": {account, enabled, fresh, slots: [{base, saved, pending}]}. saved is when the server got the
+// base; pending, the hash of an upload not answered; fresh, that the switch was turned on and no account has used it yet.
+let cloudChanged = () => {}; // a Memory card of this browser was written
+const sha256 = async data => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', data)), b => b.toString(16).padStart(2, '0')).join('');
+const readCloud = () => settingsStore('readonly', store => store.get('cloud'));
+// Read, change and write in one transaction: a synchronization under way and the switch must not undo each other.
+function changeCloud(change) {
+  return dwStore('settings', 'readwrite', store => {
+    const request = store.get('cloud');
+    request.onsuccess = () => store.put(change(request.result ?? {enabled: false, slots: [{}, {}]}), 'cloud');
+    return request;
+  }, undefined, false);
+}
+function sameCard(a, b) {
+  if (!(a instanceof ArrayBuffer) || !(b instanceof ArrayBuffer)) return a === b;
+  const other = new Uint8Array(b);
+  return a.byteLength === b.byteLength && new Uint8Array(a).every((byte, i) => byte === other[i]);
+}
+function cloudSync(api, expired) {
+  const box = $('#cloud'), panel = $('#cloud-status'), notes = $('#cloud-notes');
+  let tail = Promise.resolve(), waiting = false, stopped = false, timer, delay = 0, notBefore = 0, shown = '';
+  const rejected = []; // per slot: {hash, damaged} of a card the server refused, not sent again
+  // lines: for Opciones. items: for the home, [text, button text, action].
+  function show(lines = [], items = []) {
+    const key = JSON.stringify([lines, items.map(([text]) => text)]);
+    if (key === shown) return;
+    shown = key;
+    panel.replaceChildren(...lines.map(line => make('p', line)));
+    notes.replaceChildren(...items.map(([text, label, action]) => {
+      const note = make('p', make('span', text));
+      if (label) {
+        const button = make('button', label);
+        button.onclick = () => { button.disabled = true; action(); };
+        note.append(button);
+      }
+      return note;
+    }));
+  }
+  // Never before the time a 429 asked for.
+  const later = ms => { clearTimeout(timer); timer = setTimeout(sync, Math.max(ms, notBefore - Date.now())); };
+  const request = (path, options) => api(path, {signal: AbortSignal.timeout(60000), ...options});
+  function check(response) {
+    if (response.ok) return response;
+    if (response.status === 429) notBefore = Date.now() + 1000 * (Number(response.headers.get('Retry-After')) || 60);
+    throw Object.assign(Error('HTTP ' + response.status), {status: response.status});
+  }
+  const keep = (account, port, slot) => changeCloud(state => {
+    if (state.account === account) state.slots[port] = slot;
+    return state;
+  });
+  // The player accepted the card of the server: it replaces the local one only if that one is still the one compared.
+  const download = (account, port, remote, local) => queue(async () => {
+    try {
+      if (stopped || gameStarted) return;
+      const data = await check(await request('/api/cards/' + port)).arrayBuffer();
+      if (data.byteLength !== CARD_SIZE || await sha256(data) !== remote.sha256) throw Error('not the card offered');
+      if (gameStarted) return; // never over the card of a game that is open
+      let written = false;
+      const write = dwStore('cards', 'readwrite', store => {
+        const found = store.get(port);
+        found.onsuccess = () => { if (sameCard(found.result, local)) { store.put(data, port); written = true; } };
+        return found;
+      }, {durability: 'strict'}, false);
+      // A game that starts now waits for it, as for an import.
+      const done = write.catch(() => {}).finally(() => cardImports.delete(done));
+      cardImports.add(done);
+      await write;
+      if (written) {
+        await keep(account, port, {base: remote.sha256, saved: remote.saved});
+        await cardsEditor();
+        requestPersistence();
+      }
+    } catch (error) {
+      console.warn('cloud: ' + error.message);
+      shown = '';
+      show([], [['No se pudo bajar la partida. Probá de nuevo.']]);
+      if (error.status === 401) await expired();
+      later(5000);
+      return;
+    }
+    shown = ''; // the offer again, with its button, if it still stands
+    sync();
+  });
+  async function run() {
+    if (stopped) return;
+    if (Date.now() < notBefore) return later(0);
+    const record = await settingsStore('readonly', store => store.get('account'));
+    let state = await readCloud();
+    if (!state?.enabled || record?.pending) return show();
+    if (!record) {
+      await changeCloud(old => ({...old, fresh: false}));
+      return show([], [['Partidas en la nube en pausa: volvé a entrar.']]);
+    }
+    const {account, cards} = await check(await request('/api/cards')).json();
+    // Another account than the one the switch was used with: off, and nothing remembered says anything about this one.
+    await changeCloud(old => {
+      if (old.account !== account) Object.assign(old, {account, enabled: old.enabled && !!old.fresh, slots: [{}, {}]});
+      old.fresh = false;
+      return old;
+    });
+    state = await readCloud();
+    if (!state.enabled) {
+      box.checked = false;
+      return show();
+    }
+    const lines = [], items = [];
+    let failure;
+    for (const port of [0, 1]) {
+      const say = (line, ...item) => { lines.push(`Ranura ${port + 1}: ${line}`); if (item.length) items.push(item); };
+      try {
+        const data = await dwStore('cards', 'readonly', store => store.get(port));
+        if (data !== undefined && !(data instanceof ArrayBuffer && data.byteLength === CARD_SIZE)) {
+          say('la Memory card es ilegible y no se sincroniza.');
+          continue;
+        }
+        const local = data && await sha256(data), remote = cards.find(card => card.slot === port);
+        let {base, saved, pending} = state.slots[port];
+        // Both sides have it: also an upload that arrived and whose answer did not.
+        if (remote && (remote.sha256 === local || remote.sha256 === pending)) ({sha256: base, saved} = remote);
+        if (local && local === remote?.sha256) say('en la nube.');
+        else if (local && (!remote || remote.sha256 === base)) {
+          if (!(await readCloud()).enabled) return show();
+          if (rejected[port]?.hash !== local) {
+            await keep(account, port, {base, saved, pending: local});
+            const response = await request('/api/cards/' + port, {method: 'PUT', body: data,
+              headers: {'X-Card-Sha256': local, 'X-Card-Base': remote?.sha256 ?? 'none'}});
+            // Only the service's own 400 says the card is damaged.
+            const damaged = response.status === 400 && (await response.json().catch(() => ({}))).error === 'not a Memory card';
+            if (damaged || [403, 413].includes(response.status)) rejected[port] = {hash: local, damaged};
+            else {
+              ({saved} = await check(response).json());
+              base = local;
+            }
+          }
+          if (rejected[port]?.hash !== local) say('en la nube.');
+          else if (rejected[port].damaged)
+            say('la Memory card está dañada y no se subió.', `La Memory card de la ranura ${port + 1} está dañada y no se subió a la nube.`);
+          else say('no se pudo subir.', `La Memory card de la ranura ${port + 1} no se pudo subir a la nube.`);
+        } else if (remote && (!local || local === base && remote.saved > saved)) {
+          // An older one than the base is a server that went back to a backup: not something to offer.
+          say('hay una partida más nueva en la nube.', `Hay una partida más nueva en la ranura ${port + 1} (${new Date(remote.saved).toLocaleString('es')}).`,
+            'Bajar', () => download(account, port, remote, data));
+        } else if (local) {
+          say('hay dos versiones. No se cambió ninguna.', `Hay dos versiones de la ranura ${port + 1}. No se cambió ninguna.`);
+        } else say('vacía.');
+        await keep(account, port, {base, saved});
+      } catch (error) {
+        if (error.status === 401 || error.status === 429) throw error;
+        failure = error; // the other slot goes on
+        say(error.status === 409 ? 'pendiente de subir.' // it changed meanwhile: compared again later
+          : error.status ? 'no se pudo sincronizar, se reintenta.' : 'sin conexión con tu cuenta, se reintenta.');
+      }
+    }
+    show(lines, items);
+    if (failure) throw Object.assign(failure, {shown: true});
+    delay = 0;
+  }
+  // One thing at a time, synchronizations and downloads.
+  function queue(task) {
+    tail = tail.then(task).catch(async error => {
+      console.warn('cloud: ' + error.message);
+      if (error.status === 401) return expired();
+      if (!error.shown) show(['Sin conexión con tu cuenta: las Memory cards siguen en este navegador y se sincronizan al volver.']);
+      delay = Math.min(delay ? delay * 2 : 5000, 300000);
+      later(delay);
+    }).catch(error => console.warn('cloud: ' + error.message));
+  }
+  // A call during a synchronization asks for one more after it.
+  function sync() {
+    clearTimeout(timer);
+    if (waiting) return;
+    waiting = true;
+    queue(() => { waiting = false; return run(); });
+  }
+  box.onchange = async () => {
+    const enabled = box.checked;
+    try { await changeCloud(state => ({...state, enabled, fresh: enabled})); }
+    catch {
+      box.checked = !enabled;
+      $('#account-status').textContent = 'No se pudo cambiar. Probá de nuevo.';
+      return;
+    }
+    sync();
+  };
+  readCloud().then(state => { box.checked = !!state?.enabled; sync(); }, error => console.warn('cloud: ' + error.message));
+  cloudChanged = () => later(1000); // a save writes the card more than once
+  addEventListener('online', () => later(0));
+  return {
+    sync,
+    // Nothing new starts until resume; resolves when what is under way ends.
+    stop() { stopped = true; return tail; },
+    resume() { stopped = false; sync(); },
+    // Leaving turns it off: whoever signs in next on this browser decides for their own account.
+    async off() { await changeCloud(state => ({...state, enabled: false})); box.checked = false; }
+  };
+}
 // The account (AD-19) is optional. Without having signed in nothing is asked of /api/: the record "account" in "settings"
 // says whether there is one, {nickname} or, between «Entrar» and the first answer, {pending: true}.
 async function accountPanel() {
@@ -2223,8 +2426,9 @@ async function accountPanel() {
   // On the home only: nothing covers the Game.
   const open = () => { if (!gameStarted) { setMenu('options'); showTab('account'); } };
   // A filter in front of the server redirects to another site, which the CSP blocks: the same as no network.
-  const api = (path, options) => fetch(path, {...options, signal: AbortSignal.timeout(10000)});
-  const expired = async () => { await save(); show(null, 'Tu sesión venció. Entrá de nuevo.'); };
+  const api = (path, options) => fetch(path, {signal: AbortSignal.timeout(10000), ...options});
+  const expired = async () => { await save(); show(null, 'Tu sesión venció. Entrá de nuevo.'); cloud.sync(); };
+  const cloud = cloudSync(api, expired);
   // Guardar or Salir make the answer of the first question out of date.
   let used = false;
   $('#sign-in').onclick = async () => {
@@ -2232,6 +2436,10 @@ async function accountPanel() {
     const probe = await api('/api/status', {redirect: 'manual'}).catch(() => null);
     if (gameStarted) return; // «Jugar» meanwhile: the Game is never left
     if (!probe || !probe.ok && probe.type !== 'opaqueredirect') { note.textContent = 'No se pudo conectar. Probá de nuevo.'; return; }
+    // The provider returns to the public address only, and the login cookie is of this one.
+    const {origin} = probe.ok ? await probe.json().catch(() => ({})) : {};
+    if (origin && origin !== location.origin) { note.textContent = `Para entrar, abrí la página en ${origin}.`; return; }
+    if (gameStarted) return;
     try { await save({pending: true}); }
     catch { note.textContent = 'No se pudo entrar. Probá de nuevo.'; return; }
     if (!gameStarted) location.href = '/api/login';
@@ -2254,11 +2462,15 @@ async function accountPanel() {
   };
   $('#sign-out').onclick = async () => {
     used = true;
+    // A synchronization that reaches the server after the logout would read as an expired session.
+    await cloud.stop();
     try {
       if (!(await api('/api/logout', {method: 'POST'})).ok) { note.textContent = 'No se pudo salir. Tu sesión sigue abierta.'; return; }
       await save();
       show(null);
+      await cloud.off();
     } catch { note.textContent = 'No se pudo salir: sin conexión. Tu sesión sigue abierta.'; }
+    finally { cloud.resume(); }
   };
   const result = new Map([['cancelled', 'Ingreso cancelado.'], ['failed', 'No se pudo entrar. Probá de nuevo.'],
     ['full', 'No hay lugar para cuentas nuevas.'], ['none', 'Este servidor no tiene cuentas.']]).get(location.hash.slice('#login='.length));
@@ -2279,6 +2491,7 @@ async function accountPanel() {
     if (used) return;
     await save(answer);
     show(answer, result);
+    cloud.sync();
     if (record.pending && !answer.nickname) { note.textContent = 'Elegí un apodo.'; open(); }
   } catch { if (!used) note.textContent = 'Sin conexión con tu cuenta.'; }
 }

@@ -42,7 +42,8 @@ test('the accounts service answers behind the page, with the same headers', asyn
   test.skip(!process.env.DW1_WEB_API, 'no accounts service on this server');
   const response = await request.get('/api/status'), headers = response.headers();
   expect(response.status()).toBe(200);
-  expect(await response.json()).toEqual({ok: true});
+  const {origin, ...rest} = await response.json(); // origin: only on a server with accounts
+  expect(rest).toEqual({ok: true});
   expect(headers['cache-control']).toBe('no-store');
   expect(headers['cross-origin-opener-policy']).toBe('same-origin');
   expect(headers['cross-origin-embedder-policy']).toBe('require-corp');
@@ -50,6 +51,8 @@ test('the accounts service answers behind the page, with the same headers', asyn
   expect(headers['content-security-policy']).toContain("default-src 'self'");
   expect((await request.get('/api/x')).status()).toBe(404);
   expect((await request.put('/api/status')).status()).toBe(405);
+  // A whole Memory card gets through nginx to the service, which refuses it without a session.
+  expect([401, 403]).toContain((await request.put('/api/cards/0', {data: Buffer.alloc(131072)})).status());
   // The return of a login has its own block in nginx.
   expect((await request.get('/api/callback', {maxRedirects: 0})).status()).toBe(303);
 });

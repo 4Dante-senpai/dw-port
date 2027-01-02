@@ -1,10 +1,12 @@
 // The accounts service (AD-19): it answers only under /api/, behind the nginx of the page.
-import {randomBytes} from 'node:crypto';
+import {createHash, randomBytes} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import http from 'node:http';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {SESSION_DAYS, backup, closeSession, open, openSession, readable, setNickname, signIn, useSession} from './db.mjs';
+import {validCard} from './card.mjs';
+import {SESSION_DAYS, backup, closeSession, listCards, open, openSession, readCard, readable, setNickname, signIn, useSession,
+  writeCard} from './db.mjs';
 import {fakeProvider} from './fake.mjs';
 import {oidc, sha256} from './oidc.mjs';
 
@@ -94,9 +96,32 @@ export function routes(db, {origin, name, provider, log = console.log, now = Dat
   };
   // A request that changes data comes from the page itself.
   const foreign = request => !origin || request.headers.origin !== origin;
+  // The header of a 429 over the writes of an account: the seconds left of the current minute.
+  const retry = () => ({'Retry-After': String(60 - Math.floor(now() / 1000) % 60)});
+  // Story 18.4: always the card of the account of the session; the address names only the slot.
+  const card = slot => ({
+    GET: request => {
+      const account = session(request);
+      if (!account) return [401, {error: 'signed out'}];
+      const data = readCard(db, account.id, slot);
+      return data ? [200, Buffer.from(data)] : [404, {error: 'not found'}];
+    },
+    PUT: (request, body) => {
+      if (foreign(request)) return [403, {error: 'forbidden'}];
+      const account = session(request);
+      if (!account) return [401, {error: 'signed out'}];
+      if (!writes(account.id)) return [429, {error: 'too many writes'}, retry()];
+      const sha = createHash('sha256').update(body).digest('hex'), base = request.headers['x-card-base'];
+      if (request.headers['x-card-sha256'] !== sha || !/^(none|[0-9a-f]{64})$/.test(base) || !validCard(body))
+        return [400, {error: 'not a Memory card'}];
+      const saved = writeCard(db, account.id, slot, {sha256: sha, base, data: body}, {now: now()});
+      return saved === null ? [409, {error: 'conflict'}] : [200, {sha256: sha, saved}];
+    },
+  });
 
   return {
-    '/api/status': {GET: () => readable(db) ? [200, {ok: true}] : [503, {ok: false}]},
+    // origin: where signing in works. The page says so when it was opened by another address.
+    '/api/status': {GET: () => readable(db) ? [200, {ok: true, ...provider && {origin}}] : [503, {ok: false}]},
     '/api/login': {GET: async () => {
       if (!provider) return home('none');
       if (!logins()) return busy;
@@ -153,7 +178,7 @@ export function routes(db, {origin, name, provider, log = console.log, now = Dat
         if (foreign(request)) return [403, {error: 'forbidden'}];
         const account = session(request);
         if (!account) return [401, {error: 'signed out'}];
-        if (!writes(account.id)) return [429, {error: 'Demasiados cambios. Probá en un minuto.'}];
+        if (!writes(account.id)) return [429, {error: 'Demasiados cambios. Probá en un minuto.'}, retry()];
         let value;
         try { value = nickname(JSON.parse(body.toString()).nickname); } catch { value = null; }
         if (!value) return [400, {error: 'Usá de 1 a 20 caracteres visibles.'}];
@@ -161,6 +186,13 @@ export function routes(db, {origin, name, provider, log = console.log, now = Dat
         return [200, {nickname: value}];
       },
     },
+    '/api/cards': {GET: request => {
+      const account = session(request);
+      // The account tells the page whether what it remembers of its cards is about this one.
+      return account ? [200, {account: account.id, cards: listCards(db, account.id)}] : [401, {error: 'signed out'}];
+    }},
+    '/api/cards/0': card(0),
+    '/api/cards/1': card(1),
     '/api/logout': {POST: request => {
       if (foreign(request)) return [403, {error: 'forbidden'}];
       const token = cookies(request)[SESSION];
@@ -170,7 +202,7 @@ export function routes(db, {origin, name, provider, log = console.log, now = Dat
   };
 }
 
-// routes: {path: {METHOD: (request, body) => [status, json or HTML text, headers]}}
+// routes: {path: {METHOD: (request, body) => [status, json, HTML text or bytes, headers]}}
 export function createServer(table, log = console.log) {
   const server = http.createServer({connectionsCheckingInterval: 1000}, (request, response) => {
     const started = Date.now(), path = request.url.split('?')[0];
@@ -180,9 +212,10 @@ export function createServer(table, log = console.log) {
       log(`${request.method} ${path.slice(0, 200)} ${response.statusCode} ${Date.now() - started}ms`);
     });
     const reply = (status, body, headers = {}) => {
-      const text = typeof body === 'string';
-      response.writeHead(status, {'Content-Type': text ? 'text/html; charset=utf-8' : 'application/json', 'Cache-Control': 'no-store', ...headers});
-      response.end(text ? body : JSON.stringify(body));
+      const text = typeof body === 'string', bytes = Buffer.isBuffer(body);
+      response.writeHead(status, {'Content-Type': text ? 'text/html; charset=utf-8' : bytes ? 'application/octet-stream' : 'application/json',
+        'Cache-Control': 'no-store', ...headers});
+      response.end(text || bytes ? body : JSON.stringify(body));
     };
     const tooLarge = () => {
       response.on('finish', () => request.destroy());

@@ -1,6 +1,7 @@
-// node --test port/server/test.mjs: the I/O matrices of stories 18.2 and 18.3.
+// node --test port/server/test.mjs: the I/O matrices of stories 18.2, 18.3 and 18.4.
 import assert from 'node:assert';
 import {spawn, spawnSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
 import {once} from 'node:events';
 import {existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync,
   utimesSync, writeFileSync} from 'node:fs';
@@ -9,10 +10,15 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {test} from 'node:test';
 import {fileURLToPath} from 'node:url';
-import {MIGRATIONS, backup, deleteAccount, open, openExisting, restore, stats} from './db.mjs';
+import {prosperity, validCard} from './card.mjs';
+import {MIGRATIONS, PREVIOUS_COPIES, backup, deleteAccount, open, openExisting, restore, stats, writeCard} from './db.mjs';
 import {fakeProvider} from './fake.mjs';
 import {oidc} from './oidc.mjs';
 import {BODY_LIMIT, LIMITS, configure, createServer, routes} from './server.mjs';
+import fixture from '../web/tests/card_fixture.cjs';
+
+const {syntheticCard, frame, entry} = fixture;
+const EMPTY = {cards: 0, changed_30d: 0, with_game: 0, prosperity: {'0-19': 0, '20-49': 0, '50-79': 0, '80+': 0}};
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const NOW = Date.parse('2027-03-20T12:00:00Z'), DAY = 86400000;
@@ -77,20 +83,20 @@ test('a large body is refused without reading it all', async t => {
 test('first start, then an update keeps the data after a backup; a failed one changes nothing', t => {
   const {data, backups} = folders(t);
   let db = open(data, backups, {now: NOW});
-  assert.deepStrictEqual(stats(db), {accounts: 0});
+  assert.deepStrictEqual(stats(db), {accounts: 0, ...EMPTY});
   assert.deepStrictEqual(readdirSync(backups), []);
   add(db, 'a');
   db.close();
   const broken = [...MIGRATIONS, 'CREATE TABLE extra (x); INSERT INTO missing VALUES (1)'];
   assert.throws(() => open(data, backups, {now: NOW, migrations: broken}), /missing/);
   db = openExisting(data);
-  assert.strictEqual(db.prepare('PRAGMA user_version').get().user_version, 1);
+  assert.strictEqual(db.prepare('PRAGMA user_version').get().user_version, MIGRATIONS.length);
   assert.strictEqual(db.prepare("SELECT count(*) AS n FROM sqlite_schema WHERE name = 'extra'").get().n, 0);
   db.close();
   db = open(data, backups, {now: NOW, migrations: [...MIGRATIONS, 'CREATE TABLE extra (x)']});
-  assert.deepStrictEqual([ids(db), db.prepare('PRAGMA user_version').get().user_version], [['a'], 2]);
+  assert.deepStrictEqual([ids(db), db.prepare('PRAGMA user_version').get().user_version], [['a'], MIGRATIONS.length + 1]);
   db.close();
-  assert.deepStrictEqual(readdirSync(backups), ['dw1-2027-03-20-before-v2.db']);
+  assert.deepStrictEqual(readdirSync(backups), [`dw1-2027-03-20-before-v${MIGRATIONS.length + 1}.db`]);
   // The older service against the newer database: it does not start and does not write.
   const before = readFileSync(join(data, 'dw1.db'));
   assert.throws(() => open(data, backups), /newer than this service/);
@@ -187,7 +193,7 @@ test('a damaged file or a running service leave the database as it was', async t
   assert.match(saved, /^dw1-\d{4}-\d\d-\d\d\.db$/);
   const cli = (...args) => spawnSync(process.execPath, [join(here, 'cli.mjs'), ...args],
     {env: {...process.env, DW1_DATA_DIR: data, DW1_BACKUP_DIR: backups}, encoding: 'utf8'});
-  assert.strictEqual(cli('stats').stdout, `{"accounts":0,"newest_backup":"${saved.slice(4, 14)}"}\n`);
+  assert.deepStrictEqual(JSON.parse(cli('stats').stdout), {accounts: 0, ...EMPTY, newest_backup: saved.slice(4, 14)});
   assert.strictEqual(cli('backup').status, 0);
   assert.match(cli('restore', join(backups, saved)).stderr, /stop the service/);
   server.kill('SIGTERM');
@@ -226,8 +232,8 @@ function browser(service) {
       const [, name, value] = /^([^=]+)=([^;]*)/.exec(line);
       if (/Max-Age=0/.test(line)) jar.delete(name); else jar.set(name, value);
     }
-    const text = await response.text();
-    return {status: response.status, location: response.headers.get('location'), text,
+    const bytes = Buffer.from(await response.arrayBuffer()), text = bytes.toString();
+    return {status: response.status, bytes, headers: response.headers, location: response.headers.get('location'), text,
       json: response.headers.get('content-type') === 'application/json' ? JSON.parse(text) : null};
   }
   // Up to the return address of the provider, which the caller may alter before following it.
@@ -242,6 +248,11 @@ function browser(service) {
     logout: (headers = {Origin: service.origin}) => go('/api/logout', {method: 'POST', headers})};
 }
 const count = (db, table) => db.prepare(`SELECT count(*) AS n FROM ${table}`).get().n;
+
+test('status says where to sign in when there are accounts', async t => {
+  const service = await accounts(t);
+  assert.deepStrictEqual((await browser(service).go('/api/status')).json, {ok: true, origin: 'http://dw1.test'});
+});
 
 test('first login, then the same account and nickname from another browser; only hashes and no mail are stored', async t => {
   const service = await accounts(t), one = browser(service), two = browser(service);
@@ -501,4 +512,142 @@ test('unknown signing keys are asked for once a minute at most', async t => {
   time = 122000;
   for (let i = 0; i < 2; i++) await assert.rejects(provider.exchange({code: 'c', redirectUri: 'r', verifier: 'v', nonce: 'n'}), /answered 500/);
   assert.strictEqual(asked, 3);
+});
+
+const hash = card => createHash('sha256').update(card).digest('hex');
+const put = (player, slot, card, base, headers = {}) => player.go(`/api/cards/${slot}`, {method: 'PUT', body: card,
+  headers: {Origin: 'http://dw1.test', 'X-Card-Sha256': hash(card), 'X-Card-Base': base ? hash(base) : 'none', ...headers}});
+const cardsOf = async player => (await player.go('/api/cards')).json.cards.map(({slot, sha256}) => [slot, sha256]);
+
+test('a Memory card goes up and down byte for byte, only over the version it starts from, and keeps 5 previous ones', async t => {
+  let time = NOW;
+  const service = await accounts(t, {now: () => time}), player = browser(service);
+  await player.enter('ana');
+  assert.deepStrictEqual(await cardsOf(player), []);
+  assert.strictEqual((await player.go('/api/cards/0')).status, 404);
+  const first = syntheticCard({tag: 1}), second = syntheticCard({tag: 2}), third = syntheticCard({tag: 3});
+  assert.deepStrictEqual((await put(player, 0, first)).json, {sha256: hash(first), saved: NOW});
+  const down = await player.go('/api/cards/0');
+  assert.deepStrictEqual([down.headers.get('content-type'), down.headers.get('cache-control')], ['application/octet-stream', 'no-store']);
+  assert.ok(down.bytes.equals(first));
+  time += 1000;
+  assert.deepStrictEqual((await put(player, 0, first)).json.saved, NOW); // the same content again, whatever the base
+  assert.strictEqual((await put(player, 0, third, second)).status, 409); // another one is there
+  assert.strictEqual((await put(player, 0, third)).status, 409); // "none" when there is one
+  assert.strictEqual((await put(player, 1, second, first)).status, 409); // a base when there is none
+  assert.strictEqual((await put(player, 0, second, first)).status, 200);
+  assert.deepStrictEqual(await cardsOf(player), [[0, hash(second)]]);
+  let last = second;
+  for (let tag = 10; tag < 20; tag++) {
+    const next = syntheticCard({tag});
+    assert.strictEqual((await put(player, 0, next, last)).status, 200);
+    last = next;
+  }
+  assert.strictEqual(count(service.db, 'cards'), PREVIOUS_COPIES + 1);
+  assert.strictEqual((await put(player, 1, first)).status, 200);
+  assert.strictEqual(count(service.db, 'cards'), PREVIOUS_COPIES + 2);
+  assert.ok((await player.go('/api/cards/0')).bytes.equals(last));
+  assert.ok((await player.go('/api/cards/1')).bytes.equals(first));
+});
+
+test('each account sees and changes only its own cards, and nothing without a session or from another site', async t => {
+  const service = await accounts(t), ana = browser(service), beto = browser(service);
+  await ana.enter('ana');
+  await beto.enter('beto');
+  const hers = syntheticCard({tag: 1}), his = syntheticCard({tag: 2});
+  await put(ana, 0, hers);
+  assert.deepStrictEqual(await cardsOf(beto), []);
+  assert.strictEqual((await beto.go('/api/cards/0')).status, 404);
+  assert.strictEqual((await put(beto, 0, his, hers)).status, 409);
+  assert.strictEqual((await put(beto, 0, his)).status, 200);
+  assert.ok((await ana.go('/api/cards/0')).bytes.equals(hers));
+  assert.notStrictEqual((await ana.go('/api/cards')).json.account, (await beto.go('/api/cards')).json.account);
+  const nobody = browser(service);
+  for (const path of ['/api/cards', '/api/cards/0']) assert.strictEqual((await nobody.go(path)).status, 401);
+  assert.strictEqual((await put(nobody, 0, his)).status, 401);
+  assert.strictEqual((await put(ana, 0, his, hers, {Origin: 'http://evil.test'})).status, 403);
+  for (const path of ['/api/cards/2', '/api/cards/0/0']) assert.strictEqual((await ana.go(path)).status, 404);
+  assert.strictEqual((await ana.go('/api/cards/0', {method: 'DELETE', headers: {Origin: service.origin}})).status, 405);
+  // Deleting the account takes its cards.
+  deleteAccount(service.db, service.backups, (await ana.go('/api/cards')).json.account);
+  assert.strictEqual(count(service.db, 'cards'), 1);
+});
+
+test('a damaged card is refused and the stored one stays', async t => {
+  const service = await accounts(t), player = browser(service), good = syntheticCard({tag: 1, prosperity: 30});
+  await player.enter('ana');
+  assert.strictEqual((await put(player, 0, good)).status, 200);
+  const broken = change => { const card = Buffer.from(good); change(card); return card; };
+  const chain = (...entries) => broken(card => entries.forEach(([index, ...fields]) => frame(card, index, entry(...fields))));
+  const bad = {
+    short: good.subarray(0, 131071), long: Buffer.concat([good, Buffer.alloc(1)]),
+    magic: broken(card => frame(card, 0, Buffer.from('XX'))), 'header sum': broken(card => { card[127] ^= 1; }),
+    'directory sum': broken(card => { card[15 * 128 + 127] ^= 1; }), 'unknown state': chain([2, 0x60]),
+    size: chain([1, 0x51, 0xffff, 100]), 'no end': chain([1, 0x51, 1, 8192]), 'ends early': chain([1, 0x51, 0xffff, 16384]),
+    'outside': chain([1, 0x51, 15, 16384]), 'free block': chain([1, 0x51, 1, 16384]),
+    loop: chain([1, 0x51, 1, 24576], [2, 0x52, 1]), shared: chain([1, 0x51, 2, 16384], [2, 0x51, 2, 16384], [3, 0x53]),
+  };
+  for (const [what, card] of Object.entries(bad)) assert.strictEqual((await put(player, 0, card, good)).status, 400, what);
+  const other = syntheticCard({tag: 2});
+  for (const headers of [{'X-Card-Sha256': hash(good)}, {'X-Card-Base': ''}, {'X-Card-Base': 'latest'}])
+    assert.strictEqual((await put(player, 0, other, good, headers)).status, 400);
+  assert.deepStrictEqual(await cardsOf(player), [[0, hash(good)]]);
+  assert.strictEqual(validCard(chain([1, 0x51, 1, 24576], [2, 0x52, 2], [3, 0x53])), true);
+  assert.strictEqual(validCard(chain([1, 0xa1, 1, 16384], [2, 0xa3])), true); // a deleted file
+});
+
+test('the blank card of the port is accepted', () => {
+  const card = Buffer.alloc(131072); // card_image_new (port/psyq/card_image.c)
+  card.write('MC');
+  card[127] = 'M'.charCodeAt(0) ^ 'C'.charCodeAt(0);
+  for (let i = 1; i < 16; i++) {
+    const sector = card.subarray(i * 128, (i + 1) * 128);
+    sector[0] = sector[127] = 0xa0;
+    sector[8] = sector[9] = 0xff;
+  }
+  for (let i = 16; i < 36; i++) {
+    const sector = card.subarray(i * 128, (i + 1) * 128);
+    sector.fill(0xff, 0, 4);
+    sector[8] = sector[9] = 0xff;
+  }
+  assert.strictEqual(hash(card), '78b6d4ac9ab4d23caf7e5f04f83539bf5d994cccfb0a709d14ac53d05c8e21ef'); // docs/port/memcard.md
+  assert.strictEqual(validCard(card), true);
+  assert.strictEqual(prosperity(card), null);
+});
+
+test('prosperity comes from a Digimon World save with a right checksum', () => {
+  assert.strictEqual(validCard(syntheticCard({prosperity: 90})), true);
+  assert.strictEqual(prosperity(syntheticCard()), null);
+  assert.strictEqual(prosperity(syntheticCard({prosperity: 90})), 90);
+  assert.strictEqual(prosperity(syntheticCard({prosperity: 90, name: 'BASLUS-00000OTHER'})), null);
+  const damaged = syntheticCard({prosperity: 90});
+  damaged[8192 + 0x200 + 0x10] ^= 1;
+  assert.strictEqual(prosperity(damaged), 90); // the second copy, as the Game
+  damaged[8192 + 0x200 + 0xf00 + 0x10] ^= 1;
+  assert.strictEqual(prosperity(damaged), null);
+});
+
+test('stats: totals of the current cards', async t => {
+  const {data, backups} = folders(t), db = open(data, backups);
+  t.after(() => db.close());
+  const cards = [[{prosperity: 0}, 0], [{prosperity: 19}, 40], [{prosperity: 20}, 0], [{prosperity: 50}, 0], [{prosperity: 80}, 0], [{}, 0]];
+  for (const [i, [options, age]] of cards.entries()) {
+    add(db, 'p' + i);
+    writeCard(db, 'p' + i, 0, {sha256: 'x', base: 'none', data: syntheticCard(options)}, {now: NOW - age * DAY});
+  }
+  writeCard(db, 'p0', 0, {sha256: 'y', base: 'x', data: syntheticCard({prosperity: 99})}, {now: NOW}); // only the current one counts
+  assert.deepStrictEqual(stats(db, {now: NOW}), {accounts: 6, cards: 6, changed_30d: 5, with_game: 5,
+    prosperity: {'0-19': 1, '20-49': 1, '50-79': 1, '80+': 2}});
+});
+
+test('60 writes a minute per account, with Retry-After', async t => {
+  let time = Math.ceil(Date.now() / 60000) * 60000;
+  const service = await accounts(t, {now: () => time}), player = browser(service), card = syntheticCard();
+  await player.enter('ana');
+  for (let i = 0; i < LIMITS.writes; i++) assert.strictEqual((await put(player, 0, card)).status, 200);
+  time += 15000;
+  const refused = await put(player, 0, card);
+  assert.deepStrictEqual([refused.status, refused.headers.get('retry-after')], [429, '45']);
+  time += 45000;
+  assert.strictEqual((await put(player, 0, card)).status, 200);
 });
