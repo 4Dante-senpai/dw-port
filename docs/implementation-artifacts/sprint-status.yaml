@@ -208,8 +208,8 @@ development_status:
   17-2-ver-una-repetición: backlog
   epic-17-retrospective: optional
 
-  epic-18: backlog
-  18-1-estudio-y-decisiones: backlog
+  epic-18: in-progress
+  18-1-estudio-y-decisiones: done
   18-2-servicio-y-base-de-datos: backlog
   18-3-entrar-con-mi-cuenta: backlog
   18-4-memory-cards-en-la-nube: backlog
