@@ -290,7 +290,7 @@ testing:
       tools/port/testing/deploy.sh build/port/web-release
       echo "Testing URL: $DW1_WEB_URL"
       # The accounts service, through the page's nginx.
-      if [[ $(curl -s -o /dev/null -m 20 -w '%{http_code}' "$DW1_WEB_URL/api/status") != 200 ]] || ! python3 -I -B tools/port/playtest/session.py check "$DW1_WEB_URL" || ! python3 port/web/tests/run.py build/port/web-release title --project chromium; then
+      if [[ $(curl -s -o /dev/null -m 20 -w '%{http_code}' "$DW1_WEB_URL/api/status") != 200 ]] || [[ $(curl -s -o /dev/null -m 20 -w '%{http_code}' "$DW1_WEB_URL/api/callback") != 303 ]] || ! python3 -I -B tools/port/playtest/session.py check "$DW1_WEB_URL" || ! python3 port/web/tests/run.py build/port/web-release title --project chromium; then
         tools/port/testing/deploy.sh --rollback || true
         exit 1
       fi

@@ -2,6 +2,7 @@
 # Keep daemon addresses and Pack contents out of command output and error logs.
 set +x
 set -euo pipefail
+shopt -s extglob
 root=$(cd "$(dirname "$0")/../../.." && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -38,6 +39,9 @@ start() {
         -v dw1-testing-pack:/pack:ro -v dw1-testing-sessions:/data "$1" >/dev/null || return 1
     wait_healthy dw1-testing
 }
+# The address players of testing open, which the service must know; without HTTPS there is no Google, so a simulated provider.
+host=${DOCKER_HOST#*://}; host=${host##*@}; host=${host%%/*}; host=${host%:+([0-9])} # the port of the daemon
+origin=${DW1_TESTING_ORIGIN:-http://${host:-localhost}:$port} # a unix:// daemon has no host
 start_api() { # the accounts service; its volumes outlive the deploys
     if d container inspect dw1-testing-api >/dev/null 2>&1; then
         d stop dw1-testing-api >/dev/null || return 1
@@ -45,7 +49,8 @@ start_api() { # the accounts service; its volumes outlive the deploys
     fi
     d run -d --name dw1-testing-api --restart unless-stopped --read-only --tmpfs /tmp --cap-drop ALL \
         --security-opt no-new-privileges --network dw1-testing-net --network-alias dw1-api \
-        -v dw1-testing-api-data:/data -v dw1-testing-api-backup:/backup "$1" >/dev/null || return 1
+        -v dw1-testing-api-data:/data -v dw1-testing-api-backup:/backup -v dw1-testing-api-secrets:/secrets:ro \
+        -e "DW1_ORIGIN=$origin" -e DW1_PROVIDER=fake "$1" >/dev/null || return 1
     wait_healthy dw1-testing-api
 }
 rollback_api() {

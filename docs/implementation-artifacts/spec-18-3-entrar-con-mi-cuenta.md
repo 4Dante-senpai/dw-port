@@ -70,14 +70,14 @@ encabezados o cookies de Cloudflare Access; Memory cards (18.4) o borrar la cuen
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `port/server/oidc.mjs` -- descubrimiento, claves en memoria, intercambio y verificación del token -- aislado para probarlo solo
-- [ ] `port/server/fake.mjs` -- proveedor OIDC simulado bajo `/api/fake/`, con firma real y una página para elegir persona, aceptar o cancelar
-- [ ] `port/server/server.mjs`, `db.mjs` -- `GET /api/login`, `GET /api/callback`, `GET /api/me`, `PUT /api/me` (apodo), `POST /api/logout`
-- [ ] `port/server/test.mjs` -- la matriz completa del lado del servicio
-- [ ] `port/web/dev/index.html` -- pestaña «Cuenta»: sin cuenta, explicación de una línea y «Entrar con Google»; con cuenta, apodo editable y «Salir».
+- [x] `port/server/oidc.mjs` -- descubrimiento, claves en memoria, intercambio y verificación del token -- aislado para probarlo solo
+- [x] `port/server/fake.mjs` -- proveedor OIDC simulado bajo `/api/fake/`, con firma real y una página para elegir persona, aceptar o cancelar
+- [x] `port/server/server.mjs`, `db.mjs` -- `GET /api/login`, `GET /api/callback`, `GET /api/me`, `PUT /api/me` (apodo), `POST /api/logout`
+- [x] `port/server/test.mjs` -- la matriz completa del lado del servicio
+- [x] `port/web/dev/index.html` -- pestaña «Cuenta»: sin cuenta, explicación de una línea y «Entrar con Google»; con cuenta, apodo editable y «Salir».
   Durante el Juego se ve el apodo, sin botones que salgan de la página
-- [ ] `port/web/tests/login.spec.cjs` -- recorrido real en Chromium y Firefox, y que sin entrar no haya pedidos a `/api/`
-- [ ] `tools/port/testing/deploy.sh` y su prueba, `docs/port/accounts.md` -- configuración, alta del cliente de Google y proveedor simulado
+- [x] `port/web/tests/login.spec.cjs` -- recorrido real en Chromium y Firefox, y que sin entrar no haya pedidos a `/api/`
+- [x] `tools/port/testing/deploy.sh` y su prueba, `docs/port/accounts.md` -- configuración, alta del cliente de Google y proveedor simulado
 
 **Acceptance Criteria:**
 - Given una página sin cuenta, when se abre, se juega y se recorren las Opciones, then no hay pedidos a `/api/`
@@ -86,6 +86,12 @@ encabezados o cookies de Cloudflare Access; Memory cards (18.4) o borrar la cuen
 - Given el servicio detenido y una cuenta recordada, when se abre la página, then se puede jugar y «Cuenta» dice «Sin conexión con tu cuenta»
 
 ## Implementation Notes
+
+- Rutas y reglas en `server.mjs`; OIDC en `oidc.mjs`; proveedor simulado en `fake.mjs`. El resultado del ingreso suma `none` (servidor sin cuentas).
+- `/api/callback` tiene su propio límite de 120 por minuto, que solo cuentan las vueltas que llegan al proveedor.
+- El apodo exige al menos un carácter visible y rechaza la categoría Unicode C, salvo el unidor de ancho cero entre pictogramas.
+- «Entrar» consulta antes `/api/status`, para no dejar al jugador en una página de error con el servicio caído.
+- El despliegue privado toma la dirección pública de `DW1_WEB_ORIGIN`; testing la arma del host de Docker o de `DW1_TESTING_ORIGIN`.
 
 ## Spec Change Log
 

@@ -136,7 +136,8 @@ class DeployTest(unittest.TestCase):
             # The accounts service: its own volumes and network; one that does not start leaves the new page up.
             good = json.loads(state.read_text())
             api_run = [c for c in good['calls'] if c[:4] == ['run', '-d', '--name', 'dw1-testing-api']][-1]
-            for part in ('dw1-testing-api-data:/data', 'dw1-testing-api-backup:/backup', 'dw1-testing-net', 'dw1-api', '--read-only'):
+            for part in ('dw1-testing-api-data:/data', 'dw1-testing-api-backup:/backup', 'dw1-testing-net', 'dw1-api', '--read-only',
+                         'dw1-testing-api-secrets:/secrets:ro', 'DW1_ORIGIN=http://hidden.invalid:8090', 'DW1_PROVIDER=fake'):
                 self.assertIn(part, api_run)
             before = good['api']
             good['fail_run'] = False

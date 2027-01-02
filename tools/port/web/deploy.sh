@@ -70,7 +70,8 @@ fi
 # The page first: a service that does not start never takes it down. Exit 3: only the service failed.
 code=0
 replace dw1-web-api --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges --network dw1-web-net --network-alias dw1-api \
-    -v dw1-web-api-data:/data -v dw1-web-api-backup:/backup "$api" || code=$?
+    -v dw1-web-api-data:/data -v dw1-web-api-backup:/backup -v dw1-web-api-secrets:/secrets:ro \
+    -e "DW1_ORIGIN=${DW1_WEB_ORIGIN:-}" "$api" || code=$?
 if ((code)); then
     if exists dw1-web-api-previous; then
         back dw1-web-api || true

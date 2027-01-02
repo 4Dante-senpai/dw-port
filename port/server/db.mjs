@@ -1,6 +1,7 @@
 // The accounts database (AD-19, docs/port/accounts.md). All the SQL of the service lives here.
 import {appendFileSync, copyFileSync, existsSync, fsyncSync, openSync, closeSync, readFileSync, readdirSync,
   renameSync, rmSync, statSync, writeFileSync} from 'node:fs';
+import {randomUUID} from 'node:crypto';
 import {join} from 'node:path';
 
 // node:sqlite says it is experimental on Node 24. Only that warning is silenced.
@@ -98,6 +99,34 @@ export function readable(db) {
 }
 
 export const stats = db => ({accounts: db.prepare('SELECT count(*) AS n FROM accounts').get().n});
+
+export const SESSION_DAYS = 90;
+
+// The account of (provider, subject), created if there is room for one more: null if there is not.
+export function signIn(db, provider, subject, {limit, now = Date.now()}) {
+  const found = db.prepare('SELECT id FROM accounts WHERE provider = ? AND subject = ?').get(provider, subject);
+  if (found) return found.id;
+  if (stats(db).accounts >= limit) return null;
+  const id = randomUUID();
+  db.prepare('INSERT INTO accounts VALUES (?, ?, ?, NULL, ?)').run(id, provider, subject, now);
+  return id;
+}
+
+// hash: of the value in the cookie, which is never stored.
+export function openSession(db, hash, account, {now = Date.now()} = {}) {
+  db.prepare('DELETE FROM sessions WHERE used <= ?').run(now - SESSION_DAYS * DAY);
+  db.prepare('INSERT INTO sessions VALUES (?, ?, ?)').run(hash, account, now);
+}
+
+// The account of a session used in the last 90 days; using it starts them again.
+export function useSession(db, hash, {now = Date.now()} = {}) {
+  const used = db.prepare('UPDATE sessions SET used = ? WHERE hash = ? AND used > ? RETURNING account')
+    .get(now, hash, now - SESSION_DAYS * DAY);
+  return used ? db.prepare('SELECT id, nickname FROM accounts WHERE id = ?').get(used.account) : null;
+}
+
+export const closeSession = (db, hash) => { db.prepare('DELETE FROM sessions WHERE hash = ?').run(hash); };
+export const setNickname = (db, id, nickname) => { db.prepare('UPDATE accounts SET nickname = ? WHERE id = ?').run(nickname, id); };
 
 // Dated backups of the current data (not the replaced databases), oldest first.
 function backups(backupDir) {
