@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 10-11-2026 12:35
-last_updated: 01-02-2027 06:56
+last_updated: 01-02-2027 09:44
 project: dw-port
 project_key: NOKEY
 tracking_system: file-system
@@ -453,5 +453,5 @@ action_items:
     action: "Bind the requests that change data to the account the panel shows, before
       opening the service to other people"
     owner: "Claude"
-    status: open
+    status: done
     ref: "docs/implementation-artifacts/epic-18-retro-2027-01-02.md"
