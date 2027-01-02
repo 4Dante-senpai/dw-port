@@ -2,7 +2,7 @@
 title: 'Historia 18.4: Memory cards en la nube'
 type: 'feature'
 created: '2027-01-02'
-status: 'in-progress'
+status: 'done'
 route: 'dispatch'
 baseline_commit: '6d5d6b62cac8d3104a14a193986219b0fa93b888'
 review_loop_iteration: 0
@@ -71,13 +71,13 @@ historial (18.5).
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `port/server/card.mjs` -- validar una tarjeta y leer de ella si hay partida de Digimon World y su prosperidad
-- [ ] `port/server/db.mjs`, `server.mjs` -- `GET /api/cards` (ranura, hash, fecha), `GET /api/cards/<0|1>`, `PUT /api/cards/<0|1>` con `X-Card-Sha256` y
+- [x] `port/server/card.mjs` -- validar una tarjeta y leer de ella si hay partida de Digimon World y su prosperidad
+- [x] `port/server/db.mjs`, `server.mjs` -- `GET /api/cards` (ranura, hash, fecha), `GET /api/cards/<0|1>`, `PUT /api/cards/<0|1>` con `X-Card-Sha256` y
   `X-Card-Base`; cada subida se guarda como copia, con 5 anteriores como máximo, listas para la 18.5
-- [ ] `port/server/cli.mjs` -- `stats`: cuentas, tarjetas, cambios en 30 días, con partida, reparto por prosperidad (0-19, 20-49, 50-79, 80 o más)
-- [ ] `port/web/dev/index.html` -- sincronización, interruptor en «Cuenta» con su aviso, estado por ranura y oferta en el inicio
-- [ ] `port/server/test.mjs`, `port/web/tests/cloud.spec.cjs` (suite `cloud`, registrada en CTest) -- la matriz; «otro equipo» es otro contexto del navegador
-- [ ] `docs/port/accounts.md` -- qué se sincroniza, cuándo y qué es un conflicto
+- [x] `port/server/cli.mjs` -- `stats`: cuentas, tarjetas, cambios en 30 días, con partida, reparto por prosperidad (0-19, 20-49, 50-79, 80 o más)
+- [x] `port/web/dev/index.html` -- sincronización, interruptor en «Cuenta» con su aviso, estado por ranura y oferta en el inicio
+- [x] `port/server/test.mjs`, `port/web/tests/cloud.spec.cjs` (suite `cloud`, registrada en CTest) -- la matriz; «otro equipo» es otro contexto del navegador
+- [x] `docs/port/accounts.md` -- qué se sincroniza, cuándo y qué es un conflicto
 
 **Acceptance Criteria:**
 - Given un guardado en un equipo, when se abre la página en otro y se acepta, then la ranura tiene los mismos bytes
@@ -87,9 +87,32 @@ historial (18.5).
 
 ## Implementation Notes
 
+- `pending` es el hash de una subida sin respuesta; lo pendiente de subir se deduce de comparar la tarjeta local con la base.
+- `saved` (fecha del servidor) se guarda junto a `base`: con L igual a B solo se ofrece una tarjeta posterior; si no, es conflicto.
+- Otra cuenta que la recordada apaga las partidas en la nube y borra las bases. `fresh` marca que el interruptor se encendió y ninguna
+  cuenta lo usó todavía, para distinguir eso de una activación hecha por la cuenta nueva. «Salir» también las apaga.
+- `account` sale de `GET /api/cards`; `GET /api/me` no cambia.
+- La preparación de `login.spec.cjs` pasó a `account_helpers.cjs`; la tarjeta sintética, a `card_fixture.cjs` (la usa también `test.mjs`).
+
 ## Spec Change Log
 
 ## Review Triage Log
+
+| Hallazgo | Veredicto | Evidencia |
+|---|---|---|
+| Otra cuenta tras una sesión vencida: suben las tarjetas del jugador anterior sin aviso | high | Cierto. Con otra cuenta el interruptor se apaga. Más estricto que la matriz («recién activada»): manda «antes de activar, la página dice…» |
+| Un respaldo restaurado ofrece una tarjeta vieja como «más nueva» | high | Cierto. Se compara la fecha; si es anterior, es un conflicto |
+| Una bajada y una sincronización a la vez pisan la base | high | Cierto. Una cola |
+| Un error en la ranura 1 frena la 2; 403 y 413 reintentan siempre; cualquier 400 es «dañada»; 409 sin espera | medium | Cierto. Corregido |
+| «Salir» termina en «Tu sesión venció»; el interruptor muestra un estado no guardado | low | Cierto. Corregido |
+| `prosperity` ignora la segunda copia de la partida | low | Cierto: `main_menu.c` la usa. Corregido |
+| Entrar por otra dirección que la registrada falla sin explicación | medium | Visto en testing (IP en vez de nombre). La página dice cuál abrir |
+| El validador solo ve tarjetas sintéticas | medium | Tarjeta vacía del port en `test.mjs`. Además, a mano: acepta 16 tarjetas escritas por el Juego y una partida real |
+| Sin prueba: importar durante una bajada, apagar, cambio de cuenta con tarjeta, subida por nginx | medium | Cierto. Pruebas agregadas |
+| Dos pestañas a la vez | false | El candado `dw1-game` deja una sola página activa |
+| «Jugar» con una oferta pendiente o una bajada en curso termina en conflicto | low | Real. La red no demora el Juego (regla); el conflicto no pierde nada y se resuelve en la 18.5. Rechazado |
+| Las 5 copias no se pueden recuperar | false | Es la 18.5 |
+| El número de cuenta no viaja en la subida | low | La sesión solo cambia saliendo de la página. Rechazado |
 
 ## Design Notes
 

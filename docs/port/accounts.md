@@ -38,10 +38,52 @@ se toca un solo lugar.
   1,5 MB por cuenta: 1,5 GB como máximo, lejos de lo que SQLite maneja.
 - **Versión de la base:** `PRAGMA user_version`, una migración por versión, con un respaldo antes.
 
+## Partidas en la nube (historia 18.4)
+
+Vienen apagadas. Se activan en Opciones, pestaña «Cuenta», desde el inicio; la página avisa antes que suben las Memory cards, que el
+servidor las lee para sacar métricas y que nada más sube. «Salir» las apaga: quien entre después en ese navegador decide por su cuenta.
+Apagadas, la página no hace ningún pedido a `/api/cards`.
+
+El Juego usa siempre la Memory card del navegador. La sincronización compara, por ranura, el SHA-256 de la local (L), el de la
+nube (N) y el de la última versión que tuvieron los dos lados (B, la base):
+
+| Caso | Qué pasa |
+|---|---|
+| L igual a N | Sincronizada; no se transfiere nada |
+| Solo hay local, o N igual a B | Se sube L, con base N (o `none`) |
+| Solo hay nube | Se ofrece en el inicio; se baja al aceptar |
+| L igual a B y la fecha de N posterior a la de B | Se ofrece en el inicio; se baja al aceptar |
+| L igual a B y la fecha de N anterior (el servidor volvió a un respaldo) | Conflicto |
+| Todo lo demás | Conflicto: no se sube ni se baja, y las dos quedan como estaban. Elegir es de la historia 18.5 |
+
+Se compara al abrir la página, al activar, un segundo después de cada escritura de una Memory card (guardado o importación) y al volver
+la conexión. Las comparaciones y las bajadas van de a una. Si una ranura falla, la otra sigue, y se reintenta esperando 5 s, 10 s, 20 s y
+así hasta 5 minutos, también ante un 409 repetido; con 429 se espera lo que dice `Retry-After`. Una tarjeta que el servicio rechaza como
+dañada, o que recibe 403 o 413, no se vuelve a mandar en esa visita. Lo pendiente no se guarda aparte: es la diferencia entre L y B, así
+que sobrevive a cerrar la página. Antes de subir se anota el hash en camino: si la tarjeta llegó y la respuesta no, la próxima
+comparación lo reconoce y no lo toma por conflicto. Una sesión vencida detiene la sincronización hasta volver a entrar con la misma
+cuenta. Si entra otra, las partidas en la nube se apagan, las bases se borran y no se pide nada más a `/api/cards` hasta que la activen.
+«Salir» espera a que termine lo que está en curso antes de cerrar la sesión. Lo bajado se descarta si no es lo ofrecido, si la tarjeta
+local cambió o si mientras tanto se abrió el Juego.
+
+El estado está en IndexedDB, `settings`, clave `cloud`: `{account, enabled, fresh, slots: [{base, saved, pending}]}`.
+
+**Rutas**, todas sobre la cuenta de la sesión (la dirección solo nombra la ranura):
+
+| Ruta | Respuesta |
+|---|---|
+| `GET /api/cards` | `{account, cards: [{slot, sha256, saved}]}` |
+| `GET /api/cards/0` y `/1` | Los 131.072 bytes, o 404 |
+| `PUT /api/cards/0` y `/1` | Cuerpo: la tarjeta. `X-Card-Sha256` y `X-Card-Base` (un hash o `none`). Exige `Origin`. 409 si la base no es la actual; 400 si no es una Memory card |
+
+El servidor acepta 131.072 bytes con cabecera `MC`, las sumas de la cabecera y del directorio correctas y una cadena de bloques
+coherente por archivo (`port/server/card.mjs`). Compara y cambia en una transacción. Cada subida es una copia nueva; quedan la actual y
+5 anteriores por ranura.
+
 ## Respaldos
 
 El servicio copia la base una vez por día y al arrancar si falta la del día (`VACUUM INTO`, con escritura a un temporal y cambio de nombre) y
-conserva 14. Una prueba restaura una copia. Van a una carpeta aparte, para poder montarla en otro disco: una copia en el mismo disco no
+conserva 14. Cada respaldo lleva las Memory cards: en el peor caso son 14 copias de hasta 1,5 GB, unos 21 GB. Una prueba restaura una copia. Van a una carpeta aparte, para poder montarla en otro disco: una copia en el mismo disco no
 protege de perderlo. Dónde montarla lo decide quien administra el servidor.
 
 Lo que se borra desaparece de los respaldos a los 14 días. Restaurar no lo trae de vuelta: junto a los respaldos queda una lista con el número al
@@ -83,6 +125,9 @@ eso, `docker compose up` levanta solo la página.
 
 ### Ingreso (historia 18.3)
 
+`GET /api/status` da además `origin` cuando hay cuentas: una página abierta por otra dirección (la IP en vez del nombre) no sale de ella
+y dice por cuál entrar.
+
 Rutas: `GET /api/login`, `GET /api/callback`, `GET` y `PUT /api/me` (apodo), `POST /api/logout`. El resultado de un ingreso que no
 termina vuelve en el fragmento: `/#login=cancelled|failed|full|none`. Los cambios exigen `Origin` igual a `DW1_ORIGIN`.
 
@@ -114,7 +159,7 @@ El servicio lo hace solo (arriba). A pedido, y reemplazando el del día:
 
 ```sh
 docker exec dw1-api node cli.mjs backup
-docker exec dw1-api node cli.mjs stats     # cantidad de cuentas y fecha del último respaldo
+docker exec dw1-api node cli.mjs stats     # las métricas de arriba (totales) y la fecha del último respaldo
 ```
 
 Los nombres de contenedor son `dw1-api` (compose), `dw1-web-api` (privado) y `dw1-testing-api` (testing). En `/backup` quedan
@@ -169,6 +214,9 @@ a la imagen nueva, o restaurar con la imagen anterior el `before-v<N>` (se pierd
 leer la cookie; un ingreso cancelado o alterado no abre sesión; y el login pasa por un filtro sin
 perderse, y la cuenta es la misma con o sin él. También que sin entrar no hay pedidos a `/api/` y que con el servicio detenido se
 puede jugar.
+
+`web_cloud` (`port/web/tests/cloud.spec.cjs`) recorre la sincronización en los dos navegadores, con la misma preparación
+(`account_helpers.cjs`) y Memory cards sintéticas (`card_fixture.cjs`); «otro equipo» es otro contexto del navegador.
 
 ## Lo que hace el dueño
 
