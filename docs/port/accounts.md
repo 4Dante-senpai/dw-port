@@ -71,13 +71,42 @@ nginx de la página lo busca con el nombre `dw1-api`, puerto 8080.
 | `DW1_DATA_DIR` | `/data` | Carpeta de la base (`dw1.db`). Un volumen |
 | `DW1_BACKUP_DIR` | `/backup` | Respaldos y `deleted.txt`. Otro volumen, de ser posible en otro disco |
 | `DW1_API_PORT` | `8080` | Puerto. El nginx de la página espera 8080 |
-| `DW1_SECRETS_DIR` | | Reservada para la 18.3: carpeta montada con las claves. Hoy el servicio no usa ninguna |
+| `DW1_SECRETS_DIR` | `/secrets` | Carpeta con `google-client-id` y `google-client-secret`. Un volumen, de solo lectura |
+| `DW1_ORIGIN` | | Dirección pública, como `https://<dominio>`, sin ruta. Sin ella no hay cuentas |
+| `DW1_PROVIDER` | `google` | `fake`: proveedor simulado, solo con `DW1_ORIGIN` en `http://` |
 
 El contenedor corre como el usuario `node` (uid 1000), con la raíz de solo lectura. Un volumen nuevo de Docker toma ese dueño; una
 carpeta del host montada en `/backup` (con compose, `DW1_BACKUP_MOUNT=<ruta>` en `.env`) necesita `chown 1000:1000`.
 
 Con compose, el servicio solo se levanta con `COMPOSE_PROFILES=accounts` y `DW1_API_IMAGE=<imagen con digest>` en `.env`; sin
 eso, `docker compose up` levanta solo la página.
+
+### Ingreso (historia 18.3)
+
+Rutas: `GET /api/login`, `GET /api/callback`, `GET` y `PUT /api/me` (apodo), `POST /api/logout`. El resultado de un ingreso que no
+termina vuelve en el fragmento: `/#login=cancelled|failed|full|none`. Los cambios exigen `Origin` igual a `DW1_ORIGIN`.
+
+Sin `DW1_ORIGIN` o sin las dos claves, el servicio arranca y «Entrar» dice que el servidor no tiene cuentas. Las claves se leen al
+arrancar: después de cargarlas o cambiarlas, reiniciar el contenedor.
+
+**Alta del cliente de Google** (la hace el dueño): en Google Cloud, pantalla de consentimiento con el alcance `openid` y un
+cliente OAuth «Aplicación web» con `https://<dominio>/api/callback` como dirección de vuelta. Luego, en el servidor:
+
+```sh
+# volumen: dw1-web-api-secrets (privado) o <proyecto>_dw1-api-secrets (compose, ver docker volume ls)
+for file in google-client-id google-client-secret; do
+  read -rsp "$file: " value; echo
+  printf '%s' "$value" | docker run --rm -i -v <volumen>:/secrets alpine:3.21.3 sh -c "cat > /secrets/$file && chown 1000 /secrets/$file && chmod 400 /secrets/$file"
+done
+unset value
+```
+
+Además, `DW1_ORIGIN`: con compose, `DW1_ORIGIN=https://<dominio>` en `.env`; en el privado, la variable `DW1_WEB_ORIGIN` del
+despliegue.
+
+**Proveedor simulado:** testing corre con `DW1_PROVIDER=fake` y `DW1_ORIGIN=http://<host>:8090` (`tools/port/testing/deploy.sh`;
+`DW1_TESTING_ORIGIN` si los jugadores abren otra dirección). Vive en `/api/fake/`: una página donde se escribe qué persona es, o se
+cancela. Cualquiera entra como cualquiera; por eso el servicio no arranca si se lo pide con `https://`.
 
 ### Respaldar
 
@@ -134,13 +163,15 @@ a la imagen nueva, o restaurar con la imagen anterior el `before-v<N>` (se pierd
 
 ## Prueba
 
-`web_login` (`port/web/tests/login.spec.cjs`), en Chromium y Firefox, con los encabezados de `port/web/deploy/nginx.conf` y otro sitio como
-proveedor: la vuelta conserva `crossOriginIsolated` y un hilo con memoria compartida, también con el service worker activo; la página no puede
+`server` (`port/server/test.mjs`) cubre las reglas del ingreso contra el proveedor simulado. `web_login`
+(`port/web/tests/login.spec.cjs`), en Chromium y Firefox, corre la Shell con el servicio real, los encabezados de
+`port/web/deploy/nginx.conf` y el proveedor simulado en otro sitio: la vuelta conserva `crossOriginIsolated` y un hilo con memoria compartida, también con el service worker activo; la página no puede
 leer la cookie; un ingreso cancelado o alterado no abre sesión; y el login pasa por un filtro sin
-perderse. Que la cuenta no dependa del filtro lo prueba el servicio real en la 18.3.
+perderse, y la cuenta es la misma con o sin él. También que sin entrar no hay pedidos a `/api/` y que con el servicio detenido se
+puede jugar.
 
 ## Lo que hace el dueño
 
 1. En Google Cloud: crear un cliente OAuth «Aplicación web» con `https://<dominio>/api/callback` como dirección de vuelta.
-2. Cargar el id y el secreto en el servidor (historia 18.3); nunca en el repositorio.
+2. Cargar el id y el secreto en el servidor (ver «Ingreso»); nunca en el repositorio.
 3. Aprobar que se abra a otras personas.

@@ -36,7 +36,7 @@ def main():
 
         def run(*args, new='', leak='0', api='api1', both=False, fail_stop=''):
             env = dict(os.environ, PATH=f"{tmp / 'bin'}:{os.environ['PATH']}", FAKE_STATE=str(state), NEW=new, API=api, FAIL_STOP=fail_stop, LEAK=leak, HUB_DOCKER_HOST='tcp://host:1',
-                       CI_REGISTRY='r', CI_REGISTRY_IMAGE='r/p', CI_REGISTRY_USER='u', CI_REGISTRY_PASSWORD='p', CI_COMMIT_SHA='c')
+                       CI_REGISTRY='r', CI_REGISTRY_IMAGE='r/p', CI_REGISTRY_USER='u', CI_REGISTRY_PASSWORD='p', CI_COMMIT_SHA='c', DW1_WEB_ORIGIN='https://dw1.test')
             code = subprocess.run(['bash', str(script), *args], env=env, capture_output=True).returncode
             return code, {p.name: p.read_text().strip()[-4:] for p in state.iterdir() if both or '-api' not in p.name}
 
@@ -62,7 +62,8 @@ def main():
         assert run(new='img4', api='api4', both=True)[0] == 0
         assert run('--rollback', both=True) == (0, {'dw1-web': 'img3', 'dw1-web-api': 'api2'})
         runs = (tmp / 'runs').read_text()
-        assert '--network dw1-web-net --network-alias dw1-api' in runs and 'dw1-web-api-data:/data' in runs
+        assert '--network dw1-web-net --network-alias dw1-api' in runs and 'dw1-web-api-data:/data' in runs and 'dw1-web-api-secrets:/secrets:ro' in runs
+        assert '-e DW1_ORIGIN=https://dw1.test r/p/dw1-api@' in runs
         for path in state.iterdir():
             path.unlink()
         assert run(new='img1', api='bad1', both=True) == (3, {'dw1-web': 'img1'}), 'a first service that fails is removed, the page stays'

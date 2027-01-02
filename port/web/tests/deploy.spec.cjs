@@ -50,6 +50,8 @@ test('the accounts service answers behind the page, with the same headers', asyn
   expect(headers['content-security-policy']).toContain("default-src 'self'");
   expect((await request.get('/api/x')).status()).toBe(404);
   expect((await request.put('/api/status')).status()).toBe(405);
+  // The return of a login has its own block in nginx.
+  expect((await request.get('/api/callback', {maxRedirects: 0})).status()).toBe(303);
 });
 test.describe(() => {
   test.use({serviceWorkers: 'allow'});

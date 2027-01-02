@@ -815,7 +815,8 @@ despliegue construyen además `port/server/` y lo corren junto a la página, en 
 nombre `dw1-api`, sin puerto publicado, con volúmenes que sobreviven a los despliegues (`dw1-web-api-*`, `dw1-testing-api-*`). El job
 `private-deploy` publica también `dw1-api` en el registry. La página se despliega primero: si el servicio no arranca, vuelve el
 anterior (o se quita, si era el primero), la página nueva queda y el script termina con error (código 3 en el privado, y el job
-corre igual la suite de la página antes de fallar). `--rollback` vuelve atrás los dos. El servidor público todavía no lo
+corre igual la suite de la página antes de fallar). `--rollback` vuelve atrás los dos. Las claves, la dirección pública y el
+proveedor simulado de testing, en «Ingreso» de `docs/port/accounts.md`. El servidor público todavía no lo
 tiene: `/api/` da 502 y nada más cambia.
 
 ## Publicación (Historia 7.3)

@@ -132,6 +132,8 @@
   #slot-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 18px; margin: 0; padding: 0; list-style: none; }
   #slot-list li { display: flex; flex-direction: column; gap: 6px; padding-bottom: 14px; background: var(--raise); }
   #slot-list img, #slot-list .empty { width: 100%; aspect-ratio: 16 / 10; object-fit: contain; background: #05070e; }
+  #nickname { min-height: 40px; max-width: 100%; padding: 4px 8px; border: 1px solid var(--line); background: var(--panel); }
+  #account-status:empty { display: none; }
   #slot-list input { min-height: 40px; margin: 0 12px; padding: 4px 8px; border: 1px solid var(--line); background: var(--panel); }
   #slot-list p { padding: 0 14px; color: var(--soft); font-size: 14px; }
   #slot-list li > div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding: 0 12px; }
@@ -425,6 +427,7 @@
     <button role="tab" data-tab="game" aria-selected="false">Juego</button>
     <button role="tab" data-tab="controls" aria-selected="false">Controles</button>
     <button role="tab" data-tab="data" aria-selected="false">Datos</button>
+    <button role="tab" data-tab="account" aria-selected="false">Cuenta</button>
     <button role="tab" data-tab="debug" aria-selected="false" hidden>Debug</button>
   </div>
   <div class="scroll">
@@ -466,6 +469,19 @@
       <p class="note only-playing">Instalar y borrar datos, desde el inicio.</p>
       <p class="note"><button id="install" hidden>Instalar como aplicación</button></p>
       <p class="note"><button id="clear" disabled>Borrar datos</button></p>
+    </section>
+    <section role="tabpanel" data-panel="account" hidden>
+      <div id="signed-out">
+        <p class="note">Entrá para tener la misma cuenta en otros equipos. No se guarda tu mail ni tu nombre.</p>
+        <p class="note only-playing">Se entra desde el inicio.</p>
+        <p class="note only-launcher"><button id="sign-in">Entrar con Google</button></p>
+      </div>
+      <div id="signed-in" hidden>
+        <p class="set only-playing">Apodo <strong id="nickname-shown"></strong></p>
+        <form id="nickname-form" class="set only-launcher"><label for="nickname">Apodo</label><div><input id="nickname" autocomplete="off"> <button>Guardar</button></div></form>
+        <p class="note only-launcher"><button id="sign-out">Salir</button></p>
+      </div>
+      <p class="note" id="account-status" role="status"></p>
     </section>
     <section role="tabpanel" data-panel="debug" hidden>
       <div class="set"><div><h3>Datos en pantalla</h3><p>VBlanks, ritmo, audio e inputs sobre el juego</p></div><input id="debug-overlay" type="checkbox" aria-label="Datos en pantalla"></div>
@@ -2193,6 +2209,79 @@ function inputControls() {
     requestAnimationFrame(frame);
   })();
 }
+// The account (AD-19) is optional. Without having signed in nothing is asked of /api/: the record "account" in "settings"
+// says whether there is one, {nickname} or, between «Entrar» and the first answer, {pending: true}.
+async function accountPanel() {
+  const note = $('#account-status'), name = $('#nickname');
+  const save = record => settingsStore('readwrite', store => record ? store.put(record, 'account') : store.delete('account'));
+  const show = (record, text = '') => {
+    $('#signed-out').hidden = !!record;
+    $('#signed-in').hidden = !record;
+    name.value = $('#nickname-shown').textContent = record?.nickname ?? '';
+    note.textContent = text;
+  };
+  // On the home only: nothing covers the Game.
+  const open = () => { if (!gameStarted) { setMenu('options'); showTab('account'); } };
+  // A filter in front of the server redirects to another site, which the CSP blocks: the same as no network.
+  const api = (path, options) => fetch(path, {...options, signal: AbortSignal.timeout(10000)});
+  const expired = async () => { await save(); show(null, 'Tu sesión venció. Entrá de nuevo.'); };
+  // Guardar or Salir make the answer of the first question out of date.
+  let used = false;
+  $('#sign-in').onclick = async () => {
+    // A server that is down would leave the player on an error page. A redirect is the filter: the login goes through it.
+    const probe = await api('/api/status', {redirect: 'manual'}).catch(() => null);
+    if (gameStarted) return; // «Jugar» meanwhile: the Game is never left
+    if (!probe || !probe.ok && probe.type !== 'opaqueredirect') { note.textContent = 'No se pudo conectar. Probá de nuevo.'; return; }
+    try { await save({pending: true}); }
+    catch { note.textContent = 'No se pudo entrar. Probá de nuevo.'; return; }
+    if (!gameStarted) location.href = '/api/login';
+  };
+  $('#nickname-form').onsubmit = async event => {
+    event.preventDefault();
+    used = true;
+    try {
+      const response = await api('/api/me', {method: 'PUT', body: JSON.stringify({nickname: name.value})});
+      if (response.status === 401) return await expired();
+      if (!response.ok) {
+        // Only these two carry a text for the player.
+        note.textContent = [400, 429].includes(response.status) ? (await response.json()).error : 'No se pudo guardar. Probá de nuevo.';
+        return;
+      }
+      const answer = await response.json();
+      await save(answer);
+      show(answer, 'Apodo guardado.');
+    } catch { note.textContent = 'No se pudo guardar: sin conexión con tu cuenta.'; }
+  };
+  $('#sign-out').onclick = async () => {
+    used = true;
+    try {
+      if (!(await api('/api/logout', {method: 'POST'})).ok) { note.textContent = 'No se pudo salir. Tu sesión sigue abierta.'; return; }
+      await save();
+      show(null);
+    } catch { note.textContent = 'No se pudo salir: sin conexión. Tu sesión sigue abierta.'; }
+  };
+  const result = new Map([['cancelled', 'Ingreso cancelado.'], ['failed', 'No se pudo entrar. Probá de nuevo.'],
+    ['full', 'No hay lugar para cuentas nuevas.'], ['none', 'Este servidor no tiene cuentas.']]).get(location.hash.slice('#login='.length));
+  if (location.hash.startsWith('#login=')) history.replaceState(history.state, '', location.pathname + location.search);
+  const record = await settingsStore('readonly', store => store.get('account')).catch(() => undefined);
+  show(record?.pending ? null : record, result);
+  if (result) open();
+  if (!record) return;
+  try {
+    const response = await api('/api/me');
+    if (used) return;
+    if (response.status === 401) {
+      if (!record.pending) return await expired();
+      return await save(); // a login that never finished
+    }
+    if (!response.ok) throw Error();
+    const answer = await response.json();
+    if (used) return;
+    await save(answer);
+    show(answer, result);
+    if (record.pending && !answer.nickname) { note.textContent = 'Elegí un apodo.'; open(); }
+  } catch { if (!used) note.textContent = 'Sin conexión con tu cuenta.'; }
+}
 async function launch() {
   document.querySelector('#launcher').hidden = false;
   $('#messages').prepend(status);
@@ -2200,6 +2289,7 @@ async function launch() {
   island();
   controlsEditor();
   cardsEditor();
+  accountPanel().catch(error => console.warn('account: ' + error.message));
   const state = document.querySelector('#pack-status');
   const load = document.querySelector('#load-pack');
   const play = document.querySelector('#play');

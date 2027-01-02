@@ -461,7 +461,7 @@ for (const [width, height] of [[1280, 760], [390, 800], [800, 384]]) test(`nothi
   await page.goto('/');
   await expect(page.locator('#title')).toBeVisible();
   await check('home');
-  for (const id of ['#scale', '#volume', '#autosave', '#controls', '#clear']) { await reveal(page, id); await check('options-' + id.slice(1)); }
+  for (const id of ['#scale', '#volume', '#autosave', '#controls', '#clear', '#sign-in']) { await reveal(page, id); await check('options-' + id.slice(1)); }
   await dismiss(page);
   await page.evaluate(() => boot(['--frames', '100000', '--pattern']));
   await expect.poll(() => page.evaluate(() => window.Module?.frames?.shown ?? 0), {timeout: 30000}).toBeGreaterThan(10);

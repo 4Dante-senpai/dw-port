@@ -21,10 +21,13 @@ services:
     tmpfs: [/tmp]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
-    volumes: ["dw1-api-data:/data", "${DW1_BACKUP_MOUNT:-dw1-api-backup}:/backup"]
+    # The public address (https://...) and the Google keys (docs/port/accounts.md). Without them there are no accounts.
+    environment: {DW1_ORIGIN: "${DW1_ORIGIN:-}"}
+    volumes: ["dw1-api-data:/data", "${DW1_BACKUP_MOUNT:-dw1-api-backup}:/backup", "dw1-api-secrets:/secrets:ro"]
     networks: [dw1]
 networks:
   dw1:
 volumes:
   dw1-api-data:
   dw1-api-backup:
+  dw1-api-secrets:
