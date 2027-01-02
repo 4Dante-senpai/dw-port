@@ -103,15 +103,18 @@ export function routes(db, {origin, name, provider, backups, log = console.log, 
     const account = token && useSession(db, sha256(token), {now: now()});
     return account ? {...account, token} : null;
   };
+  // For the account the page shows (X-Account): another tab may have signed in with another one since. Only GET /api/me, which
+  // tells the page whose the session is, ignores it.
+  const signed = handler => (request, body) => {
+    const account = session(request), shown = request.headers['x-account'];
+    if (!account) return [401, {error: 'signed out'}];
+    return shown && shown !== account.id ? [412, {error: 'another account'}] : handler(account, request, body);
+  };
   // A request that changes data comes from the page itself.
   const foreign = request => !origin || request.headers.origin !== origin;
   // The header of a 429 over the writes of an account: the seconds left of the current minute.
   const retry = () => ({'Retry-After': String(60 - Math.floor(now() / 1000) % 60)});
   // Story 18.4: always the card of the account of the session; the address names only the slot.
-  const signed = handler => (request, body) => {
-    const account = session(request);
-    return account ? handler(account, request, body) : [401, {error: 'signed out'}];
-  };
   const bytes = data => data ? [200, Buffer.from(data)] : [404, {error: 'not found'}];
   // A card that arrives: from the page, signed in, within the limit, whole and what its hash says.
   const upload = handler => (request, body) => {
@@ -196,37 +199,34 @@ export function routes(db, {origin, name, provider, backups, log = console.log, 
       GET: request => {
         const account = session(request);
         // The cookie lasts as long as the session: 90 days from the last use.
-        return account ? [200, {nickname: account.nickname}, {'Set-Cookie': sessionCookie(account.token)}] : [401, {error: 'signed out'}];
+        return account ? [200, {nickname: account.nickname, account: account.id}, {'Set-Cookie': sessionCookie(account.token)}] : [401, {error: 'signed out'}];
       },
       PUT: (request, body) => {
         if (foreign(request)) return [403, {error: 'forbidden'}];
-        const account = session(request);
-        if (!account) return [401, {error: 'signed out'}];
-        if (!writes(account.id)) return [429, {error: 'Demasiados cambios. Probá en un minuto.'}, retry()];
-        let value;
-        try { value = nickname(JSON.parse(body.toString()).nickname); } catch { value = null; }
-        if (!value) return [400, {error: 'Usá de 1 a 20 caracteres visibles.'}];
-        setNickname(db, account.id, value);
-        return [200, {nickname: value}];
+        return signed(account => {
+          if (!writes(account.id)) return [429, {error: 'Demasiados cambios. Probá en un minuto.'}, retry()];
+          let value;
+          try { value = nickname(JSON.parse(body.toString()).nickname); } catch { value = null; }
+          if (!value) return [400, {error: 'Usá de 1 a 20 caracteres visibles.'}];
+          setNickname(db, account.id, value);
+          return [200, {nickname: value, account: account.id}];
+        })(request, body);
       },
       // Story 18.6. The player writes the nickname, or BORRAR without one. Every session of the account goes with it.
       DELETE: (request, body) => {
         if (foreign(request)) return [403, {error: 'forbidden'}];
-        const account = session(request);
-        if (!account) return [401, {error: 'signed out'}];
-        let value;
-        try { value = JSON.parse(body.toString()).confirm.trim(); } catch { value = null; }
-        if (value?.normalize() !== (account.nickname ?? 'BORRAR').normalize()) return [400, {error: 'wrong confirmation'}];
-        if (!deleteAccount(db, backups, account.id, {now: now()})) clearLog(db, log);
-        return [204, '', {'Set-Cookie': cookie(SESSION, '', 0)}];
+        return signed(account => {
+          let value;
+          try { value = JSON.parse(body.toString()).confirm.trim(); } catch { value = null; }
+          if (value?.normalize() !== (account.nickname ?? 'BORRAR').normalize()) return [400, {error: 'wrong confirmation'}];
+          if (!deleteAccount(db, backups, account.id, {now: now()})) clearLog(db, log);
+          return [204, '', {'Set-Cookie': cookie(SESSION, '', 0)}];
+        })(request, body);
       },
     },
     '/api/export': {GET: signed(account => [200, exportAccount(db, account.id)])},
-    '/api/cards': {GET: request => {
-      const account = session(request);
-      // The account tells the page whether what it remembers of its cards is about this one.
-      return account ? [200, {account: account.id, cards: listCards(db, account.id)}] : [401, {error: 'signed out'}];
-    }},
+    // The account tells the page whether what it remembers of its cards is about this one.
+    '/api/cards': {GET: signed(account => [200, {account: account.id, cards: listCards(db, account.id)}])},
     '/api/cards/0': card(0),
     '/api/cards/1': card(1),
     '/api/cards/0/versions': copies(0),

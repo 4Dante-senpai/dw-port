@@ -389,7 +389,7 @@ public:
   script:
     - |
       : "${DW1_PUBLIC_SSH_HOST:?}" "${DW1_PUBLIC_SSH_KEY:?}" "${DW1_PUBLIC_SSH_KNOWN_HOSTS:?}"
-      [[ ${DW1_WEB_DIGEST:-} =~ ^sha256:[0-9a-f]{64}$ ]] || { echo 'no digest from private-deploy' >&2; exit 1; }
+      [[ ${DW1_WEB_DIGEST:-}${DW1_API_DIGEST:-} =~ ^(sha256:[0-9a-f]{64}){2}$ ]] || { echo 'no digests from private-deploy' >&2; exit 1; }
       command -v ssh
     - !reference [.deploy_suite, script]
     - |
@@ -405,7 +405,7 @@ public:
         ssh -i "$key" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 \
           -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$DW1_PUBLIC_SSH_KNOWN_HOSTS" "dw1deploy@$DW1_PUBLIC_SSH_HOST" "$1"
       }
-      remote "deploy $DW1_WEB_DIGEST" || exit 1
+      remote "deploy $DW1_WEB_DIGEST $DW1_API_DIGEST" || exit 1
       if ! python3 -I -B port/web/tests/run.py build/port/web-release deploy --project chromium; then
         remote rollback || true
         exit 1

@@ -62,7 +62,7 @@ publish dw1-api "$root/port/server"; api=$digest
 echo "api image: $api"
 publish dw1-web "$work/context"
 echo "image: $digest"
-echo "DW1_WEB_DIGEST=${digest#*@}" > "${DW1_WEB_ENV:-/dev/null}" # for the public job
+printf 'DW1_WEB_DIGEST=%s\nDW1_API_DIGEST=%s\n' "${digest#*@}" "${api#*@}" > "${DW1_WEB_ENV:-/dev/null}" # for the public job
 d network inspect dw1-web-net >/dev/null 2>&1 || d network create dw1-web-net >/dev/null
 if ! replace dw1-web --tmpfs /var/cache/nginx --tmpfs /run --network dw1-web-net -p "$port:80" "$digest"; then
     back dw1-web || true; exit 1
