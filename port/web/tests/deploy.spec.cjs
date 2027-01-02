@@ -27,6 +27,7 @@ test('isolated page, headers, Brotli and nothing else served', async ({page, req
       expect(headers['cross-origin-opener-policy'], name).toBe('same-origin');
       expect(headers['cross-origin-embedder-policy'], name).toBe('require-corp');
       expect(headers['content-security-policy'], name).toContain("default-src 'self'");
+      expect(headers['cache-control'], name).toBe('no-cache');
       bodies.push(h.sha(await response.body()));
     }
     expect(new Set(bodies).size, name + ' decodes to the same file').toBe(1);
@@ -35,6 +36,20 @@ test('isolated page, headers, Brotli and nothing else served', async ({page, req
     expect((await request.get(name)).status(), name).toBe(404);
   expect((await request.put('/sessions/x/meta.json', {data: 'x'})).status()).toBeGreaterThanOrEqual(400);
   expect(failures).toEqual([]); expect(requests).toEqual([]);
+});
+test('the accounts service answers behind the page, with the same headers', async ({request}) => {
+  // The public server has no service yet: only hosts that deploy it ask for this.
+  test.skip(!process.env.DW1_WEB_API, 'no accounts service on this server');
+  const response = await request.get('/api/status'), headers = response.headers();
+  expect(response.status()).toBe(200);
+  expect(await response.json()).toEqual({ok: true});
+  expect(headers['cache-control']).toBe('no-store');
+  expect(headers['cross-origin-opener-policy']).toBe('same-origin');
+  expect(headers['cross-origin-embedder-policy']).toBe('require-corp');
+  expect(headers['cross-origin-resource-policy']).toBe('same-origin');
+  expect(headers['content-security-policy']).toContain("default-src 'self'");
+  expect((await request.get('/api/x')).status()).toBe(404);
+  expect((await request.put('/api/status')).status()).toBe(405);
 });
 test.describe(() => {
   test.use({serviceWorkers: 'allow'});

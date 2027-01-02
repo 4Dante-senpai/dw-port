@@ -2,7 +2,7 @@
 title: 'Historia 18.2: Servicio y base de datos'
 type: 'feature'
 created: '2027-01-02'
-status: 'in-progress'
+status: 'done'
 route: 'dispatch'
 baseline_commit: '0592518715c2b8a1430eea5ea36460fbaa901cbe'
 review_loop_iteration: 0
@@ -65,16 +65,16 @@ apodos o Memory cards (18.3 y 18.4); cambiar `index.html`.
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `port/server/db.mjs` -- abrir, WAL, `foreign_keys`, `secure_delete`, migraciones, respaldo (`VACUUM INTO`), rotación y restauración -- un solo lugar con SQL
-- [ ] `port/server/server.mjs` -- servidor HTTP, enrutador chico exportable para los tests, límites de tamaño y de tiempo, apagado ordenado con SIGTERM
-- [ ] `port/server/cli.mjs` -- `backup`, `restore <archivo>` y `stats` (métricas agregadas; por ahora, la cantidad de cuentas)
-- [ ] `port/server/test.mjs` -- `node --test`, cubre la matriz; registrarlo en CTest como `server`
-- [ ] `port/server/Dockerfile` -- `node:24-alpine` por digest, usuario `node`, healthcheck contra `/api/status`
-- [ ] `port/web/deploy/nginx.conf`, `port/web/testing/nginx.conf` -- `/api/`
-- [ ] `tools/port/testing/deploy.sh`, `tools/port/web/deploy.sh`, sus tests y `port/web/deploy/compose.yaml` -- el servicio en una red propia, con
+- [x] `port/server/db.mjs` -- abrir, WAL, `foreign_keys`, `secure_delete`, migraciones, respaldo (`VACUUM INTO`), rotación y restauración -- un solo lugar con SQL
+- [x] `port/server/server.mjs` -- servidor HTTP, enrutador chico exportable para los tests, límites de tamaño y de tiempo, apagado ordenado con SIGTERM
+- [x] `port/server/cli.mjs` -- `backup`, `restore <archivo>` y `stats` (métricas agregadas; por ahora, la cantidad de cuentas)
+- [x] `port/server/test.mjs` -- `node --test`, cubre la matriz; registrarlo en CTest como `server`
+- [x] `port/server/Dockerfile` -- `node:24-alpine` por digest, usuario `node`, healthcheck contra `/api/status`
+- [x] `port/web/deploy/nginx.conf`, `port/web/testing/nginx.conf` -- `/api/`
+- [x] `tools/port/testing/deploy.sh`, `tools/port/web/deploy.sh`, sus tests y `port/web/deploy/compose.yaml` -- el servicio en una red propia, con
   vuelta atrás. Un servicio que no arranca no deja afuera la página
-- [ ] `port/web/tests/deploy.spec.cjs` -- `/api/status` responde detrás de la página, con los encabezados de siempre
-- [ ] `docs/port/accounts.md`, `docs/port/setup.md` -- variables, respaldar, restaurar y actualizar
+- [x] `port/web/tests/deploy.spec.cjs` -- `/api/status` responde detrás de la página, con los encabezados de siempre
+- [x] `docs/port/accounts.md`, `docs/port/setup.md` -- variables, respaldar, restaurar y actualizar
 
 **Acceptance Criteria:**
 - Given un servicio con datos, when se reemplaza el contenedor por otra versión, then los datos siguen
@@ -84,9 +84,33 @@ apodos o Memory cards (18.3 y 18.4); cambiar `index.html`.
 
 ## Implementation Notes
 
+- nginx: plazos de 4 s hacia el servicio y 504 convertido en 502; `access_log off` también en `@dw1_api_down` (si no, registraba la consulta).
+- El healthcheck (`GET /api/status` con 200) no se registra.
+- `restore` deja la base reemplazada en `/backup` (`-replaced-`), con la misma caducidad de 14 días.
+- `DW1_SECRETS_DIR` queda documentada y sin uso hasta la 18.3.
+- La prueba de `/api/` en la suite `deploy` solo corre con `DW1_WEB_API=1` (job `private-deploy`): el servidor público no tiene el servicio.
+
 ## Spec Change Log
 
 ## Review Triage Log
+
+| Hallazgo | Veredicto | Evidencia |
+|---|---|---|
+| `replace` corre sin `set -e` y no ve un `stop` o `rename` fallido | high | Cierto. Cada paso devuelve su error; probado con un `stop` que falla |
+| Un primer servicio roto queda reiniciándose y pasa a ser «anterior» | medium | Cierto. Se quita |
+| `--rollback` no llega al servicio si falla la página | medium | Cierto. Se intentan los dos |
+| Con el servicio roto, la página nueva queda sin su suite | medium | Cierto. Código 3 y la suite corre igual |
+| Nadie pide `/api/` por el nginx de testing, ni prueba la página sin servicio | medium | Cierto. Comprobaciones en los dos jobs |
+| `compose.yaml` exige la imagen del servicio | medium | Cierto. Perfil `accounts` |
+| Sin aserción de `no-cache`, de la vuelta atrás del servicio, del WAL, de una base actual dañada y de la caducidad | medium | Cierto. Pruebas agregadas |
+| Una copia fallida impide borrar las vencidas | medium | Cierto. Se borran igual; la más nueva se conserva siempre |
+| Un respaldo que falla solo se ve en el registro | low | Cierto. `stats` da la fecha del último |
+| `restore` sin sincronizar a disco ni nombre temporal; entrada pegada en `deleted.txt`; carrera con la consola | medium | Cierto. Corregido |
+| Tiempos revisados cada 30 s; healthcheck con puerto fijo; documentación sin nombres | low | Cierto, de una línea |
+| El servicio puede arrancar en medio de `restore` | low | Real, pero exige desplegar a la vez que se restaura a mano, y un archivo de bloqueo suma estados. Rechazado |
+| `error_log /dev/null` oculta la causa de un 502 | low | Real; es lo que impide registrar el código del login, y el servicio tiene su propio registro. Rechazado |
+| Un fallo al publicar la imagen del servicio frena la página | low | Real; el registro caído frena a las dos igual. Rechazado |
+| `compose.yaml` sin prueba automática | low | Validado con `docker compose config`; nadie lo usa todavía. Rechazado |
 
 ## Design Notes
 

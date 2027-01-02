@@ -22,6 +22,11 @@ if a[:2] == ['image', 'inspect']:
 elif a[0] == 'build':
     tag = a[a.index('--tag') + 1]
     context = Path(a[-1])
+    if tag.startswith('dw1-testing-api:'):
+        assert (context / 'server.mjs').is_file() and 'dw1.commit=' + tag.split(':')[1] in a
+        s['images'][tag] = 'api:' + tag.split(':')[1]
+        p.write_text(json.dumps(s))
+        sys.exit(0)
     source = (context / 'sw.js').read_text()
     assert "'unstamped'" not in source
     import runpy
@@ -32,7 +37,9 @@ elif a[0] == 'build':
     assert 'sw.js' in (context / 'Dockerfile').read_text()
     s['images'][tag] = 'sha256:' + tag.split(':')[1]
 elif a[0] == 'create': print('helper')
-elif a[:2] == ['container', 'inspect']: code = 0 if s.get('running') else 1
+elif a[:2] == ['container', 'inspect']: code = 0 if s.get('api' if a[2].endswith('-api') else 'running') else 1
+elif a[0] == 'network': pass
+elif a[:2] == ['rm', '-f'] and a[2] == 'dw1-testing-api': s.pop('api', None)
 elif a[0] == 'tag':
     if a[1] not in s['images']: code = 1
     else: s['images'][a[2]] = s['images'][a[1]]
@@ -40,15 +47,16 @@ elif a[0] == 'run':
     if '--rm' in a: print(s.get('pack_sha', ''))
     elif s.get('fail_run') and a[-1].endswith('d'*40): code = 1
     elif a[-1] not in s['images']: code = 1
-    else: s['running'] = s['images'][a[-1]]; print('container')
+    else: s['api' if a[a.index('--name') + 1].endswith('-api') else 'running'] = s['images'][a[-1]]; print('container')
 elif a[0] == 'images':
-    print('\n'.join(tag.split(':')[1] for tag in s['images']))
+    print('\n'.join(tag.split(':')[1] for tag in s['images'] if tag.split(':')[0] == a[-1]))
 elif a[0] == 'rmi':
     del s['images'][a[1]]
 elif a[0] == 'cp' and a[1].endswith('.sha256'):
     s['pack_sha'] = Path(a[1]).read_text().strip()
 elif a[0] == 'inspect':
     if 'ExitCode' in a[2]: print('0')
+    elif a[-1] == 'dw1-testing-api': print('unhealthy' if s.get('fail_api') and s.get('api', '').endswith('e'*40) else 'healthy')
     else: print('unhealthy' if s.get('fail_new') and s.get('running', '').endswith('a'*40) else 'healthy')
 p.write_text(json.dumps(s))
 sys.exit(code)
@@ -105,6 +113,7 @@ class DeployTest(unittest.TestCase):
             restored = json.loads(state.read_text())
             self.assertEqual(restored['running'], first_id)
             self.assertEqual(restored['images']['dw1-testing:current'], first_id)
+            self.assertEqual(restored['api'], first['api'], 'rollback restores the service too')
             run(str(build))
             second = json.loads(state.read_text())
             started = next(c for c in second['calls'] if c[0:2] == ['run', '-d'])
@@ -124,6 +133,24 @@ class DeployTest(unittest.TestCase):
             env['CI_COMMIT_SHA'] = 'd'*40
             self.assertIn('restored', run(str(build), success=False))
             self.assertEqual(json.loads(state.read_text())['running'], second_id)
+            # The accounts service: its own volumes and network; one that does not start leaves the new page up.
+            good = json.loads(state.read_text())
+            api_run = [c for c in good['calls'] if c[:4] == ['run', '-d', '--name', 'dw1-testing-api']][-1]
+            for part in ('dw1-testing-api-data:/data', 'dw1-testing-api-backup:/backup', 'dw1-testing-net', 'dw1-api', '--read-only'):
+                self.assertIn(part, api_run)
+            before = good['api']
+            good['fail_run'] = False
+            good['fail_api'] = True
+            state.write_text(json.dumps(good))
+            env['CI_COMMIT_SHA'] = 'e'*40
+            run(str(build), success=False)
+            after = json.loads(state.read_text())
+            self.assertEqual((after['running'], after['api']), ('sha256:' + 'e'*40, before))
+            # A first service that does not start is removed.
+            state.write_text(json.dumps({'images': {}, 'calls': [], 'fail_api': True}))
+            run(str(build), success=False)
+            self.assertNotIn('api', json.loads(state.read_text()))
+            self.assertIn('running', json.loads(state.read_text()))
 
 
 if __name__ == '__main__':

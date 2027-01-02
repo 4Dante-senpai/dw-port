@@ -810,10 +810,18 @@ En `main`, el job `private-deploy` publica la imagen en el registry, la corre po
 y juega la suite `deploy` contra ella: Pack desde el disco, título y Memory card. Si falla, vuelve a la imagen anterior;
 a mano, `tools/port/web/deploy.sh --rollback`. Esta imagen no sirve el Pack ni recibe sesiones.
 
+**Servicio de cuentas** (historia 18.2, variables, respaldos y restauración en `docs/port/accounts.md`): los dos scripts de
+despliegue construyen además `port/server/` y lo corren junto a la página, en una red propia (`dw1-web-net`, `dw1-testing-net`) con el
+nombre `dw1-api`, sin puerto publicado, con volúmenes que sobreviven a los despliegues (`dw1-web-api-*`, `dw1-testing-api-*`). El job
+`private-deploy` publica también `dw1-api` en el registry. La página se despliega primero: si el servicio no arranca, vuelve el
+anterior (o se quita, si era el primero), la página nueva queda y el script termina con error (código 3 en el privado, y el job
+corre igual la suite de la página antes de fallar). `--rollback` vuelve atrás los dos. El servidor público todavía no lo
+tiene: `/api/` da 502 y nada más cambia.
+
 ## Publicación (Historia 7.3)
 
 El servidor solo entrega archivos estáticos; el juego, el disco y las partidas quedan en el navegador de cada jugador. No
-hace falta base de datos, volúmenes, GPU ni el disco del juego en el servidor.
+hace falta GPU ni el disco del juego en el servidor. La base y sus volúmenes son solo del servicio de cuentas, que es opcional.
 
 **LXC:** Debian 12 o 13 sin privilegios, 1 CPU, 512 MB de RAM y 8 GB de disco. Con Docker adentro, activar `nesting` y `keyctl`
 en las opciones del contenedor. En uso, nginx ocupa unos 20 MB de RAM y la imagen 88 MB de disco.
@@ -824,12 +832,14 @@ anterior; si arranca y la suite falla, el job corre `rollback`. Usa las variable
 `DW1_PUBLIC_SSH_KEY` y `DW1_PUBLIC_SSH_KNOWN_HOSTS` (las dos últimas de tipo File). Mientras no exista `DW1_PUBLIC_URL`, prueba
 contra `http://$DW1_PUBLIC_SSH_HOST:8080`: el Chromium de la suite acepta ese origen, el de un jugador no.
 
-**A mano:** la línea `image:` del job `private-deploy` del commit a publicar, siempre con digest. El registry no tiene TLS:
+**A mano:** las líneas `image:` y `api image:` del job `private-deploy` del commit a publicar, siempre con digest. El registry no tiene TLS:
 agregarlo a `insecure-registries` de `/etc/docker/daemon.json` (ver arriba) y entrar con un deploy token del proyecto que solo
 tenga `read_registry`. Luego, con `port/web/deploy/compose.yaml` en el LXC:
 
 ```sh
 printf 'DW1_WEB_IMAGE=<gitlab-host>:5050/personal/dw-port/dw1-web@sha256:<digest>\n' > .env
+# Solo para el servicio de cuentas (opcional):
+printf 'COMPOSE_PROFILES=accounts\nDW1_API_IMAGE=<gitlab-host>:5050/personal/dw-port/dw1-api@sha256:<digest>\n' >> .env
 docker compose up -d --wait
 ```
 
