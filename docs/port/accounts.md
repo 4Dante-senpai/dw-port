@@ -59,6 +59,79 @@ El login que hoy protege al servidor es anterior al Juego y no se usa para ident
 pedido a `/api/` recibe una redirección a otro sitio que la CSP bloquea: la página lo trata como «sin conexión».
 Recargar no alcanza, porque el service worker responde `/`: «Entrar» navega a `/api/login`, que sí pasa por el filtro.
 
+## Operación
+
+El servicio está en `port/server/` (historia 18.2): `GET /api/status` responde `{"ok":true}`, o 503 si no puede leer la base. El
+nginx de la página lo busca con el nombre `dw1-api`, puerto 8080.
+
+### Variables
+
+| Variable | Por omisión | Qué es |
+|---|---|---|
+| `DW1_DATA_DIR` | `/data` | Carpeta de la base (`dw1.db`). Un volumen |
+| `DW1_BACKUP_DIR` | `/backup` | Respaldos y `deleted.txt`. Otro volumen, de ser posible en otro disco |
+| `DW1_API_PORT` | `8080` | Puerto. El nginx de la página espera 8080 |
+| `DW1_SECRETS_DIR` | | Reservada para la 18.3: carpeta montada con las claves. Hoy el servicio no usa ninguna |
+
+El contenedor corre como el usuario `node` (uid 1000), con la raíz de solo lectura. Un volumen nuevo de Docker toma ese dueño; una
+carpeta del host montada en `/backup` (con compose, `DW1_BACKUP_MOUNT=<ruta>` en `.env`) necesita `chown 1000:1000`.
+
+Con compose, el servicio solo se levanta con `COMPOSE_PROFILES=accounts` y `DW1_API_IMAGE=<imagen con digest>` en `.env`; sin
+eso, `docker compose up` levanta solo la página.
+
+### Respaldar
+
+El servicio lo hace solo (arriba). A pedido, y reemplazando el del día:
+
+```sh
+docker exec dw1-api node cli.mjs backup
+docker exec dw1-api node cli.mjs stats     # cantidad de cuentas y fecha del último respaldo
+```
+
+Los nombres de contenedor son `dw1-api` (compose), `dw1-web-api` (privado) y `dw1-testing-api` (testing). En `/backup` quedan
+`dw1-<fecha>.db` (uno por día), `dw1-<fecha>-before-v<N>.db` (antes de una migración) y `dw1-<fecha>-replaced-<hora>.db` (la base que
+reemplazó un `restore`). El servicio borra
+los de más de 14 días, contados por la fecha del nombre, aunque la copia del día falle; el más nuevo se conserva siempre, así que un
+`stats` con fecha vieja indica que los respaldos están fallando. `backup` a mano no borra nada.
+
+### Restaurar
+
+Con el servicio detenido (`restore` se niega si no). Con compose:
+
+```sh
+docker compose stop dw1-api
+docker compose run --rm dw1-api ls /backup
+docker compose run --rm dw1-api node cli.mjs restore /backup/dw1-<fecha>.db
+docker compose up -d dw1-api
+```
+
+En los hosts privado y de testing no hay compose. `<imagen>` es la del contenedor en uso:
+
+```sh
+# privado
+docker inspect --format '{{.Config.Image}}' dw1-web-api
+docker stop dw1-web-api
+docker run --rm -v dw1-web-api-data:/data -v dw1-web-api-backup:/backup <imagen> node cli.mjs restore /backup/dw1-<fecha>.db
+docker start dw1-web-api
+# testing
+docker inspect --format '{{.Config.Image}}' dw1-testing-api
+docker stop dw1-testing-api
+docker run --rm -v dw1-testing-api-data:/data -v dw1-testing-api-backup:/backup <imagen> node cli.mjs restore /backup/dw1-<fecha>.db
+docker start dw1-testing-api
+```
+
+Antes de cambiar nada comprueba la integridad del respaldo; si está dañado, la base actual queda igual. Aplica la lista de borrados,
+cierra todas las sesiones y deja la base reemplazada en `/backup`.
+
+### Actualizar y volver atrás
+
+Actualizar es cambiar la imagen: los volúmenes quedan y las migraciones corren al arrancar, con un respaldo antes. Si una migración
+falla, la base queda como estaba y el proceso termina con error.
+
+El esquema solo baja de versión restaurando un respaldo. Si un despliegue con una migración nueva se vuelve atrás, el servicio
+anterior no arranca (`database version ... is newer than this service`) y la página sigue andando sin cuenta. Para recuperarlo: volver
+a la imagen nueva, o restaurar con la imagen anterior el `before-v<N>` (se pierde lo escrito después).
+
 ## Prueba
 
 `web_login` (`port/web/tests/login.spec.cjs`), en Chromium y Firefox, con los encabezados de `port/web/deploy/nginx.conf` y otro sitio como

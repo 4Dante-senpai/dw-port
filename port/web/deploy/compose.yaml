@@ -1,5 +1,5 @@
 # The program for players, pinned by digest (docs/port/setup.md, "Publicación"). Plain HTTP: put a TLS proxy in front.
-# The digest is the "image:" line of the private-deploy job of the commit to publish.
+# The digests are the "image:" and "api image:" lines of the private-deploy job of the commit to publish.
 services:
   dw1-web:
     image: ${DW1_WEB_IMAGE:?set DW1_WEB_IMAGE in .env to the image with its digest}
@@ -9,3 +9,22 @@ services:
     tmpfs: [/var/cache/nginx, /run]
     security_opt: ["no-new-privileges:true"]
     ports: ["${DW1_WEB_BIND:-127.0.0.1:8080}:80"]
+    networks: [dw1]
+  # Accounts service (AD-19), only with the profile "accounts" (COMPOSE_PROFILES=accounts in .env, with DW1_API_IMAGE).
+  # The page works without it. No published port: only the page's nginx reaches it.
+  dw1-api:
+    profiles: [accounts]
+    image: ${DW1_API_IMAGE:-dw1-api:set-DW1_API_IMAGE}
+    container_name: dw1-api
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes: ["dw1-api-data:/data", "${DW1_BACKUP_MOUNT:-dw1-api-backup}:/backup"]
+    networks: [dw1]
+networks:
+  dw1:
+volumes:
+  dw1-api-data:
+  dw1-api-backup:

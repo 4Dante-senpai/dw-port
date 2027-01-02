@@ -20,10 +20,10 @@ d() {
     fi
 }
 image_exists() { d image inspect "$1" >/dev/null 2>&1; }
-wait_healthy() {
+wait_healthy() { # name
     local state
     for ((i=0; i<60; i++)); do
-        state=$(d inspect --format '{{.State.Health.Status}}' dw1-testing) || return 1
+        state=$(d inspect --format '{{.State.Health.Status}}' "$1") || return 1
         [[ $state != healthy ]] || return 0
         [[ $state != unhealthy ]] || return 1
         sleep 1
@@ -33,9 +33,32 @@ wait_healthy() {
 }
 start() {
     if d container inspect dw1-testing >/dev/null 2>&1; then d rm -f dw1-testing >/dev/null || return 1; fi
-    d run -d --name dw1-testing --restart unless-stopped -p "$port:80" \
+    d network inspect dw1-testing-net >/dev/null 2>&1 || d network create dw1-testing-net >/dev/null || return 1
+    d run -d --name dw1-testing --restart unless-stopped -p "$port:80" --network dw1-testing-net \
         -v dw1-testing-pack:/pack:ro -v dw1-testing-sessions:/data "$1" >/dev/null || return 1
-    wait_healthy
+    wait_healthy dw1-testing
+}
+start_api() { # the accounts service; its volumes outlive the deploys
+    if d container inspect dw1-testing-api >/dev/null 2>&1; then
+        d stop dw1-testing-api >/dev/null || return 1
+        d rm -f dw1-testing-api >/dev/null || return 1
+    fi
+    d run -d --name dw1-testing-api --restart unless-stopped --read-only --tmpfs /tmp --cap-drop ALL \
+        --security-opt no-new-privileges --network dw1-testing-net --network-alias dw1-api \
+        -v dw1-testing-api-data:/data -v dw1-testing-api-backup:/backup "$1" >/dev/null || return 1
+    wait_healthy dw1-testing-api
+}
+rollback_api() {
+    image_exists dw1-testing-api:previous || return 0 # first deploy of the service
+    start_api dw1-testing-api:previous || return 1
+    d tag dw1-testing-api:previous dw1-testing-api:current
+}
+keep_previous() { # repository, new image: current becomes previous when it is another one
+    image_exists "$1:current" || return 0
+    local current_id new_id
+    current_id=$(d image inspect --format '{{.Id}}' "$1:current")
+    new_id=$(d image inspect --format '{{.Id}}' "$2")
+    [[ $current_id == "$new_id" ]] || d tag "$1:current" "$1:previous"
 }
 rollback() {
     image_exists dw1-testing:previous || { echo 'no previous testing image' >&2; return 1; }
@@ -43,7 +66,12 @@ rollback() {
     d tag dw1-testing:previous dw1-testing:current || return 1
     echo 'previous testing image restored'
 }
-if [[ ${1:-} == --rollback ]]; then rollback; exit; fi
+if [[ ${1:-} == --rollback ]]; then
+    code=0
+    rollback || code=1
+    rollback_api || code=1
+    exit "$code"
+fi
 build=${1:-$root/build/port/web-release}
 sha=${CI_COMMIT_SHA:-$(git -C "$root" rev-parse HEAD)}
 [[ $sha =~ ^[a-f0-9]{40}$ ]] || { echo 'invalid commit SHA' >&2; exit 1; }
@@ -56,6 +84,8 @@ python3 "$root/tools/port/web/stamp_sw.py" "$work/context"
 cp "$root/port/web/testing/"{Dockerfile,nginx.conf} "$work/context/"
 python3 "$root/tools/port/testing/check_context.py" "$work/context" "$root/tools/port/manifest/us.tsv"
 d build --quiet --tag "dw1-testing:$sha" "$work/context" >/dev/null
+# The label makes each commit its own image, so that previous is always the deploy before, as for the page.
+d build --quiet --label "dw1.commit=$sha" --tag "dw1-testing-api:$sha" "$root/port/server" >/dev/null
 # The Pack never enters the image context. Copy it through the Docker API into a volume.
 pack_sha=$(sha256sum < "$build/us.pack"); pack_sha=${pack_sha%% *}
 printf '%s\n' "$pack_sha" > "$build/us.pack.sha256"
@@ -76,20 +106,28 @@ else
     [[ $(d inspect --format '{{.State.ExitCode}}' "$helper") == 0 ]]
     echo "Pack synchronized: sha256 $pack_sha"
 fi
-if image_exists dw1-testing:current; then
-    current_id=$(d image inspect --format '{{.Id}}' dw1-testing:current)
-    new_id=$(d image inspect --format '{{.Id}}' "dw1-testing:$sha")
-    if [[ $current_id != "$new_id" ]]; then
-        d tag dw1-testing:current dw1-testing:previous
-    fi
-fi
+keep_previous dw1-testing "dw1-testing:$sha"
 if ! start "dw1-testing:$sha"; then
     rollback || true
     exit 1
 fi
 d tag "dw1-testing:$sha" dw1-testing:current
+# The page first: a service that does not start never takes it down.
+keep_previous dw1-testing-api "dw1-testing-api:$sha"
+if ! start_api "dw1-testing-api:$sha"; then
+    if image_exists dw1-testing-api:previous; then
+        rollback_api || true
+    elif d container inspect dw1-testing-api >/dev/null 2>&1; then
+        d rm -f dw1-testing-api >/dev/null || true # a first service that does not start is not left restarting
+    fi
+    echo 'the page is deployed, but the accounts service did not start' >&2
+    exit 1
+fi
+d tag "dw1-testing-api:$sha" dw1-testing-api:current
 # current/previous keep their images; drop the per-commit tags so the host does not fill up.
-for tag in $(d images --format '{{.Tag}}' dw1-testing); do
-    [[ $tag =~ ^[a-f0-9]{40}$ && $tag != "$sha" ]] && d rmi "dw1-testing:$tag" >/dev/null || true
+for repo in dw1-testing dw1-testing-api; do
+    for tag in $(d images --format '{{.Tag}}' "$repo"); do
+        [[ $tag =~ ^[a-f0-9]{40}$ && $tag != "$sha" ]] && d rmi "$repo:$tag" >/dev/null || true
+    done
 done
 echo "testing image healthy: $sha"
