@@ -46,10 +46,10 @@ test('the panel follows the game, survives a reload and leaves the native digest
   await expect(page.locator('#partner')).toBeVisible();
   await page.keyboard.press('F10');
   await expect(page.locator('#guide-head')).toHaveText('Sin compañero por ahora');
-  await expect(page.locator('#city-list')).toBeHidden(); // closed by default
-  await page.locator('#city > summary').click();
+  await expect(page.locator('#city')).toBeHidden(); // the other page
+  await page.locator('#tab-city').click();
   await expect(page.locator('#city-head')).toHaveText('Sin compañero por ahora'); // the title
-  await expect(page.locator('#city-list > *')).toHaveCount(0);
+  await expect(page.locator('#city-zones > *')).toHaveCount(0);
   await expect(page.locator('#partner-name')).toHaveText('Sin compañero por ahora'); // the title
   expect((await panel(page)).slice(1)).toEqual(Array(16).fill('—'));
   await until(page, 2000);
@@ -67,7 +67,7 @@ test('the panel follows the game, survives a reload and leaves the native digest
   // Training tires it.
   await expect.poll(async () => (await panel(page))[3]).not.toBe(before[3]);
   await expect.poll(() => page.locator('#guide-forms').textContent()).not.toBe(forms);
-  await expect(page.locator('#city-head')).toContainText(' de 50 en la ciudad');
+  await expect(page.locator('#city-head')).toContainText('Digimon en la ciudad');
   expect((await store(page)).partner_panel).toBe(true);
   await page.goto(url(start));
   await expect(page.locator('#partner')).toBeVisible();
@@ -134,10 +134,17 @@ test('the VS mode has no partner', async ({page}) => {
 const TYPE = -40, HOURS = 86;
 const STATS = (offense, defense, speed, brains, hp, mp) =>
   ({144: offense, 146: defense, 148: speed, 150: brains, 160: hp, 162: mp, 164: hp, 166: mp});
-const guide = page => page.evaluate(() => ({head: document.querySelector('#guide-head').textContent,
-  forms: [...document.querySelectorAll('#guide-forms details')].map(form => ({next: form.classList.contains('next'),
-    summary: form.querySelector('summary').textContent, lines: [...form.querySelectorAll('li')].map(line => line.textContent)})),
-  special: [...document.querySelectorAll('#guide-special li')].map(line => line.textContent)}));
+const guide = page => page.evaluate(() => {
+  const texts = (root, selector) => [...root.querySelectorAll(selector)].map(node => node.textContent);
+  // A bar reads «Ataque 84 / 100»; any other row is its text.
+  const row = node => node.classList.contains('meter') ? texts(node, 'span').join(' ') : node.textContent;
+  return {head: [...document.querySelector('#guide-head').childNodes].map(node => node.classList?.contains('meter') ? row(node) : node.textContent),
+    forms: [...document.querySelectorAll('#guide-forms > details')].map(form => ({next: form.classList.contains('next'), open: form.open,
+      name: form.querySelector('.name').textContent, met: form.querySelector('.count')?.textContent,
+      points: [...form.querySelectorAll('.points > li')].map(point => [point.querySelector('header')?.firstChild.textContent ?? point.textContent,
+        point.classList.contains('ok'), ...[...point.children].slice(1).map(row)])})),
+    special: texts(document, '#guide-special li')};
+});
 async function open(page, fields, triggers) {
   const start = await prepare(page, 'trn', edit(fs.readFileSync(path.join(directory, 'trn.mcd')), fields, triggers));
   await page.goto(url(start));
@@ -154,27 +161,32 @@ test('a Rookie sees its six forms, point by point, and can hide the ones it neve
   const failures = errors(page);
   await open(page, AGUMON, [0x200 + 5, 0x200 + 47]); // Greymon and Monochromon raised
   let {head, forms, special} = await guide(page);
-  expect(head).toMatch(/^Evoluciona a las 72 h \(lleva \d+\)\. /);
+  expect(head.slice(0, 1)).toEqual(['Próxima evolución']);
+  expect(head[2]).toMatch(/^Tiempo \d+ de 72 h$/);
   expect(forms).toHaveLength(6);
   for (const form of forms) {
-    expect(form.summary).toMatch(/ · [0-3] de 3/);
-    expect(form.lines.map(line => line.replace(/^.(Cumple|Falta): (Estadísticas|Peso|Errores|Extra).*/, '$2'))).toEqual(['Estadísticas', 'Peso', 'Errores', 'Extra']);
+    expect(form.met).toMatch(/^[0-3] de 3$/);
+    expect(form.points.map(([title]) => title.split(':')[0])).toEqual(['Estadísticas', 'Peso', 'Errores de cuidado', 'Extra']);
   }
-  const greymon = forms.find(form => form.summary.startsWith('Greymon'));
-  expect(greymon.summary).toMatch(/^Greymon · 2 de 3/);
-  expect(greymon.lines.slice(0, 3)).toEqual([
-    '✗Falta: Estadísticas: Ataque 84 de 100, Defensa 187 de 100, Velocidad 95 de 100, Inteligencia 301 de 100',
-    '✓Cumple: Peso: 30 (25 a 35)', '✓Cumple: Errores de cuidado: 1 (como máximo 1)']);
-  expect(greymon.lines[3]).toMatch(/^✗Falta: Extra, alcanza con una: Disciplina 50 de 90 · Técnicas \d+ de 35$/);
-  expect(forms.find(form => form.summary.startsWith('Monochromon')).lines[0]).toContain('Estadísticas: HP 1500 de 1000,');
-  expect(forms.flatMap(form => form.lines).some(line => /Errores de cuidado: 1 \(\d+ o más\)/.test(line))).toBe(true);
-  expect(special).toEqual(expect.arrayContaining(['Al retarlo con disciplina 0 y felicidad -100: Nanimon.']));
+  const met = forms.map(form => form.next ? 9 : parseInt(form.met));
+  expect(met).toEqual([...met].sort((a, b) => b - a)); // the closest first
+  expect(forms.map(form => form.open)).toEqual([true, ...Array(5).fill(false)]);
+  const greymon = forms.find(form => form.name === 'Greymon');
+  expect(greymon.met).toBe('2 de 3');
+  expect(greymon.points.slice(0, 3)).toEqual([
+    ['Estadísticas', false, 'Ataque 84 / 100', 'Defensa 187 / 100', 'Velocidad 95 / 100', 'Inteligencia 301 / 100'],
+    ['Peso', true, 'Pesa 30. Ideal: 25 a 35.'], ['Errores de cuidado', true, 'Tiene 1. Pide como máximo 1.']]);
+  expect(greymon.points[3]).toEqual(['Extra: alcanza con una', false, 'Disciplina 50 / 90', expect.stringMatching(/^Técnicas \d+ \/ 35$/)]);
+  expect(forms.find(form => form.name === 'Monochromon').points[0][2]).toBe('HP 1500 / 1000');
+  expect(forms.flatMap(form => form.points).some(([, , text]) => /^Tiene 1\. Pide \d+ o más\.$/.test(text))).toBe(true);
+  expect(special).toContain('NanimonAl retarlo con disciplina 0 y felicidad -100.');
   await page.locator('#guide-hide').check();
-  await expect.poll(async () => (await guide(page)).forms.map(form => form.summary.split(' · ')[0]).sort())
+  await expect.poll(async () => (await guide(page)).forms.map(form => form.name).sort())
     .toEqual(['???', '???', '???', '???', 'Greymon', 'Monochromon']);
-  expect((await guide(page)).special).toContain('Al retarlo con disciplina 0 y felicidad -100: ???.');
-  await page.locator('#guide-forms summary').first().click();
+  expect((await guide(page)).special).toContain('???Al retarlo con disciplina 0 y felicidad -100.');
   await expect(page.locator('#guide-forms li').first()).toBeVisible();
+  await page.locator('#guide-forms summary').first().click();
+  await expect(page.locator('#guide-forms li').first()).toBeHidden();
   expect((await store(page))).toMatchObject({guide: true, guide_hide_unseen: true});
   await page.reload();
   await expect(page.locator('#guide')).toBeVisible();
@@ -191,10 +203,11 @@ test('the next form is marked when one qualifies', async ({page}) => {
   const {head, forms} = await guide(page);
   const next = forms.filter(form => form.next);
   expect(next).toHaveLength(1);
-  expect(next[0].summary).toMatch(/ · 3 de 3 · próxima$/);
-  expect(head).toContain(`Ahora sería ${next[0].summary.split(' · ')[0]}.`);
-  expect(forms.filter(form => form.summary.includes('3 de 3')).length).toBeGreaterThan(1);
-  expect(head).toMatch(/ El Juego prefiere las formas que no criaste y después las mejores estadísticas\.$/);
+  expect(forms[0]).toEqual(next[0]);
+  expect(next[0].met).toBe('3 de 3');
+  expect(head[1]).toBe(next[0].name);
+  expect(forms.filter(form => form.met === '3 de 3').length).toBeGreaterThan(1);
+  expect(head.at(-1)).toBe('Cumple con varias: el Juego prefiere las que no criaste y después las mejores estadísticas.');
   expect(failures).toEqual([]);
 });
 
@@ -203,7 +216,7 @@ test('a Rookie that qualifies for nothing will be Numemon', async ({page}) => {
   const failures = errors(page);
   await open(page, {40: 0, 42: 0, 66: 99, 82: 99, [HOURS]: 80, ...STATS(1, 1, 1, 1, 10, 10)}); // past 72 h, before 96
   const {head, forms} = await guide(page);
-  expect(head).toBe('Evoluciona en cuanto cumpla los requisitos (lleva 80 h). Por ahora ninguna; a las 96 h será Numemon.');
+  expect(head).toEqual(['Próxima evolución', 'Ninguna por ahora', 'Tiempo 80 de 72 h', 'Evoluciona en cuanto cumpla con una forma. Si no, a las 96 h será Numemon.']);
   expect(forms.filter(form => form.next)).toEqual([]);
   expect(failures).toEqual([]);
 });
@@ -213,10 +226,10 @@ test('an In-Training partner needs its highest stat', async ({page}) => {
   const failures = errors(page);
   await open(page, {[TYPE]: 2, [HOURS]: 1, ...STATS(900, 10, 10, 10, 100, 100)});
   const {head, forms, special} = await guide(page);
-  expect(head).toMatch(/^Evoluciona a las 24 h \(lleva 1\)\. /);
-  expect(special).toContain('Al despertar (50 %), si duerme en la Cama de Kunemon: Kunemon.');
+  expect(head[2]).toBe('Tiempo 1 de 24 h');
+  expect(special).toContain('KunemonAl despertar (50 %), si duerme en la Cama de Kunemon.');
   expect(forms.length).toBeGreaterThan(0);
-  for (const form of forms) expect(form.lines[0]).toMatch(/Estadísticas: la más alta debe ser .+ \(hoy: Ataque\)$/);
+  for (const form of forms) expect(form.points[0][2]).toMatch(/^La más alta tiene que ser [A-Z].+\. Hoy es Ataque\.$/);
   expect(failures).toEqual([]);
 });
 
@@ -225,9 +238,9 @@ test('a Champion is asked for HP and MP in the units of the screen', async ({pag
   const failures = errors(page);
   await open(page, {[TYPE]: 38, [HOURS]: 1, ...STATS(100, 100, 100, 100, 1500, 2400)}); // Drimogemon
   const {head, forms, special} = await guide(page);
-  expect(head).toMatch(/^Evoluciona a las 144 h \(lleva 1\)\. /);
-  expect(forms.map(form => form.lines[0])).toEqual([expect.stringContaining('Estadísticas: HP 1500 de 4000, MP 2400 de 3000, Ataque 100 de 500')]);
-  expect(special).toContain('Al despertar (30 %), con 500 de defensa o más y disciplina 100: Monochromon.');
+  expect(head[2]).toBe('Tiempo 1 de 144 h');
+  expect(forms.map(form => form.points[0].slice(0, 5))).toEqual([['Estadísticas', false, 'HP 1500 / 4000', 'MP 2400 / 3000', 'Ataque 100 / 500']]);
+  expect(special).toContain('MonochromonAl despertar (30 %), con 500 de defensa o más y disciplina 100.');
   expect(failures).toEqual([]);
 });
 
@@ -236,8 +249,8 @@ test('a Fresh partner has one form and needs nothing', async ({page}) => {
   const failures = errors(page);
   await open(page, {[TYPE]: 1, [HOURS]: 1});
   const fresh = await guide(page);
-  expect(fresh.head).toMatch(/^Una sola forma, sin requisitos, a las 6 h/);
-  expect(fresh.forms).toEqual([{next: true, summary: 'Koromon · próxima', lines: ['✓Cumple: Sin requisitos']}]);
+  expect(fresh.head).toEqual(['Próxima evolución', 'Koromon', 'Tiempo 1 de 6 h']);
+  expect(fresh.forms).toEqual([{next: true, open: false, name: 'Koromon', points: [['Sin requisitos', true]]}]);
   expect(failures).toEqual([]);
 });
 
@@ -250,28 +263,31 @@ test('an Ultimate partner has no more forms', async ({page}) => {
   await expect(page.locator('#guide-head')).toHaveText('No tiene más evoluciones.', {timeout: 300000});
   const {forms, special} = await guide(page);
   expect(forms).toEqual([]);
-  expect(special).toContain('Con la barra de virus llena: Sukamon.');
+  expect(special).toContain('SukamonCon la barra de virus llena.');
   expect(failures).toEqual([]);
 });
 
 // Story 12.2: the Digimon of the city. Recruited is trigger 200 + id (decimal, unlike the raised 0x200 + id); the screen is where Continue starts.
 const SCREEN = 0x49A, PROSPERITY = 0x290 + 345 + 1;
 const city = page => page.evaluate(() => {
-  const groups = [];
-  let joined = [];
-  for (const node of document.querySelector('#city-list').children) {
-    if (node.tagName === 'H3') groups.push([node.textContent]);
-    else if (node.tagName === 'UL') joined = [...node.children].map(item => item.textContent);
-    else groups.at(-1)?.push(node.tagName === 'DETAILS' ? node.firstElementChild.textContent : node.textContent);
+  const names = root => [...root.querySelectorAll(':scope > .mon > summary, :scope > .tip')].map(node => node.textContent);
+  const here = document.querySelector('#city-here'), groups = here.hidden ? [] : [[here.querySelector('h3').textContent, ...names(here)]];
+  const counts = {};
+  for (const zone of document.querySelectorAll('#city-zones > details')) {
+    const name = zone.querySelector('.name').textContent;
+    counts[name] = zone.querySelector('.badge').textContent;
+    if (!zone.querySelector('.chips')) groups.push([name, ...names(zone)]);
   }
-  return {head: document.querySelector('#city-head').textContent, groups: groups.filter(([name]) => name !== 'En la ciudad'), joined};
+  return {head: [...document.querySelectorAll('#city-head .meter')].map(meter => [...meter.children].map(node => node.textContent).join(' ')), groups, counts,
+    joined: [...document.querySelectorAll('#city-zones .chips li')].map(item => item.textContent)};
 });
 async function openCity(page, name, bytes, hide = false) {
   const start = await prepare(page, name, bytes);
   await page.goto(url(start));
   await page.locator('#guide-toggle').click();
   if (hide) await page.locator('#guide-hide').check();
-  await page.locator('#city > summary').click();
+  await page.locator('#tab-city').click();
+  await expect(page.locator('#evo')).toBeHidden(); // one page at a time
   await expect(page.locator('#city-head')).toContainText('en la ciudad', {timeout: 300000});
 }
 const recruits = ids => ids.map(id => 200 + id);
@@ -282,23 +298,24 @@ test('in Beetle Land the missing ones there come first, each with what it takes,
   test.setTimeout(900000);
   const failures = errors(page);
   await openCity(page, 'trn', save(105, [5, 47, 56], 6), true);
-  const {head, groups, joined} = await city(page);
-  expect(head).toBe('Prosperidad 7 · 3 de 50 en la ciudad'); // the game recounts it on load: 2 + 2 + 3
+  const {head, groups, counts, joined} = await city(page);
+  expect(counts).toMatchObject({'File City': '1', 'Ya están en la ciudad': '3'});
+  expect(head).toEqual(['Digimon en la ciudad 3 de 50', 'Prosperidad 7']); // the game recounts it on load: 2 + 2 + 3
   expect(groups[0]).toEqual(['Estás en Beetle Land', 'Kabuterimon', 'Kuwagamon']); // hiding the unraised has no effect here
   expect(groups.slice(1).map(([zone]) => zone)).toEqual(expect.arrayContaining(['File City', 'Native Forest', 'Mt. Infinity', 'Varias zonas']));
   expect(groups.slice(1).flat()).not.toContain('Kabuterimon');
   expect(joined).toEqual(['✓ Greymon', '✓ Monochromon', expect.stringMatching(/^✓ \S+/)]);
-  const row = page.locator('#city-list > details').first(), how = row.locator('details');
+  const row = page.locator('#city-here > details').first(), how = row.locator('details');
   await expect(row.locator('p').first()).toBeHidden();
   await row.locator('summary').first().click();
-  await expect(row.locator('p').first()).toHaveText('Necesita: Greymon reclutado (Arena); Seadramon te lleva');
+  await expect(row.locator('p').first()).toHaveText('NecesitaGreymon reclutado (Arena); Seadramon te lleva');
   await expect(how.locator('p')).toBeHidden(); // the solution takes one more step
   await how.locator('summary').click();
   await expect(how.locator('p')).toHaveText('Gimnasio de la derecha: hablá con el de abajo a la izquierda e invitalo a entrenar en la Arena.');
   expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true); // the keys stay with the game
-  const all = await page.locator('#city-list').textContent();
+  const all = await page.locator('#city-zones').textContent();
   expect(all).toContain('Ganale el combate. (sin confirmar)');
-  expect(all).toContain('Necesita: nada especial');
+  expect(all).toContain('NecesitaNada especial');
   // Another screen and one more recruit, as the next poll would find them: only the copy the Shell reads changes.
   await page.evaluate(() => {
     const read = Module._web_city;
@@ -312,7 +329,7 @@ test('in Beetle Land the missing ones there come first, each with what it takes,
     };
   });
   await expect.poll(async () => (await city(page)).groups[0][0], {timeout: 1000}).toBe('Estás en File City'); // a shop
-  const moved = page.locator('#city-list > details').filter({has: page.getByText('Kabuterimon', {exact: true})});
+  const moved = page.locator('#city-zones .mon').filter({has: page.getByText('Kabuterimon', {exact: true})});
   await expect(moved).toHaveJSProperty('open', true); // the rebuilt list keeps what the player opened
   await expect(moved.locator('details')).toHaveJSProperty('open', true);
   await page.evaluate(() => { patch.area = 3; }); // the entrance of Drill Tunnel is in two zones
@@ -332,14 +349,15 @@ test('in Beetle Land the missing ones there come first, each with what it takes,
   await expect.poll(async () => (await city(page)).groups[0][0], {timeout: 1000}).not.toMatch(/^Estás/);
   expect((await store(page))).toMatchObject({guide: true});
   await page.reload();
-  await expect(page.locator('#city')).toHaveJSProperty('open', true);
+  await expect(page.locator('#city')).toBeVisible(); // the page the player was on
+  await expect(page.locator('#evo')).toBeHidden();
   expect(failures).toEqual([]);
 });
 
 for (const [title, screen, ids, first] of [
   ['a zone with everyone says so', 105, [19, 51], ['Estás en Beetle Land', 'No falta nadie acá']],
   ['a new game in the gym counts as File City', 112, [], ['Estás en File City', 'Greymon', expect.any(String)]],
-  ['a screen outside the zones is named', 142, [], [expect.stringMatching(/^Estás en .*Beach Cave$/)]],
+  ['a screen outside the zones is named', 142, [], [expect.stringMatching(/^Estás en .*Beach Cave$/), 'Acá no hay nadie para llevar']],
 ]) test(title, async ({page}) => {
   test.setTimeout(900000);
   const failures = errors(page);
@@ -355,7 +373,7 @@ test('with the fifty in the city nothing is missing', async ({page}) => {
   // Every id from 3 to 58: the ones below Champion (15, 16, 29, 30, 43, 44) do not count.
   await openCity(page, 'trn', save(8, Array.from({length: 56}, (_, i) => i + 3)));
   const {head, groups, joined} = await city(page);
-  expect(head).toMatch(/ · 50 de 50 en la ciudad$/);
+  expect(head[0]).toBe('Digimon en la ciudad 50 de 50');
   expect(new Set(joined).size).toBe(50);
   expect(joined.every(name => /^✓ \S/.test(name))).toBe(true);
   expect(groups).toEqual([[expect.stringMatching(/^Estás en /), 'No falta nadie acá']]);

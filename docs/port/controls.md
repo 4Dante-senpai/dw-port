@@ -152,7 +152,7 @@ pantalla, porque el indicador se dibuja junto con la imagen.
 
 `F9` o el botón «Estado del Digimon» abre y cierra un panel con hambre, energía, cansancio, peso, disciplina, felicidad (de
 -100 a 100), errores de cuidado y barra de virus del compañero. Arriba muestra HP y
-MP actuales y máximos, y «Más estadísticas» despliega ataque, defensa, velocidad, inteligencia, edad, vidas, combates y
+MP actuales y máximos con barras, y «Más estadísticas» despliega ataque, defensa, velocidad, inteligencia, edad, vidas, combates y
 técnicas aprendidas. Va al lado de la pantalla, o debajo si no hay lugar; en
 pantalla completa la imagen se achica lo necesario para no taparla. Se guarda en `partner_panel` (cerrado por defecto) y,
 si `F9` está asignada a un botón, solo queda el botón de la página.
@@ -164,23 +164,24 @@ Juego, con el digest nativo.
 
 ## Guía de evoluciones (`F10`, historia 12.1)
 
-`F10` o el botón «Guía» abre y cierra un cajón a la izquierda del Juego, con el apartado «Evoluciones»: las formas a las que
-puede pasar el compañero y, al abrir cada una, sus cuatro puntos (estadísticas, peso, errores de cuidado y extra) con el
-valor actual y el pedido. Hacen falta tres. La forma marcada «próxima» es la que hoy elegiría la función del Juego: entre
-varias que suman tres decide él. Debajo van los casos especiales de la especie. «Ocultar los que no tuve» cambia por «???»
+`F10` o el botón «Guía» abre y cierra un cajón a la izquierda del Juego, con dos pestañas, «Evolución» y «Ciudad»; recuerda la
+última. «Evolución» muestra arriba la próxima forma y el tiempo que lleva, y debajo una tarjeta por forma posible, la más
+cercana primero: al abrirla, sus cuatro puntos (estadísticas, peso, errores de cuidado y extra) con el valor actual, el
+pedido y si está cumplido. Hacen falta tres. La marcada «Próxima» es la que hoy elegiría la función del Juego: entre
+varias que suman tres decide él. Al final van los casos especiales de la especie. «Ocultar los que no tuve» cambia por «???»
 los nombres de las formas que el jugador nunca crió.
 
-Va al costado de la pantalla si entra y debajo si no; puede estar abierto junto con el estado del Digimon. Se guarda en
+Va al costado de la pantalla, que se corre hacia el otro lado, si así queda más grande, y debajo si no; puede estar abierto junto con el estado del Digimon. Se guarda en
 `guide` y `guide_hide_unseen` (`PortSettings` v13, ambos desactivados por defecto); si `F10` está asignada a un botón,
 solo queda el botón de la página. `port/host/guide.c` copia los valores desde las tablas del Juego y no escribe nada. Lo
 prueban `ctest -R guide` (sin disco, contra `calculateRequirementScore` y las funciones de selección) y `web_partner`.
 
 ## Digimon de la ciudad (historia 12.2)
 
-El mismo cajón tiene el apartado «Digimon de la ciudad», cerrado por defecto: la prosperidad, cuántos de los 50 reclutas
-están en la ciudad, primero los que faltan en la zona donde está el jugador, después el resto por zona y al final los
-reclutados con ✓. A la vista quedan la zona y el nombre; al abrir uno, lo que necesita, y en otro desplegable, cómo se
-consigue. «Ocultar los que no tuve» no cambia esta lista. Dejarlo abierto se recuerda en el navegador.
+La pestaña «Ciudad» de la guía muestra cuántos de los 50 reclutas están en la ciudad, la prosperidad y los que faltan en la
+zona donde está el jugador. Las demás zonas van plegadas, con la cantidad que falta en cada una, y al final los
+reclutados. Al abrir un Digimon, lo que necesita, y en otro desplegable, cómo se
+consigue. «Ocultar los que no tuve» no cambia esta lista.
 
 Del Juego salen las marcas (trigger 200 + id), la prosperidad (pstat 1), los nombres de los Digimon y de la pantalla; no se
 escribe nada. La zona de cada pantalla y las pistas son de la Shell (`AREAS` y `RECRUITS` en `port/web/dev/index.html`).
