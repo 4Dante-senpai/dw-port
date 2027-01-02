@@ -2,7 +2,7 @@
 title: 'Historia 18.3: Entrar con mi cuenta'
 type: 'feature'
 created: '2027-01-02'
-status: 'in-progress'
+status: 'done'
 route: 'dispatch'
 baseline_commit: 'a7198a498fd53cb3942438350eb4624c28495861'
 review_loop_iteration: 0
@@ -96,6 +96,22 @@ encabezados o cookies de Cloudflare Access; Memory cards (18.4) o borrar la cuen
 ## Spec Change Log
 
 ## Review Triage Log
+
+| Hallazgo | Veredicto | Evidencia |
+|---|---|---|
+| «Jugar» con «Entrar» esperando saca al jugador de la partida | high | Cierto. Se abandona el ingreso si el Juego empezó |
+| La primera respuesta de `/api/me` pisa un «Guardar» o «Salir» posterior | medium | Cierto. Se ignora |
+| Vueltas sin cookie gastan el cupo de todos | medium | Cierto. Solo cuentan las que llegan al proveedor |
+| Un error de la base al entrar termina en JSON | medium | Cierto. Vuelve al inicio con «No se pudo entrar» |
+| Claves de Google: reintento sin límite tras un fallo, documento incompleto guardado, una clave rara descarta todas | medium | Cierto. Corregido y probado |
+| Apodos invisibles aceptados y emoji compuestos rechazados | medium | Cierto. Corregido |
+| Textos en inglés en 403 y 500; fallos de IndexedDB mudos | low | Cierto. Corregido |
+| Sin prueba: limpieza de sesiones, cierre de la anterior, emisor corto de Google, textos `full` y `none`, `DW1_ORIGIN`, `/api/callback` por nginx | medium | Cierto. Pruebas agregadas |
+| Abrir la página por otra dirección que `DW1_ORIGIN` impide entrar | low | Real y documentado: Google solo acepta la dirección registrada. Rechazado |
+| Límites globales de ingreso | low | Decisión de la spec: el servicio no guarda direcciones. Rechazado |
+| Sesiones por cuenta sin tope | low | Vencen a los 90 días y cada una ocupa decenas de bytes. Rechazado |
+| «Tu sesión venció» no abre el panel | low | A propósito: la cuenta es opcional y no interrumpe. Rechazado |
+| Bloques de nginx repetidos; `compose.yaml` sin prueba | low | nginx no hereda `proxy_pass`; lo demás ya se rechazó en la 18.2 |
 
 ## Design Notes
 
