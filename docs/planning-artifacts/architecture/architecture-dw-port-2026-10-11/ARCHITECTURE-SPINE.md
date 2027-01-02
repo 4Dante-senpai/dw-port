@@ -316,6 +316,20 @@ le pasa los datos y saca sus resultados (frames, muestras) hacia el Host.
   - **Check NFR-4** (`tools/port/ci/data_leak_check`, clase B). Con V(x) = conjunto de ventanas de 64 bytes de x: V(artefacto del deploy) ∩ V(disco) ⊆ V(objetos compilados de `src/`). Los objetos de `port/` dan intersección vacía con V(disco). El mismo check corre sobre el árbol del repo, con V(`src/` + `include/`) como excepción.
     - Predicado que se aplica (Historia 4.10, aprobado por el dueño): se compara contra el Pack; las ventanas con menos de 5 valores de byte distintos se omiten; la cobertura desde los objetos de `src/` se marca por fragmentos de 16 bytes; los bytes del `.wasm` se atribuyen por el mapa del linker.
 
+### AD-19 — Cuentas y partidas en la nube: un servicio chico en el mismo origen
+
+- **Binds:** FR-45, FR-46, NFR-14, NFR-15, `port/server/`, `port/web/deploy`
+- **Prevents:** que el login rompa el aislamiento del Juego (AD-7), que la página dependa del servicio, o que se guarden más datos que los necesarios.
+- **Rule:**
+  - **Servicio.** Node sin dependencias (`node:http`, `node:crypto`, `node:sqlite`) en `port/server/`, en su propio contenedor. Solo responde en `/api/`; el nginx de la página se lo reenvía, con `resolver` y el destino en una variable para arrancar aunque el servicio no exista. Sin servicio, `/api/` da 502 y el resto de la página no cambia.
+  - **Base.** Un archivo SQLite en un volumen, con un solo proceso que lo escribe. Las Memory cards van adentro: una copia de la base es una copia de todo.
+  - **Login.** OpenID Connect con código y PKCE, por redirección de la página entera; nunca una ventana emergente, que COOP separa. Alcance `openid`: no se pide el mail ni el nombre. La cuenta es el par (proveedor, `sub`). El servicio verifica la firma, el emisor, el destinatario, el vencimiento y el `nonce`.
+  - **Sesión.** Valor al azar en una cookie `__Host-`, `HttpOnly`, `Secure` y `SameSite=Lax`; la base guarda solo su hash. Un pedido que cambia datos exige el `Origin` propio.
+  - **Filtro de acceso.** El servicio no lee los encabezados ni las cookies del login que proteja al servidor: ponerlo o quitarlo no cambia las cuentas.
+  - **Registros.** Nunca llevan la consulta (trae el código del login), cookies, cuerpos ni direcciones IP; el nginx de la página no registra `/api/`.
+  - **Métricas.** Se calculan cuando el dueño las pide, sobre las Memory cards guardadas y siempre agregadas. No se guarda ninguna por cuenta.
+  - Detalle, alternativas y respaldos: `docs/port/accounts.md`.
+
 ## Consistency Conventions
 
 | Concern | Convention |
@@ -343,6 +357,7 @@ le pasa los datos y saca sus resultados (frames, muestras) hacia el Host.
 | Playwright | 1.64.0 |
 | Emulador de referencia | PCSX-Redux fijado por commit SHA, con OpenBIOS, `-no-ui -dofile` y Lua [ASSUMPTION: OpenBIOS se contrasta una vez con un BIOS real del dueño fuera del repo] |
 | Deploy | nginx en contenedor, con COOP `same-origin` y COEP `require-corp` |
+| Servicio de cuentas | Node 24 (la misma versión mayor de emsdk) y su SQLite incluido |
 
 ## Structural Seed
 
@@ -353,6 +368,7 @@ port/
   backend/     # gpu.h + gpu_soft/ + gpu_gl/ (M5), gte.*, spu.*, xa.*, mdec.*, cdrom.*
   host/        # plat.h; sdl/; headless/; web/ (C de Emscripten); pack/ (BIN/CUE, ISO9660, Pack)
   web/         # index.html, shell.js, io_worker.js, audio_worklet.js, sw.js
+  server/      # servicio de cuentas y partidas en la nube (AD-19)
 tools/port/
   manifest/    # us.tsv (hashes, tamaños y LBAs)
   scenes/      # <id>.toml, state_vars.txt, runner y diff de frames/audio/estado
@@ -377,6 +393,7 @@ graph LR
   IO --> OPFS
   GT -- copia de Memory card --> MAIN --> IDB
   NGINX[nginx COOP/COEP: solo archivos del programa] --> MAIN
+  NGINX -- /api/ --> API[Servicio de cuentas: Node + SQLite]
 ```
 
 ```mermaid
@@ -408,6 +425,7 @@ graph LR
 | NFR-4, NFR-5 Legal y privacidad | `tools/port/ci`, hook pre-commit | AD-11, AD-12, AD-16, AD-18 |
 | NFR-6, NFR-10 Upstream | `src/` (`DW1_PORT`), L0a/L0b | AD-1, AD-4, AD-14 |
 | NFR-7 Reproducible | Docker, CMake | AD-17 |
+| FR-45, FR-46 Cuenta y nube | `port/server/`, `port/web/` | AD-19, AD-13 |
 
 ## Deferred
 
