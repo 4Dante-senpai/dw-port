@@ -89,6 +89,7 @@
 - Pedidos del dueño del 2027-01-01: título propio en letras pixeladas, guardado rápido (`F2`/`F4`, ranura aparte) y HP, MP y
   estadísticas en el panel del Digimon, hechos. Guía de evoluciones (`F10`, historia 12.1) hecha; y guía de Digimon de la
   ciudad (12.2) hecha, ambas adelantadas a la Épica 18. Pendiente de la 12.2: el mapa dibujado; las pistas no se comprobaron jugando.
+  Rediseño de la guía (pestañas, tarjetas y barras) y del estado del Digimon, pedido el mismo día, hecho.
 - Pruebas por capas: `tools/port/quick.sh` para lo que toca un cambio; los pipelines largos con disco corren
   solo programados o con `DW1_FULL=1`, y `DW1_FOCUS` corre tests puntuales (`docs/port/testing-env.md`).
 - Partida del dueño: `memory_cards/nunemon.mcd` (privada, fuera de Git).
